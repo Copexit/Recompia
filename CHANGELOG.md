@@ -29,6 +29,8 @@
 ### Fixed
 - **Before** In the in-game Options' Mods tab, a mod's settings showed their leftmost value after every start, though the mod used the saved one.
 - **Now** The Mods tab shows the saved values.
+- **Before** On Android, the app's icon in the status bar (and the themed launcher icon) was the sticker's whole outline: a white blob with no letter.
+- **Now** Both show the R and its sparkle.
 ## 0.25.6 (build C: Charybdis Hotfix a6)
 
 **Link Play now supports game update 3.0.0.** Play together again, on the same network or over the internet.
