@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">Le nom ne doit pas dépasser %1$d caractères.</string>
     <string name="ui_profiles_err_control">Le nom contient des caractères non valides.</string>
     <string name="ui_profiles_err_duplicate">Un joueur portant ce nom existe déjà.</string>
+    <string name="ui_notify_game_channel">Jeu en cours</string>
+    <string name="ui_notify_game">Recompia est en cours d\'exécution</string>
+    <string name="ui_notify_game_text">Garde ta partie ouverte pendant que tu utilises d\'autres apps. Touche pour revenir.</string>
 </resources>

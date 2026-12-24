@@ -205,6 +205,8 @@ class GameActivity : SDLActivity() {
     // Smooth display may have changed while the game was in the background. Set before SDL resumes: the runtime reads the variable again
     // only for the new surface that follows (platform.cpp android_rates), so it is never read while being written
     override fun onResume() {
+        // on screen: the moment a foreground service may start (once per game; a running one ignores the repeat)
+        if (problem == null && !serviceStarted) { serviceStarted = true; GameService.start(this) }
         val rates = displayRates()
         if (rates != System.getenv(RATES_ENV)) runCatching {
             if (rates != null) android.system.Os.setenv(RATES_ENV, rates, true) else android.system.Os.unsetenv(RATES_ENV)
@@ -230,6 +232,7 @@ class GameActivity : SDLActivity() {
         }
     }
 
+    private var serviceStarted = false
     private var homeStarted = false
     /** Only a game that really started records its end (a missing library must not stretch the last session). */
     private var sessionStarted = false
@@ -237,6 +240,7 @@ class GameActivity : SDLActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (isFinishing) {
+            GameService.stop(this)
             if (!homeStarted && sessionStarted) org.recompia.pkp.ui.GameSession.ended(this)
             // ponytail: the ":game" process dies with the activity; SDL cannot re-create itself in a used process.
             Process.killProcess(Process.myPid())

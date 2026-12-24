@@ -669,4 +669,7 @@
     <string name="ui_profiles_err_too_long">Name must be at most %1$d characters.</string>
     <string name="ui_profiles_err_control">Name contains invalid characters.</string>
     <string name="ui_profiles_err_duplicate">A player with that name already exists.</string>
+    <string name="ui_notify_game_channel">Game running</string>
+    <string name="ui_notify_game">Recompia is running</string>
+    <string name="ui_notify_game_text">Keeps your game open while you use other apps. Tap to go back.</string>
 </resources>
