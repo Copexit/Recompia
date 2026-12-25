@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Graphics
+- Android: the Low Latency row is hidden in Settings on phones, where it did nothing (no phone graphics chip has Reflex or Anti-Lag 2). Frames Ahead stays: it is the setting that lowers input delay on a phone, and 0 is the most responsive.
+
 ## 0.26.7 (build D: Drake Hotfix a7)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.26.5 or 0.26.6, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds and finished shaders are kept, and no shader is translated again.
