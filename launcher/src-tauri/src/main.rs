@@ -40,6 +40,7 @@ mod harness;
 mod home_count;
 mod host;
 mod ini;
+mod keep_awake;
 mod lan;
 mod logbundle;
 mod logbundle_cmds;
@@ -64,8 +65,11 @@ mod nup;
 mod nx;
 mod online;
 mod pad;
+mod page_fresh;
 mod open;
 mod paths;
+mod pictures;
+mod pictures_cmds;
 mod play;
 mod play_run;
 mod play_time;
@@ -105,6 +109,7 @@ mod setup_run;
 mod setuplog;
 mod shader_archive;
 mod shaders;
+mod single_instance;
 mod steam;
 mod steam_account;
 mod steam_cmds;
@@ -122,6 +127,8 @@ mod themes_cmds;
 mod unpack;
 mod update;
 mod update_apply;
+mod update_check;
+mod update_schedule;
 mod update_game;
 mod update_cmds;
 mod window;
@@ -137,7 +144,6 @@ mod zonith;
 mod zonith_cmds;
 
 use std::sync::atomic::Ordering;
-use tauri::Manager;
 
 use config::{load_config, game_dir};
 use paths::{exe_dir, launcher_path};
@@ -148,7 +154,12 @@ fn main() {
     if let Some(code) = cli::dispatch(&args) {
         std::process::exit(code);
     }
-    readiness::UPDATED.store(args.iter().any(|a| a == "--updated"), Ordering::SeqCst);
+    readiness::PLAY_AFTER_UPDATE.store(args.iter().any(|a| a == "--play-after"), Ordering::SeqCst);
+    let updated_flag = args.iter().any(|a| a == "--updated");
+    readiness::UPDATED.store(updated_flag, Ordering::SeqCst);
+    // Single GUI instance (CLI modes like --play, --set-up and --host were dispatched above and run freely beside an open window).
+    let primary_guard = single_instance::acquire(env!("CARGO_PKG_VERSION"), updated_flag);
+    single_instance::record_startup_binary(env!("CARGO_PKG_VERSION"));
     // --profile (Steam's per-profile shortcuts) is selected before the page loads; a refusal is shown on the page
     if let Err(why) = cli::select_window_profile(&args) {
         eprintln!("--profile: {why}");
@@ -167,11 +178,15 @@ fn main() {
         // the themes (themes.rs): their pictures, read only, from the player's themes folder or the community packs' folder
         .register_uri_scheme_protocol(themes::PROTOCOL, |_, request| themes::respond(&request))
         .register_uri_scheme_protocol(griddb::PROTOCOL, |_, request| griddb::respond(&request))
-        .setup(|app| {
+        .register_uri_scheme_protocol(pictures::PROTOCOL, |_, request| pictures::respond(&request))
+        .setup(move |app| {
             themes::init_default();
-            if let Some(window) = app.get_webview_window("main") {
-                // a failed screen query only means the window keeps its default size: it must never stop the launcher from starting
-                let _ = window::fit_window(&window, load_config(app.handle()).window);
+            let window = page_fresh::create_main_window(app)?;
+            window::init(app.handle());
+            // a failed screen query only means the window keeps its default size: it must never stop the launcher from starting
+            let _ = window::fit_window(&window, load_config(app.handle()).window);
+            if let Some(guard) = primary_guard {
+                single_instance::attach_app(app.handle().clone(), guard);
             }
             branding::apply_window(app.handle(), &branding::Branding::of(&load_config(app.handle())));
             // Link Play starts from its defaults on every launcher start: nothing left from an earlier session decides the next one (#239)
@@ -198,6 +213,8 @@ fn main() {
             let initial_game = game_dir(app.handle());
             components::init_all(&initial_game);
             components::update_all_async(app.package_info().version.to_string(), initial_game);
+            // Background update scheduler (cheap SHA256SUMS.txt check + periodic / focus / wake / game-exit triggers).
+            update_schedule::start(app.handle().clone());
             #[cfg(debug_assertions)]
             testhook::drive_page(app);
             Ok(())
@@ -209,9 +226,15 @@ fn main() {
             readiness::launcher_state,
             update_cmds::get_releases,
             update_cmds::install_update,
+            update_cmds::set_update_play_after,
             update_cmds::list_builds,
             update_cmds::install_version,
             update_cmds::cancel_update,
+            update_schedule::update_check_status,
+            update_schedule::check_updates,
+            page_fresh::reload_fresh_page,
+            page_fresh::take_preserved_storage,
+            single_instance::restart_launcher,
             open::open_link,
             cloud_signin::cloud_signin_state,
             cloud_signin::cloud_signin_begin,
@@ -251,6 +274,7 @@ fn main() {
             saves::save_sources,
             saves::import_save,
             saves::open_save_dir,
+            saves::check_save_dir,
             profile_cmds::profiles_list,
             profile_cmds::profiles_play_time,
             profile_cmds::profile_add,
@@ -275,8 +299,17 @@ fn main() {
             griddb_cmds::griddb_hero,
             griddb_cmds::griddb_thumb,
             griddb_cmds::griddb_heroes,
+            griddb_cmds::griddb_asset,
+            griddb_cmds::griddb_assets,
+            griddb_cmds::griddb_search,
             griddb_cmds::griddb_has_key,
             griddb_cmds::griddb_set_key,
+            pictures_cmds::pictures_list,
+            pictures_cmds::pictures_pick_file,
+            pictures_cmds::pictures_set_file,
+            pictures_cmds::pictures_set_griddb,
+            pictures_cmds::pictures_set_layout,
+            pictures_cmds::pictures_reset,
             themes_cmds::add_theme,
             themes_cmds::remove_theme_pack,
             themes_cmds::set_theme,
@@ -340,6 +373,7 @@ fn main() {
             world_server_cmds::world_server_open_dir,
             world_server_cmds::world_server_backups,
             world_server_cmds::world_server_backup_now,
+            world_server_cmds::world_server_restore_backup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the launcher");

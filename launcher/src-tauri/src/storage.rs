@@ -85,6 +85,7 @@ pub async fn compact_shaders(app: AppHandle) -> Result<CompactResult, String> {
     let slog = setuplog::SetupLog::open(&dir);
     let (moved, finished) = tauri::async_runtime::spawn_blocking(move || {
         let _run = run;
+        let _awake = crate::keep_awake::hold("Packing shader files");
         writecheck::check(&dir).map_err(|e| e.message())?;
         let before = shader_archive::storage(&dir);
         slog.line(&format!("=== Make shader files smaller: {} loose files ({:.1} GB)", before.loose_files, before.loose_bytes as f64 / preflight::GB as f64));
@@ -121,6 +122,7 @@ pub async fn expand_shaders(app: AppHandle) -> Result<bool, String> {
     let run = StorageRun(st.clone());
     tauri::async_runtime::spawn_blocking(move || {
         let _run = run;
+        let _awake = crate::keep_awake::hold("Unpacking shader files");
         let s = shader_archive::storage(&dir);
         // segments are deleted as they are written out: the peak is the loose size less what the archive already took
         let need = s.archive_raw_bytes.saturating_sub(s.archive_bytes) + preflight::GB;

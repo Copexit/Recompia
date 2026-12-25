@@ -7,7 +7,7 @@ use tauri::AppHandle;
 
 use crate::config::game_dir;
 use crate::states::WorldServerArg;
-use crate::world_server::{self, ServerStatus, StartOptions, WorldBackup, WorldFolder};
+use crate::world_server::{self, ServerStatus, StartOptions, WorldBackup, WorldBackupRestored, WorldFolder};
 use crate::world_source::{self, V2Save};
 
 #[tauri::command]
@@ -129,4 +129,16 @@ pub fn world_server_backups(world_dir: String) -> Vec<WorldBackup> {
 #[tauri::command]
 pub fn world_server_backup_now(state: WorldServerArg, world_dir: String) -> Result<WorldBackup, String> {
     world_server::backup_world_now(&state, &world_dir)
+}
+
+#[tauri::command]
+pub async fn world_server_restore_backup(
+    state: WorldServerArg<'_>,
+    world_dir: String,
+    name: String,
+) -> Result<WorldBackupRestored, String> {
+    let st = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || world_server::restore_world_backup(&st, &world_dir, &name))
+        .await
+        .map_err(|e| format!("Restore task failed: {e}"))?
 }

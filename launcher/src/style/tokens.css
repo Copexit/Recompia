@@ -1,0 +1,226 @@
+/* Marquee design tokens and base reset. Loaded first by main.js. */
+:root {
+  color-scheme: dark;
+
+  /* Typography */
+  --font: "Instrument Sans Variable", "Instrument Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  --text-title: 22px;
+  --text-section: 18px;
+  --text-body: 15px;
+  --text-detail: 13px;
+
+  /* Surfaces and ink (Marquee palette) */
+  --bg: #1f0e1b;
+  --surface: #2b1526;
+  --bar: #150912;
+  --ink: #fbeef4;
+  --dim: #d3b3c5;
+  --line: #fbeef42e;
+  --border: #fbeef466;
+  --hover: #fbeef41f;
+  --hover-subtle: #fbeef414;
+  --soft: #fbeef41c;
+
+  /* Accent (main action or needs-you only) */
+  --acc: #ff8552;
+  --acc-ink: #2b1526;
+  --acc-on-card: #ffc2a3;
+
+  /* Semantic states (distinct from accent orange) */
+  --off: #7d5c71;
+  --focus: #fbeef4;
+  --danger: #ff7a8a;
+  --danger-on-card: #ffc7ce;
+  --danger-bg: #361321;
+  --danger-border: #ff7a8a80;
+  --warn: #f0cc6e;
+  --warn-bg: #2f2019;
+  --warn-border: #f0cc6e66;
+  --ok: #84e0a8;
+
+  /* Layout metrics */
+  --topbar-h: 58px;
+  --ctl-h: 60px;
+  --pad-x: 28px;
+  --page-max: 1500px;
+  --edge-x: max(var(--pad-x), calc((100vw - var(--page-max)) / 2));
+  --target-min: 38px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font: 15px/1.45 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: start;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+h1, h2, h3, h4 {
+  font-weight: inherit;
+  font-size: inherit;
+}
+
+ul, ol {
+  list-style: none;
+  padding: 0;
+}
+
+img {
+  display: block;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible,
+.pad-nav :focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Condensed display type for game titles */
+.cd,
+.stage h1 {
+  font-stretch: 75%;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+/* Common utilities */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-dot {
+  display: inline-block;
+  margin-inline: 6px;
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.up {
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.sp {
+  flex: 1;
+}
+
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectable {
+  user-select: text;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* Lucide / UI icons */
+svg.i,
+svg.icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+svg.icon.fa {
+  fill: currentColor;
+  stroke: none;
+}
+
+svg.i-play-fill,
+svg.i-stop-fill {
+  fill: currentColor;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.24s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 0s;
+  }
+}

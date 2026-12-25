@@ -1,0 +1,251 @@
+/* Overview page: notices, alerts, progress, highlights, At a glance facts. */
+
+/* Notices (dismissible inline lines on Overview, never startup popups) */
+.notices {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.notice-icon {
+  color: var(--acc);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.notice-text {
+  flex: 1;
+  font-size: var(--text-body);
+}
+
+.notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* Live task progress block */
+.task-block {
+  display: grid;
+  gap: 8px;
+}
+
+.task-pc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.task-pc-row .acts {
+  margin-top: 0;
+}
+
+.task-pc {
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1.02;
+}
+
+.task-msg {
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.task-sub {
+  font-size: var(--text-detail);
+  color: var(--dim);
+}
+
+/* "Play when it's done" inline switch beside progress */
+.pwd-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target-min);
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.pwd-label {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Recovery "Other ways" disclosure inside a problem block */
+.recover-hint {
+  font-size: var(--text-detail);
+  color: var(--dim);
+  margin: 0;
+  max-width: 66ch;
+}
+
+.recover-acts {
+  margin-top: 4px;
+}
+
+.recover-other {
+  margin-top: 4px;
+}
+
+.recover-other > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 2px;
+  color: var(--dim);
+  font-size: var(--text-detail);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.recover-other > summary::-webkit-details-marker {
+  display: none;
+}
+
+.recover-other > summary:hover {
+  color: var(--ink);
+}
+
+.recover-other > summary svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.14s;
+}
+
+.recover-other[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.recover-other-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* Release highlights ("What changed" / "New in X.Y.Z") */
+.news-list {
+  display: grid;
+  gap: 6px;
+}
+
+.news-list li {
+  padding: 4px 0;
+  line-height: 1.45;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.news-meta {
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+
+/* At a glance facts sidebar */
+.facts {
+  padding: 14px 0 6px;
+}
+
+.facts dl {
+  margin: 0;
+}
+
+.facts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  min-height: 47px;
+}
+
+.facts-row:first-child {
+  border-top: 0;
+}
+
+.facts dt {
+  color: var(--dim);
+  flex: none;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.facts-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-weight: 600;
+  min-height: 36px;
+  padding: 2px 4px;
+  margin: -4px -4px;
+  text-align: end;
+}
+
+.facts-link:hover:not(:disabled) {
+  color: var(--acc);
+}
+
+.facts-link svg {
+  color: var(--dim);
+  width: 15px;
+  height: 15px;
+}
+
+.facts-select {
+  min-height: 36px;
+  max-width: 170px;
+}
+
+.facts-select select {
+  padding: 4px 28px 4px 8px;
+  font-size: var(--text-body);
+}
+
+.facts-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* Overview setup / status copy */
+.ov-copy {
+  display: grid;
+  gap: 8px;
+  max-width: 64ch;
+}
+
+.ov-copy p {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .two {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

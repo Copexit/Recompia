@@ -239,12 +239,13 @@ fn apply_with(job: &Job, report: &mut dyn FnMut(&str, u64, u64), mut mover: Move
             Ok(Applied(undo))
         }
         Err(e) => {
+            let reason = crate::update::explain_fs_error(&e, job.root);
             let failed = undo_all(undo);
             if failed.is_empty() {
                 let _ = fs::remove_file(&marker);
-                Err(format!("The update could not be put in place: {}. Everything was restored.", e))
+                Err(format!("The update could not be put in place: {} Everything was restored.", reason))
             } else {
-                Err(format!("The update could not be put in place: {}. {}", e, rollback_message(&failed))) // the marker stays: the next start tries again
+                Err(format!("The update could not be put in place: {} {}", reason, rollback_message(&failed))) // the marker stays: the next start tries again
             }
         }
     }

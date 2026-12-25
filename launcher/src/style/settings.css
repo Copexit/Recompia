@@ -1,0 +1,418 @@
+/* Recompia Settings and Repair pages (Marquee square visual language). */
+
+/* Settings header and category/search toolbar */
+.set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.set-head h2 {
+  margin-bottom: 0 !important;
+}
+
+.set-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.set-saved.show {
+  opacity: 1;
+}
+
+.set-saved svg {
+  width: 15px;
+  height: 15px;
+}
+
+.set-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.set-page .cats {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.set-page .cats button {
+  padding: 7px 14px;
+  min-height: var(--target-min);
+  font-weight: 600;
+  color: var(--dim);
+  white-space: nowrap;
+  transition: background-color 0.14s, color 0.14s;
+}
+
+.set-page .cats button:hover:not([aria-pressed="true"]) {
+  color: var(--ink);
+  background: var(--hover-subtle);
+}
+
+.set-page .cats button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.set-search {
+  flex: 1 1 200px;
+  min-width: 170px;
+}
+
+/* Settings groups and rows */
+.set-body {
+  display: grid;
+  gap: 18px;
+}
+
+.set-group {
+  display: grid;
+  gap: 2px;
+}
+
+@keyframes set-row-pulse {
+  0% { background: var(--hover); }
+  100% { background: transparent; }
+}
+
+.set-row-focus {
+  background: var(--hover);
+  animation: set-row-pulse 2.2s ease-out forwards;
+}
+
+.set-badge {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--ink);
+  vertical-align: middle;
+}
+
+.set-page .row {
+  flex-wrap: wrap;
+}
+
+.set-page .row-text {
+  flex: 1 1 220px;
+}
+
+.set-page .row-control {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+.set-num {
+  width: 88px;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.set-num::-webkit-inner-spin-button,
+.set-num::-webkit-outer-spin-button {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.set-unit {
+  color: var(--dim);
+  font-size: var(--text-detail);
+  flex: none;
+}
+
+.set-pathrow {
+  gap: 8px 16px;
+}
+
+.set-pathrow .row-text {
+  flex: 1 1 100%;
+}
+
+.set-pathrow .row-control {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+}
+
+.set-pathrow .set-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 720px;
+}
+
+.set-path .field {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.set-clock-ctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.set-clock {
+  width: auto;
+  min-width: 210px;
+}
+
+.set-value {
+  color: var(--dim);
+  font-size: var(--text-detail);
+}
+
+.set-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  max-width: 380px;
+}
+
+/* Button icons preview */
+.set-glyphrow .row-control {
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.set-glyphs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.set-glyph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  width: 44px;
+}
+
+.set-glyph img,
+.set-glyph-none {
+  width: 32px;
+  height: 32px;
+}
+
+.set-glyph-none {
+  border: 1px dashed var(--border);
+}
+
+.set-glyph figcaption {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* Keycap hint (F1 in game) */
+.set-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Inline schema notes */
+.set-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0 10px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.set-note p {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.set-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.set-note.ok svg {
+  color: var(--ok);
+}
+
+.set-note.danger svg {
+  color: var(--danger);
+}
+
+.set-empty {
+  padding: 18px 0;
+}
+
+/* Repair sub-page */
+.repair-page section {
+  padding-top: 16px;
+}
+
+.repair-page h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.repair-lead {
+  max-width: 66ch;
+  margin-bottom: 12px;
+}
+
+.repair-item {
+  border-top: 1px solid var(--line);
+}
+
+.repair-item:first-child {
+  border-top: 0;
+}
+
+.repair-choice {
+  border-top: 0;
+  cursor: pointer;
+  align-items: flex-start;
+  padding: 12px 0;
+}
+
+.repair-choice:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.repair-choice:has(input:focus-visible) .chk,
+.pad-nav .repair-choice:has(input:focus) .chk {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.chk {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border: 2px solid var(--dim);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background: transparent;
+  color: transparent;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.repair-choice:has(input:checked) .chk {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.chk svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.repair-groups {
+  margin: 0 0 12px 36px;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+
+.repair-groups .repair-choice {
+  padding: 8px 0;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+
+.repair-groups .repair-choice:first-child {
+  border-top: 0;
+}
+
+.repair-warn {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.repair-backup-note {
+  margin-top: 10px;
+  max-width: 68ch;
+}
+
+.repair-review {
+  margin-top: 8px;
+}
+
+.repair-file {
+  align-items: flex-start;
+}
+
+.repair-file-ic {
+  color: var(--dim);
+  display: inline-grid;
+  place-items: center;
+  margin-top: 2px;
+  flex: none;
+}
+
+.repair-done {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: var(--text-body);
+}
+
+@media (max-width: 720px) {
+  .set-search {
+    flex: 1 1 100%;
+  }
+
+  .set-pathrow .row-control,
+  .set-clockrow .row-control {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .set-clock-ctl {
+    justify-content: flex-start;
+  }
+
+  .repair-groups {
+    margin-left: 18px;
+    padding-left: 12px;
+  }
+}

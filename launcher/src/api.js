@@ -17,9 +17,15 @@ export const api = {
   // Updates and builds
   getReleases: (args) => invoke('get_releases', args),   // { refresh }
   listBuilds: (args) => invoke('list_builds', args),   // { channel, refresh }
-  installUpdate: () => invoke('install_update'),
+  installUpdate: (args) => invoke('install_update', args),   // { playAfter } (optional: start play countdown after restart)
+  setUpdatePlayAfter: (args) => invoke('set_update_play_after', args),   // { playAfter }
   installVersion: (args) => invoke('install_version', args),   // { tag, channel, accepted }
   cancelUpdate: () => invoke('cancel_update'),
+  updateCheckStatus: () => invoke('update_check_status'),
+  checkUpdates: (args) => invoke('check_updates', args),   // { manual, reason }
+  reloadFreshPage: (args) => invoke('reload_fresh_page', args),   // { buildVersion, storage }
+  takePreservedStorage: () => invoke('take_preserved_storage'),
+  restartLauncher: () => invoke('restart_launcher'),
 
   // Opening links, files and folders
   openLink: (args) => invoke('open_link', args),   // { url }
@@ -50,7 +56,7 @@ export const api = {
   cancelUnpack: () => invoke('cancel_unpack'),
 
   // Play and setup
-  play: (args) => invoke('play', args),   // { withoutMods } (optional: this one start runs without mods)
+  play: (args) => invoke('play', args),   // { withoutMods, safeGraphics } (optional: one-time start overrides)
   gameStatus: () => invoke('game_status'),
   setupStatus: () => invoke('setup_status'),
   startSetup: (args) => invoke('start_setup', args),   // { gentle, coop }: coop: the player asks for the co-op programs too
@@ -69,12 +75,13 @@ export const api = {
   // Saves, backups, repair and profiles
   saveSources: () => invoke('save_sources'),
   importSave: (args) => invoke('import_save', args),   // { source }
+  checkSaveDir: (args) => invoke('check_save_dir', args),   // { path } -> { path, exists, has_save }
   backupStatus: () => invoke('backup_status'),
   backupList: () => invoke('backup_list'),
   backupNow: () => invoke('backup_now'),
   backupRestore: (args) => invoke('backup_restore', args),   // { name }
-  saveEditRead: () => invoke('save_edit_read'),   // -> { files: [{ path, data (base64) }], bags: [{ path, name }] }: G00 and S00
-  saveEditWrite: (args) => invoke('save_edit_write', args),   // { files: [{ path, data }] }
+  saveEditRead: () => invoke('save_edit_read'),   // -> { files: [{ path, data (base64) }], bags: [{ path, name }], fingerprint }: G00 and S00
+  saveEditWrite: (args) => invoke('save_edit_write', args),   // { files: [{ path, data }], fingerprint }
   saveEditDataReady: () => invoke('save_edit_data_ready'),   // the editor's game data (names, pictures) is made and current
   saveEditPrepare: () => invoke('save_edit_prepare'),   // makes it from the game files; "save-edit-data-progress" { done, total }
   repairPlan: (args) => invoke('repair_plan', args),   // { actions, groups }
@@ -94,10 +101,19 @@ export const api = {
   steamStatus: () => invoke('steam_status'),
   applyBranding: () => invoke('apply_branding'),
   griddbHero: (args) => invoke('griddb_hero', args),   // { url }: a SteamGridDB hero CDN address; its cached file name, for the griddb-data protocol (griddb.rs)
-  griddbThumb: (args) => invoke('griddb_thumb', args),   // { url }: a hero preview's CDN address; its protocol path (thumb/<file>)
+  griddbThumb: (args) => invoke('griddb_thumb', args),   // { url }: a SteamGridDB preview CDN address; its protocol path
   griddbHeroes: (args) => invoke('griddb_heroes', args),   // { game, page }: { heroes: [{ url, thumb, artist }], more } (griddb_api.rs)
+  griddbAsset: (args) => invoke('griddb_asset', args),   // { url }: any SteamGridDB hero/grid/logo/icon CDN address; its protocol path (griddb.rs)
+  griddbAssets: (args) => invoke('griddb_assets', args),   // { game, kind, page }: { items: [{ url, thumb, artist }], more } (griddb_api.rs)
+  griddbSearch: (args) => invoke('griddb_search', args),   // { query }: [{ id, name }] (griddb_api.rs)
   griddbHasKey: () => invoke('griddb_has_key'),
   griddbSetKey: (args) => invoke('griddb_set_key', args),   // { key }: '' removes it
+  picturesList: () => invoke('pictures_list'),   // { games: { [gameId]: { bg, card, logo, icon, header, bg_position } } } (pictures.rs)
+  picturesPickFile: () => invoke('pictures_pick_file'),   // native image file dialog; null when closed
+  picturesSetFile: (args) => invoke('pictures_set_file', args),   // { game, slot, path }: updated GamePictures
+  picturesSetGriddb: (args) => invoke('pictures_set_griddb', args),   // { game, slot, url, artist }: updated GamePictures
+  picturesSetLayout: (args) => invoke('pictures_set_layout', args),   // { game, header?, bg_position? }: updated GamePictures
+  picturesReset: (args) => invoke('pictures_reset', args),   // { game, slot? }: updated GamePictures
   listThemes: () => invoke('list_themes'),   // { packs: [{ folder, name, version, themes: [...], error }] } (themes.rs)
   addTheme: (args) => invoke('add_theme', args),   // { path }: a pack folder or .zip; { name, themes }
   setTheme: (args) => invoke('set_theme', args),   // { theme }: '<pack folder>/<id>', '' for the launcher's own looks (save_config never changes it)
@@ -170,4 +186,5 @@ export const api = {
   worldServerOpenDir: (args = {}) => invoke('world_server_open_dir', args),   // { path }
   worldServerBackups: (args) => invoke('world_server_backups', args),   // { worldDir }
   worldServerBackupNow: (args) => invoke('world_server_backup_now', args),   // { worldDir }
+  worldServerRestoreBackup: (args) => invoke('world_server_restore_backup', args),   // { worldDir, name }
 };

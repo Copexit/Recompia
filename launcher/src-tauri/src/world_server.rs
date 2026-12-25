@@ -34,7 +34,9 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::{Arc, Mutex};
+mod backups;
 mod shutdown;
+pub use backups::{backup_world_now, list_backups, restore_world_backup, WorldBackupRestored};
 use shutdown::refresh_locked;
 pub use shutdown::stop_server;
 use std::thread;
@@ -222,6 +224,8 @@ struct Inner {
     running_clients: HashMap<String, u64>,
     /// The game playing a fresh world's opening, and that world's folder.
     opening: Option<(Child, PathBuf)>,
+    /// The world whose backup is currently being restored.
+    restoring_world: Option<PathBuf>,
 }
 
 impl Inner {
@@ -595,6 +599,9 @@ pub fn init_new_world(state: &WorldServerState, game_dir: &Path, world_dir: &str
     if inner.opening_world().is_some() {
         return Err("The game is already open to set up a fresh world. Close it first.".into());
     }
+    if inner.restoring_world.is_some() {
+        return Err("A backup is being restored. Wait for it to finish first.".into());
+    }
     let exe = host::game_exe(game_dir);
     if !exe.is_file() {
         return Err(NOT_SET_UP.into());
@@ -770,7 +777,7 @@ pub fn copy_world_for_newer_game(state: &WorldServerState, game_dir: &Path, worl
     Ok(WorldFolder { name, path: dst.display().to_string(), has_save: true, game: Some(program.name()), album: None })
 }
 
-fn copy_whole_world(src: &Path, dst: &Path) -> std::io::Result<()> {
+pub(super) fn copy_whole_world(src: &Path, dst: &Path) -> std::io::Result<()> {
     copy_dir_filtered(src, dst, true)?;
     let records = src.join("world-server");
     if !records.is_dir() {
@@ -1179,87 +1186,6 @@ pub fn open_world_dir(game_dir: &Path, path: Option<&str>) -> Result<(), String>
     play::open_with_shell(&target)
 }
 
-fn dir_bytes(dir: &Path) -> u64 {
-    let Ok(rd) = fs::read_dir(dir) else {
-        return 0;
-    };
-    let mut total = 0u64;
-    for entry in rd.flatten() {
-        let p = entry.path();
-        if let Ok(m) = entry.metadata() {
-            if m.is_dir() {
-                total = total.saturating_add(dir_bytes(&p));
-            } else {
-                total = total.saturating_add(m.len());
-            }
-        }
-    }
-    total
-}
-
-/// Lists timestamped backups under `<world_dir>/world-server/backups/`, newest first.
-pub fn list_backups(world_dir: &str) -> Vec<WorldBackup> {
-    let trimmed = world_dir.trim();
-    if trimmed.is_empty() {
-        return Vec::new();
-    }
-    let root = PathBuf::from(trimmed).join("world-server").join("backups");
-    let Ok(rd) = fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    let mut list = Vec::new();
-    for entry in rd.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_string();
-        list.push(WorldBackup {
-            bytes: dir_bytes(&path),
-            name,
-            path: path.display().to_string(),
-        });
-    }
-    list.sort_by(|a, b| b.name.cmp(&a.name));
-    list
-}
-
-/// Creates a manual backup of `world_dir` under `<world_dir>/world-server/backups/<YYYYMMDD-HHMMSS>` when the server is stopped.
-pub fn backup_world_now(state: &WorldServerState, world_dir: &str) -> Result<WorldBackup, String> {
-    let trimmed = world_dir.trim();
-    if trimmed.is_empty() {
-        return Err("Select a world folder first.".into());
-    }
-    let src = PathBuf::from(trimmed);
-    if !src.is_dir() {
-        return Err(format!("World folder does not exist: {}", src.display()));
-    }
-    if is_running(state) {
-        return Err("Server is running; use the Backup console button so it saves safely first.".into());
-    }
-    let backups_root = src.join("world-server").join("backups");
-    fs::create_dir_all(&backups_root).map_err(|e| format!("Cannot create {}: {e}", backups_root.display()))?;
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let mut dst = backups_root.join(&stamp);
-    if dst.exists() {
-        let mut n = 2u32;
-        while backups_root.join(format!("{stamp}-{n}")).exists() {
-            n += 1;
-        }
-        dst = backups_root.join(format!("{stamp}-{n}"));
-    }
-    copy_dir_filtered(&src, &dst, true).map_err(|e| format!("Failed creating world backup: {e}"))?;
-    let name = dst
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or(stamp);
-    Ok(WorldBackup {
-        bytes: dir_bytes(&dst),
-        name,
-        path: dst.display().to_string(),
-    })
-}
-
 pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptions) -> Result<ServerStatus, String> {
     let mode = opts.mode.trim().to_lowercase();
     let use_relay = mode != "direct";
@@ -1297,6 +1223,9 @@ pub fn start_server(state: &WorldServerState, game_dir: &Path, opts: &StartOptio
     refresh_locked(&mut inner);
     if inner.running.is_some() {
         return Err("A world server is already running.".into());
+    }
+    if inner.restoring_world.is_some() {
+        return Err("A backup is being restored. Wait for it to finish first.".into());
     }
     // Two games on one save would damage it.
     if inner.opening_world().is_some_and(|dir| dir == world_dir) {

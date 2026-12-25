@@ -5,6 +5,7 @@
 use tauri::{AppHandle, Emitter};
 
 use crate::config::game_dir;
+use crate::error::{self, CmdError};
 use crate::guard::{ensure_idle, Need};
 use crate::{saveedit, saveedit_data};
 
@@ -39,10 +40,15 @@ pub async fn save_edit_read(app: AppHandle) -> Result<saveedit::Opened, String> 
 }
 
 #[tauri::command]
-pub async fn save_edit_write(app: AppHandle, files: Vec<saveedit::SaveFile>) -> Result<saveedit::Written, String> {
+pub async fn save_edit_write(
+    app: AppHandle,
+    files: Vec<saveedit::SaveFile>,
+    fingerprint: String,
+) -> Result<saveedit::Written, CmdError> {
     ensure_idle(&app, &[Need::Game("The game is running. Close it first, then edit the save."), Need::Update])?;
     let dir = game_dir(&app);
-    tauri::async_runtime::spawn_blocking(move || saveedit::write(&dir, &files))
+    tauri::async_runtime::spawn_blocking(move || saveedit::write(&dir, &files, &fingerprint))
         .await
         .map_err(|e| e.to_string())?
+        .map_err(|m| CmdError::coded_if(m, saveedit::CHANGED, error::SAVE_CHANGED))
 }

@@ -46,6 +46,25 @@ check(pickNext(R[0], R, 'down') === 3, 'a down -> d');
 const side = [box(0, 0), { left: 200, top: -100, right: 300, bottom: 150 }, box(200, 200)];
 check(pickNext(side[0], side, 'right') === 1, 'right from a short control reaches the tall one that overlaps its row');
 
+// a narrow switch right-aligned directly below a wide select (and above another wide select): Down must reach the switch, not skip it
+const stacked = [
+  { left: 740, top: 100, right: 900, bottom: 136 }, // select
+  { left: 854, top: 161, right: 900, bottom: 187 }, // switch
+  { left: 740, top: 212, right: 900, bottom: 248 }, // select
+];
+check(pickNext(stacked[0], stacked, 'down') === 1, 'down from wide select reaches narrow right-aligned switch directly below');
+check(pickNext(stacked[2], stacked, 'up') === 1, 'up from wide select reaches narrow right-aligned switch directly above');
+
+// Saves layout: right-aligned row, then a lone left-aligned button ("New profile"), then another right-aligned section far below
+const saves = [
+  { left: 710, top: 263, right: 835, bottom: 299 }, // Save Editor
+  { left: 28, top: 322, right: 153, bottom: 358 },  // New profile
+  { left: 782, top: 501, right: 947, bottom: 537 }, // Back up automatically
+];
+check(pickNext(saves[0], saves, 'down') === 1, 'down from Save Editor reaches lone left-aligned New profile');
+check(pickNext(saves[1], saves, 'down') === 2, 'down from New profile continues to Back up automatically');
+check(pickNext(saves[2], saves, 'up') === 1, 'up from Back up automatically reaches New profile');
+
 // Browse's group chips wrap onto a second line; the first card's buttons sit below: a chip row is walked along, then down into the cards
 const chip = (x, y, w = 60) => ({ left: x, top: y, right: x + w, bottom: y + 28 });
 const C = [chip(0, 0), chip(70, 0, 110), chip(190, 0), chip(0, 40, 90), chip(100, 40)];   // All, Camera and photos, Looks / Quality of life, Gameplay

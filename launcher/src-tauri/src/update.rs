@@ -44,9 +44,30 @@ pub const UPDATE_DIR: &str = ".update";
 const LOCK: &str = "lock";
 /// install_update's Err when the player cancelled, for the page to tell it from a failure.
 pub const CANCELLED: &str = "Update cancelled.";
+/// Maximum package size accepted when `Target.size == 0` and the server omits Content-Length (1 GiB).
+const MAX_UNKNOWN_SIZE: u64 = 1 << 30;
+
+/// Explains common OS install failures (folder not writable, virus scanner / locked file, disk full) in plain language.
+pub fn explain_fs_error(e: &io::Error, root: &Path) -> String {
+    let raw = e.raw_os_error();
+    if matches!(raw, Some(225 | 226)) {
+        return format!("An antivirus program blocked or removed the update file ({e}). Allow it or download the update yourself.");
+    }
+    if e.kind() == io::ErrorKind::PermissionDenied || raw == Some(5) {
+        return format!("The launcher folder ({}) is not writable ({e}). Move the launcher to a writable folder or allow it in your antivirus.", root.display());
+    }
+    if matches!(raw, Some(32 | 33)) {
+        return format!("A file in {} is locked by another program or antivirus scanner ({e}).", root.display());
+    }
+    if matches!(raw, Some(112 | 28)) || e.kind() == io::ErrorKind::StorageFull {
+        return format!("Not enough free disk space on {} ({e}).", crate::preflight::drive_of(root));
+    }
+    e.to_string()
+}
+
+
 /// How often a prepared update looks whether the game has been closed.
 const WAIT_POLL: Duration = Duration::from_millis(500);
-
 
 /// The SHA-256 SHA256SUMS.txt lists for `name` (`<hex> *<name>` from the release job, `<hex>  <name>` from sha256sum), lower case.
 pub fn sum_for(sums: &str, name: &str) -> Option<String> {
@@ -208,6 +229,8 @@ pub struct UpdateState {
     applying: AtomicBool,
     /// `clean_start` runs
     cleaning: AtomicBool,
+    /// one-run flag: pass `--play-after` when relaunching after this update so the next window starts the play countdown
+    play_after: AtomicBool,
     /// Play holds it from its check to the game's start, the update while it decides that the swap begins (`wait_idle`): a game
     /// is either seen running by the update or refused by Play, never started between the two
     gate: Mutex<()>,
@@ -219,6 +242,12 @@ impl UpdateState {
     }
     pub fn applying(&self) -> bool {
         self.applying.load(SeqCst)
+    }
+    pub fn play_after(&self) -> bool {
+        self.play_after.load(SeqCst)
+    }
+    pub fn set_play_after(&self, on: bool) {
+        self.play_after.store(on, SeqCst);
     }
     /// Play's hold on the swap (`gate`): while held, an update cannot begin to move files.
     pub fn hold_swap(&self) -> MutexGuard<'_, ()> {
@@ -236,6 +265,7 @@ impl UpdateState {
             return None;
         }
         self.cancel.store(false, SeqCst);
+        self.play_after.store(false, SeqCst);
         Some(Claim(self))
     }
 }
@@ -245,6 +275,7 @@ pub struct Claim<'a>(&'a UpdateState);
 
 impl Drop for Claim<'_> {
     fn drop(&mut self) {
+        self.0.play_after.store(false, SeqCst);
         self.0.applying.store(false, SeqCst);
         self.0.busy.store(false, SeqCst);
     }
@@ -336,9 +367,9 @@ fn reset_work(root: &Path, work: &Path) -> Result<(), String> {
         return Err("An earlier update did not finish and could not be undone. Extract the release again.".into());
     }
     if exists(work) {
-        fs::remove_dir_all(work).map_err(|e| format!("Could not clear {}: {}.", work.display(), e))?;
+        fs::remove_dir_all(work).map_err(|e| format!("Could not clear {}: {}. Nothing was changed.", work.display(), explain_fs_error(&e, root)))?;
     }
-    fs::create_dir_all(work).map_err(|e| format!("The launcher cannot write in {}: {}. Nothing was changed.", root.display(), e))
+    fs::create_dir_all(work).map_err(|e| format!("{} Nothing was changed.", explain_fs_error(&e, root)))
 }
 
 /// Steps 1 to 4 of the header. Err: nothing changed, unless it says otherwise. `report` gets about 100 Progress per phase and step.
@@ -367,10 +398,19 @@ pub fn install(t: &Target, p: &Paths, st: &UpdateState, report: &mut dyn FnMut(P
 
 fn stages(t: &Target, p: &Paths, st: &UpdateState, work: &Path, report: &mut dyn FnMut(Progress), steps: &Steps) -> Result<(Applied, PathBuf), String> {
     let free = crate::preflight::free_bytes(&p.install);
-    if !enough_space(free, t.size) {
-        let gb = |b: u64| format!("{:.1} GB", b as f64 / crate::preflight::GB as f64);
-        return Err(format!("Not enough free disk space on {}: the update needs about {} and {} is free.", crate::preflight::drive_of(&p.install), gb(t.size.saturating_mul(2)), gb(free.unwrap_or(0))));
-    }
+    let check_space = |bytes: u64| -> Result<(), String> {
+        if bytes > 0 && !enough_space(free, bytes) {
+            let gb = |b: u64| format!("{:.1} GB", b as f64 / crate::preflight::GB as f64);
+            return Err(format!(
+                "Not enough free disk space on {}: the update needs about {} and {} is free. Nothing was changed.",
+                crate::preflight::drive_of(&p.install),
+                gb(bytes.saturating_mul(2)),
+                gb(free.unwrap_or(0))
+            ));
+        }
+        Ok(())
+    };
+    check_space(t.size)?;
     let mut gate = Throttle::default();
     let mut tell = |p: Progress| {
         if gate.pass(&p) {
@@ -386,14 +426,25 @@ fn stages(t: &Target, p: &Paths, st: &UpdateState, work: &Path, report: &mut dyn
 
     let archive = work.join(&t.asset);
     let resp = agent.get(&t.asset_url).call().map_err(|e| failed(e.to_string()))?;
-    let save_failed = |e: io::Error| format!("Could not save the update: {}. Nothing was changed.", e);
+    let expected_size = if t.size > 0 {
+        t.size
+    } else {
+        resp.header("content-length").and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(0)
+    };
+    check_space(expected_size)?;
+    let limit_size = if expected_size > 0 { expected_size } else { MAX_UNKNOWN_SIZE };
+    let save_failed = |e: io::Error| format!("Could not save the update: {} Nothing was changed.", explain_fs_error(&e, &p.install));
     let mut out = File::create(&archive).map_err(save_failed)?;
-    let say = download::Said { read: &|e| format!("The download failed: {}. Nothing was changed. Try again.", e), write: &|e| format!("Could not save the update: {}. Nothing was changed.", e) };
-    let (n, got) = download::copy_checked(&mut resp.into_reader(), &mut out, t.size, &st.cancel, &mut |n| send("download", n, t.size), &say)?.ok_or(CANCELLED)?;
+    let say = download::Said {
+        read: &|e| format!("The download failed: {}. Nothing was changed. Try again.", e),
+        write: &|e| format!("Could not save the update: {}. Check free disk space and antivirus settings. Nothing was changed.", e),
+    };
+    let (n, got) = download::copy_checked(&mut resp.into_reader(), &mut out, limit_size, &st.cancel, &mut |n| send("download", n, expected_size), &say)?.ok_or(CANCELLED)?;
     out.sync_all().map_err(save_failed)?;
     drop(out);
     send("verify", 0, 1);
-    if n != t.size || got != want {
+    let size_ok = if expected_size > 0 { n == expected_size } else { n > 0 && n <= MAX_UNKNOWN_SIZE };
+    if !size_ok || got != want {
         return Err("The download arrived damaged. Nothing was changed. Try again.".into());
     }
     send("verify", 1, 1);
@@ -478,15 +529,20 @@ fn sync_runtime_lib(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts the launcher now at `path` with `--updated`. host::command keeps a new AppImage from inheriting the old one's mount. A launcher
-/// run with --appimage-extract-and-run (no FUSE) has no mount either, and the new one needs the same way in: the variable says it.
-pub fn relaunch(path: &Path, dir: &Path) -> io::Result<()> {
+/// Starts the launcher now at `path` with `--updated` (and `--play-after` for one-run "Update and play" / "Play when it's done").
+/// host::command keeps a new AppImage from inheriting the old one's mount. A launcher run with --appimage-extract-and-run (no FUSE)
+/// has no mount either, and the new one needs the same way in: the variable says it.
+pub fn relaunch(path: &Path, dir: &Path, play_after: bool) -> io::Result<()> {
     let mut cmd = crate::host::command(path);
     #[cfg(not(windows))]
     if std::env::var("APPDIR").is_ok_and(|d| !d.is_empty() && !d.contains(".mount_")) {
         cmd.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
-    cmd.arg("--updated").current_dir(dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.arg("--updated");
+    if play_after {
+        cmd.arg("--play-after");
+    }
+    cmd.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     cmd.spawn().map(drop)
 }
 

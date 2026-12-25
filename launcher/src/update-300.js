@@ -14,11 +14,11 @@ const UNPACK_CANCELLED = 'unpack_cancelled';   // error.rs: the player stopped i
 /** Asked only for a saved 2.0.1a dump (never none, 3.0.0 or unknown) and not yet answered "keep" under this launcher version. */
 export const noticeOwed = (build, answeredVersion, launcherVersion) => build === OLD_BUILD && answeredVersion !== launcherVersion;
 
-const remembered = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
-const remember = (version) => { try { localStorage.setItem(KEY, version); } catch { /* asked again at the next start */ } };
+export const remembered300 = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+export const remember300Keep = (version) => { try { localStorage.setItem(KEY, version); } catch { /* asked again at the next start */ } };
 
 /** Picks, checks and saves the 3.0.0 files, then offers Set up. False: nothing was saved (cancelled or not usable), so the question stays. */
-async function selectNew(store) {
+export async function select300Files(store) {
   const path = (await api.pickPackage({ start: null }))?.trim();
   if (!path) return false;
   const s = store.state;
@@ -51,7 +51,7 @@ async function selectNew(store) {
 export async function offer300(store) {
   try {
     const version = store.state.app?.version ?? '';
-    if (!noticeOwed(await api.savedGameBuild(), remembered(), version)) return;
+    if (!noticeOwed(await api.savedGameBuild(), remembered300(), version)) return;
     for (;;) {
       const select = await confirm({
         title: t('The 3.0.0 update is supported'),
@@ -59,9 +59,9 @@ export async function offer300(store) {
         ok: t('Select the 3.0.0 file'),
         cancel: t('Keep 2.0.1a'),
       });
-      if (!select) return remember(version);
+      if (!select) return remember300Keep(version);
       try {
-        if (await selectNew(store)) return;
+        if (await select300Files(store)) return;
       } catch (e) {
         toast(errText(e), 'error');
       }

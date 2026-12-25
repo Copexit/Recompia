@@ -49,6 +49,40 @@ pub fn job_running() -> bool {
     CREST.running()
 }
 
+/// Crest's game executable is currently running.
+pub fn game_running() -> bool {
+    GAME.load(SeqCst)
+}
+
+/// Why the launcher must not restart now (update or disk-newer restart).
+pub fn busy_reason() -> Option<&'static str> {
+    if job_running() {
+        Some("Crest is downloading or setting up. Let it finish or cancel it first.")
+    } else if game_running() {
+        Some("Crest is running. Close it first, then update.")
+    } else {
+        None
+    }
+}
+
+/// Cheap zero-quota probe for periodic background checks: hits the API only when Crest's latest tag actually changed.
+pub fn check_background(app: &AppHandle) -> bool {
+    if !crest::SUPPORTED {
+        return false;
+    }
+    CREST.check_background("Dittobyte/Crest", &version(app))
+}
+
+/// Crest's Set up (`crest_prepare`) is currently running.
+pub fn preparing() -> bool {
+    CREST.running() && lock(&PREPARE).as_ref().is_some_and(PrepareProgress::running)
+}
+
+/// A Crest release download is currently running (not Set up).
+pub fn downloading() -> bool {
+    CREST.running() && !preparing()
+}
+
 fn forget_status() {
     *lock(&STATUS) = None;
 }
@@ -222,13 +256,29 @@ pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
         return Err("Choose your game files for Crest first.".into());
     }
     let claim = CREST.claim().ok_or("Crest is busy downloading or setting up. Let it finish first.")?;
-    emit_prepare(&app, &PrepareProgress { state: "running".into(), pct: Some(0.0), ..Default::default() });
+    let mut taskbar = crate::window::TaskbarProgress::default();
+    let mut guard = crate::window::TaskbarGuard::new(app.clone());
+    let start = PrepareProgress { state: "running".into(), pct: Some(0.0), ..Default::default() };
+    if let Some(action) = taskbar.update_pct(start.running(), start.pct) {
+        crate::window::apply_taskbar(&app, action);
+    }
+    emit_prepare(&app, &start);
     std::thread::spawn(move || {
-        let end = crest_host::prepare(&install, &dump, CREST.cancel_flag(), &mut |p| emit_prepare(&app, p));
+        let _awake = crate::keep_awake::hold("Setting up Crest");
+        let mut on_progress = |p: &PrepareProgress| {
+            if let Some(action) = taskbar.update_pct(p.running(), p.pct) {
+                if action == crate::window::TaskbarAction::ClearAndNotify {
+                    guard.mark_cleared();
+                }
+                crate::window::apply_taskbar(&app, action);
+            }
+            emit_prepare(&app, p);
+        };
+        let end = crest_host::prepare(&install, &dump, CREST.cancel_flag(), &mut |p| on_progress(p));
         let end = end.unwrap_or_else(|e| PrepareProgress { state: "error".into(), kind: Some("setup".into()), message: e, pct: None });
         forget_status();
         drop(claim);
-        emit_prepare(&app, &end);
+        on_progress(&end);
     });
     Ok(())
 }
@@ -296,6 +346,7 @@ pub fn crest_play(app: AppHandle) -> Result<(), String> {
             forget_status();
         }
         let _ = app.emit("crest-game", GameEvent { state: "exited", code, message, setup });
+        crate::update_schedule::on_game_closed(&app);
     });
     Ok(())
 }

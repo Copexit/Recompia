@@ -1,0 +1,383 @@
+/* Shared Marquee styles for Zonith and Crest (Overview, Release Notes, Settings). */
+
+/* Game overview helpers */
+.game-path {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.game-steps-wrap {
+  margin-top: 12px;
+}
+
+/* Status tag badge (subtle neutral, never orange) */
+.tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 8px;
+  background: var(--soft);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Release notes sub-page (two-pane Marquee layout) */
+.notes-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 24px;
+  padding-top: 16px;
+  align-items: start;
+}
+
+.notes-list {
+  display: grid;
+  gap: 2px;
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+}
+
+.notes-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-left: 3px solid transparent;
+  color: var(--dim);
+  text-align: start;
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.notes-item:hover {
+  background: var(--hover-subtle);
+  color: var(--ink);
+}
+
+.notes-item[aria-current="true"] {
+  background: var(--surface);
+  border-left-color: var(--ink);
+  color: var(--ink);
+}
+
+.notes-item-title {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.notes-item-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.notes-article {
+  min-width: 0;
+  max-width: 72ch;
+  padding-bottom: 16px;
+}
+
+.notes-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+
+.notes-head h3 {
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.notes-head time {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.notes-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notes-empty {
+  padding-top: 18px;
+  display: grid;
+  gap: 12px;
+  max-width: 60ch;
+}
+
+/* Rendered markdown release notes */
+.md {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.md > * + * {
+  margin-top: 12px;
+}
+
+.md h3 {
+  margin-top: 20px;
+  font-size: var(--text-section);
+  font-weight: 700;
+}
+
+.md h4 {
+  margin-top: 14px;
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+
+.md ul ul {
+  margin-top: 4px;
+}
+
+.md li + li {
+  margin-top: 4px;
+}
+
+.md strong {
+  font-weight: 700;
+}
+
+.md hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+  margin: 18px 0;
+}
+
+.md a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.md a:hover {
+  text-decoration-color: var(--ink);
+}
+
+.md code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 1px 5px;
+  background: var(--surface);
+}
+
+.md pre {
+  padding: 12px 14px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+.md-table {
+  overflow-x: auto;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: var(--text-detail);
+}
+
+.md th,
+.md td {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+.md th {
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.md .md-warn {
+  padding: 12px 14px;
+  border: 1px solid var(--warn-border);
+  border-left-width: 4px;
+  background: var(--warn-bg);
+}
+
+.md .md-test {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  background: var(--surface);
+}
+
+/* Settings pages (Crest dynamic settings + Zonith settings) */
+.set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.set-head h2 {
+  margin-bottom: 0 !important;
+}
+
+.set-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-detail);
+  font-weight: 600;
+  color: var(--ok);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.set-saved.show {
+  opacity: 1;
+}
+
+.game-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 8px;
+}
+
+.game-cats button {
+  padding: 7px 14px;
+  min-height: var(--target-min);
+  font-weight: 600;
+  color: var(--dim);
+  transition: background-color 0.14s, color 0.14s;
+}
+
+.game-cats button:hover:not([aria-pressed="true"]) {
+  color: var(--ink);
+  background: var(--hover-subtle);
+}
+
+.game-cats button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.set-section-title {
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--ink);
+  margin: 18px 0 4px;
+}
+
+.set-section-title:first-child {
+  margin-top: 8px;
+}
+
+.set-inline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.set-val-label,
+.set-unit {
+  font-size: var(--text-detail);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.set-num {
+  width: 88px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.set-num::-webkit-inner-spin-button,
+.set-num::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+input.set-path {
+  width: min(440px, 50vw);
+  min-width: 240px;
+}
+
+.set-text {
+  width: min(240px, 34vw);
+  min-width: 150px;
+}
+
+.set-foot {
+  margin-top: 14px;
+  font-size: var(--text-detail);
+  color: var(--dim);
+}
+
+.set-info-copy {
+  display: grid;
+  gap: 6px;
+  max-width: 64ch;
+  color: var(--dim);
+}
+
+.game-settings-rows .row {
+  flex-wrap: wrap;
+}
+
+.game-settings-rows .row-control {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+  .notes-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .notes-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding-right: 0;
+    padding-bottom: 12px;
+  }
+
+  input.set-path,
+  .set-text {
+    width: 100%;
+    min-width: 0;
+  }
+}

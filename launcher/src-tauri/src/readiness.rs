@@ -13,6 +13,8 @@ use crate::{dump, gamebuild, mods, shaders};
 
 /// This run was started by a self-update (--updated). launcher_state tells the page once.
 pub static UPDATED: AtomicBool = AtomicBool::new(false);
+/// This run was started by an "Update and play" / "Play when it's done" self-update (--play-after). launcher_state tells the page once.
+pub static PLAY_AFTER_UPDATE: AtomicBool = AtomicBool::new(false);
 
 /// Why the window start's `--profile` was not selected (cli::select_window_profile). launcher_state tells the page once.
 static PROFILE_REFUSAL: Mutex<Option<String>> = Mutex::new(None);
@@ -279,6 +281,8 @@ pub struct LauncherState {
     pub version: String,
     /// this is the first look after a self-update restart
     pub updated: bool,
+    /// this is the first look after an update started with "Update and play" / "Play when it's done"
+    pub play_after_update: bool,
     /// the first look after a window start whose `--profile` could not be selected: why (shown once)
     pub profile_refusal: Option<String>,
 }
@@ -289,7 +293,15 @@ pub async fn launcher_state(app: AppHandle) -> Result<LauncherState, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let cfg = load_config(&app);
         let probe = readiness(&cfg, &game_dir_of(&cfg));
-        LauncherState { readiness: probe.readiness, overview: overview_of(&cfg), dump: probe.dump, version: app.package_info().version.to_string(), updated: UPDATED.swap(false, Ordering::SeqCst), profile_refusal: PROFILE_REFUSAL.lock().ok().and_then(|mut r| r.take()) }
+        LauncherState {
+            readiness: probe.readiness,
+            overview: overview_of(&cfg),
+            dump: probe.dump,
+            version: app.package_info().version.to_string(),
+            updated: UPDATED.swap(false, Ordering::SeqCst),
+            play_after_update: PLAY_AFTER_UPDATE.swap(false, Ordering::SeqCst),
+            profile_refusal: PROFILE_REFUSAL.lock().ok().and_then(|mut r| r.take()),
+        }
     })
     .await
     .map_err(|e| e.to_string())

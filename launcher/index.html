@@ -1,39 +1,18 @@
 <!doctype html>
-<html lang="en" data-game="recompia">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Recompia</title>
+    <link rel="icon" href="data:," />
+    <title>Dittobyte</title>
   </head>
-  <body data-art="soft">
-    <!-- The art is the shown game's (theme.css, html[data-game]): the sharp copy shows on a Home, the blurred one everywhere else. -->
-    <div id="bg" aria-hidden="true">
-      <div class="art art-sharp"></div>
-      <div class="art art-soft"></div>
-      <div class="scrim scrim-hero"></div>
-      <div class="scrim scrim-soft"></div>
-    </div>
-
+  <body>
     <div id="app">
-      <!-- the games, one entry each (games.js), grouped by what they install: Recompia (Solo, Co-op) and Zonith -->
-      <aside id="rail" aria-label="Games"></aside>
-      <div id="main">
-        <header id="topbar" data-tauri-drag-region>
-          <nav id="nav" aria-label="Main" data-tauri-drag-region></nav>
-          <div id="tools" data-tauri-drag-region></div>
-          <div id="winbtns" role="group" aria-label="Window"></div>
-        </header>
-        <main id="view" tabindex="-1"></main>
-      </div>
+      <header id="topbar" class="topbar"></header>
+      <div id="screen"></div>
+      <div id="padbar" class="hints" aria-hidden="true"></div>
     </div>
-
-    <button id="show-sidebar" class="btn on-art" aria-label="Show sidebar"></button>
-
-    <!-- what the pad's buttons do, shown while a controller is in use (gamepad-nav.js) -->
-    <div id="padbar" aria-hidden="true"></div>
-
-    <div id="toast"></div>
-
+    <div id="toast" aria-live="polite"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

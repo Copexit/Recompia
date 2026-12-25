@@ -291,7 +291,7 @@ fn play(options: InstallArgs) -> Result<i32, String> {
     if let Err(e) = settings::reset_link_play(&dir) {
         eprintln!("Link Play reset: {e}");
     }
-    let run = play_run::Run::new(&dir, &cfg, false)?;
+    let run = play_run::Run::new(&dir, &cfg, false, false)?;
     println!("{}", run.initial_status().message);
     let end = run.run(|status| println!("{}", status.message), || || {})?;
     println!("{}", end.message);

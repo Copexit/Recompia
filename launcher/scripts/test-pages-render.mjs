@@ -9,10 +9,18 @@ import { webcrypto } from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Stub Vite-only static asset imports (.css, images, fonts) so page modules import cleanly in plain Node.
+// Stub Vite-only static asset imports (.css, images, fonts) so page modules import cleanly in plain Node,
+// including unreplaced legacy pages that still reference removed stylesheets like ./home.css.
 const LOADER_SRC = `
+const ASSET_RE = /\\.(css|png|webp|svg|jpe?g|gif|ico|woff2?)(\\?.*)?$/i;
+export async function resolve(specifier, context, nextResolve) {
+  if (ASSET_RE.test(specifier)) {
+    return { url: 'stub-asset:///' + encodeURIComponent(specifier), shortCircuit: true };
+  }
+  return nextResolve(specifier, context);
+}
 export async function load(url, context, nextLoad) {
-  if (/\\.(css|png|webp|svg|jpe?g|gif|ico|woff2?)(\\?.*)?$/i.test(url)) {
+  if (url.startsWith('stub-asset:///') || ASSET_RE.test(url)) {
     return { format: 'module', shortCircuit: true, source: 'export default "";' };
   }
   return nextLoad(url, context);

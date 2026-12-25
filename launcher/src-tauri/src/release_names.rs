@@ -79,6 +79,7 @@ pub fn find_package(staged: &Path, version: &str, host: Host) -> Result<(PathBuf
         if let Some(name) = host.launchers().into_iter().find(|n| root.join(n).is_file()) {
             return Ok((root, name));
         }
+        return Err("The updated launcher file is missing after unpacking. An antivirus program may have blocked or quarantined it. Nothing was changed.".into());
     }
     Err("The downloaded package is not laid out as expected. Nothing was changed.".into())
 }

@@ -32,6 +32,8 @@ pub struct GhProduct {
     progress: Mutex<Option<Progress>>,
     /// the last release list (None until asked) and why it could not be fetched ("not_public" | "offline")
     releases: Mutex<Option<(Vec<GhRelease>, Option<String>)>>,
+    /// ETag of the last API response so 304 Not Modified spends no GitHub API quota
+    etag: Mutex<Option<String>>,
 }
 
 /// Holds the product's one job; dropping it frees the product for the next.
@@ -45,7 +47,16 @@ impl Drop for Claim {
 
 impl GhProduct {
     pub const fn new(id: &'static str, name: &'static str, releases_url: &'static str) -> GhProduct {
-        GhProduct { id, name, releases_url, busy: AtomicBool::new(false), cancel: AtomicBool::new(false), progress: Mutex::new(None), releases: Mutex::new(None) }
+        GhProduct {
+            id,
+            name,
+            releases_url,
+            busy: AtomicBool::new(false),
+            cancel: AtomicBool::new(false),
+            progress: Mutex::new(None),
+            releases: Mutex::new(None),
+            etag: Mutex::new(None),
+        }
     }
 
     /// `<app local data>/<id>`.
@@ -93,21 +104,54 @@ impl GhProduct {
         let _ = app.emit(&format!("{}-progress", self.id), p);
     }
 
-    /// One GET of the release list.
-    fn fetch(&self, version: &str) -> Result<Vec<u8>, String> {
+    /// One GET of the release list with separate connect/read timeouts and conditional ETag (304 costs no API quota).
+    fn fetch(&self, version: &str) -> Result<Option<Vec<u8>>, String> {
         use std::io::Read;
-        let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent(&crate::releases::user_agent(version)).build();
-        match agent.get(self.releases_url).set("Accept", "application/vnd.github+json").call() {
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(15))
+            .timeout_read(Duration::from_secs(20))
+            .user_agent(&crate::releases::user_agent(version))
+            .build();
+        let mut req = agent.get(self.releases_url).set("Accept", "application/vnd.github+json");
+        if let Some(tag) = self.etag.lock().unwrap_or_else(|e| e.into_inner()).as_deref() {
+            req = req.set("If-None-Match", tag);
+        }
+        match req.call() {
+            Ok(r) if r.status() == 304 => Ok(None),
             Ok(r) => {
+                if let Some(tag) = r.header("etag") {
+                    *self.etag.lock().unwrap_or_else(|e| e.into_inner()) = Some(tag.to_string());
+                }
                 let mut body = Vec::new();
                 r.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|_| "offline".to_string())?;
-                Ok(body)
+                Ok(Some(body))
             }
             Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
             Err(e) => {
                 eprintln!("{}: release check failed: {e}", self.id);
                 Err("offline".into())
             }
+        }
+    }
+
+    /// Cheap zero-quota probe against `https://github.com/<repo>/releases/latest` before touching the API: returns true if a newer
+    /// release list was fetched into the session cache.
+    pub fn check_background(&self, repo: &str, version: &str) -> bool {
+        let cached_latest = self
+            .releases
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|(list, _)| list.iter().find(|r| !r.prerelease).map(|r| r.tag_name.clone()));
+        match crate::update_check::probe_latest_tag(repo, version) {
+            Ok(crate::update_check::LatestTag::Tag(tag)) => {
+                if cached_latest.as_deref() == Some(tag.as_str()) {
+                    return false;
+                }
+                let (list, err) = self.releases(version, true);
+                err.is_none() && !list.is_empty()
+            }
+            Ok(crate::update_check::LatestTag::NotPublic | crate::update_check::LatestTag::NoReleases) | Err(_) => false,
         }
     }
 
@@ -120,8 +164,12 @@ impl GhProduct {
             }
         }
         let cache = self.dir().map(|d| d.join("releases.json")).ok();
-        let got = match self.fetch(version).and_then(|b| gh_product::parse_releases(&b).map(|l| (b, l)).map_err(|_| "offline".to_string())) {
-            Ok((body, list)) => {
+        let fetched = self.fetch(version).and_then(|opt| match opt {
+            None => Ok(None),
+            Some(b) => gh_product::parse_releases(&b).map(|l| Some((b, l))).map_err(|_| "offline".to_string()),
+        });
+        let got = match fetched {
+            Ok(Some((body, list))) => {
                 if let Some(c) = &cache {
                     let _ = std::fs::create_dir_all(c.parent().unwrap_or(Path::new(".")));
                     if let Err(e) = crate::settings::write_atomic(c, &String::from_utf8_lossy(&body)) {
@@ -129,6 +177,11 @@ impl GhProduct {
                     }
                 }
                 (list, None)
+            }
+            Ok(None) => {
+                let mem = self.releases.lock().unwrap_or_else(|e| e.into_inner()).clone().map(|v| v.0);
+                let cached = cache.and_then(|c| std::fs::read(c).ok()).and_then(|b| gh_product::parse_releases(&b).ok());
+                (mem.or(cached).unwrap_or_default(), None)
             }
             // not public: nothing to show, whatever an older cache says
             Err(e) if e == "not_public" => (Vec::new(), Some(e)),

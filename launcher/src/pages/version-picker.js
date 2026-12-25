@@ -47,7 +47,7 @@ store.subscribe((s) => {
 });
 
 /** Whether the dropdowns can be used now: nothing is installing, setting up or starting, and the game is not running. */
-export function pickerLocked(s = store.state) {
+function pickerLocked(s = store.state) {
   const phase = gamePhase(s.game);
   return state.busy || !state.config || !canInstall(s) || ['starting', 'running', 'finishing'].includes(phase);
 }

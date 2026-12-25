@@ -18,14 +18,18 @@ use std::time::Duration;
 
 use crate::release_names::Suffixes;
 
-const REPO: &str = "featureJosh/pokopia-recomp";
-/// One page of the releases list (about 1 MB for a hundred releases): a whole-call limit, generous for a slow link.
-const API_TIMEOUT: Duration = Duration::from_secs(30);
+pub const REPO: &str = "Dittobyte/Recompia";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/Dittobyte/Recompia/releases";
+/// Connect and read limits per request instead of one whole-call limit.
+const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const API_READ_TIMEOUT: Duration = Duration::from_secs(20);
 /// Builds from a checkout carry these (0.0.0 = untagged build, 0.1.1 = the Cargo.toml default); a tagged release stamps its own.
 const DEV_VERSIONS: [&str; 2] = ["0.0.0", "0.1.1"];
 /// One page: a hundred releases with long notes and their asset lists; a cut JSON fails to parse and the cache is served.
 const LIST_LIMIT: u64 = 32 << 20;
-/// Releases per page of the list (GitHub's maximum).
+/// Small first page for What changed (news) so startup stays cheap; older pages are read only by the Versions page.
+const NEWS_PER_PAGE: usize = 15;
+/// Releases per page of the full list (GitHub's maximum), read on demand by Versions.
 const PER_PAGE: usize = 100;
 /// Pages read at most (a thousand releases): a list that never ends cannot keep the launcher asking.
 const MAX_PAGES: usize = 10;
@@ -319,34 +323,86 @@ pub fn user_agent(version: &str) -> String {
     format!("PokopiaRecomp-Launcher/{}", version)
 }
 
-/// The parsed list of this session.
+/// The parsed list of this session: `news` holds the small first page (What changed), `all` holds every page (Versions, loaded on
+/// demand), and `etag` avoids spending GitHub API quota when nothing changed (304 Not Modified).
 #[derive(Default)]
-pub struct ReleaseStore(Mutex<Option<Vec<GhRelease>>>);
+struct StoreData {
+    news: Option<Vec<GhRelease>>,
+    all: Option<Vec<GhRelease>>,
+    etag: Option<String>,
+}
 
-/// The releases: this session's copy unless `refresh`, else the whole list (`fetch_all`: one request while there are fewer than a
-/// hundred releases), then the file `cache` on failure, else nothing. The list is the same for every channel and filtered after, so a
-/// channel switch asks GitHub nothing. The lock is held over the requests, so the pages' calls at start make one fetch between them.
+#[derive(Default)]
+pub struct ReleaseStore(Mutex<StoreData>);
+
+fn api_agent(version: &str) -> ureq::Agent {
+    ureq::AgentBuilder::new().timeout_connect(API_CONNECT_TIMEOUT).timeout_read(API_READ_TIMEOUT).user_agent(&user_agent(version)).build()
+}
+
+fn cache_fallback(cache: &Path, prev: Option<Vec<GhRelease>>) -> Vec<GhRelease> {
+    fs::read(cache).ok().and_then(|b| parse_releases(&b).ok()).or(prev).unwrap_or_default()
+}
+
+fn save_cache(cache: &Path, body: &[u8]) {
+    if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(body)) {
+        eprintln!("release list not cached: {}", e);
+    }
+}
+
+/// Recent releases (first page only, small `per_page`, with conditional ETag so 304 spends no API quota) for What changed.
 pub fn load_releases(store: &ReleaseStore, cache: &Path, version: &str, refresh: bool, channel: Channel) -> Vec<GhRelease> {
-    let mut mem = store.0.lock().unwrap();
-    if let (Some(list), false) = (mem.as_ref(), refresh) {
+    let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    if !refresh {
+        if let Some(list) = mem.all.as_ref().or(mem.news.as_ref()) {
+            return for_channel(list.clone(), channel);
+        }
+    }
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page={NEWS_PER_PAGE}");
+    let mut req = api_agent(version).get(&url).set("Accept", "application/vnd.github+json");
+    if let Some(tag) = mem.etag.as_deref().filter(|s| !s.is_empty()) {
+        req = req.set("If-None-Match", tag);
+    }
+    let list = match req.call() {
+        Ok(resp) if resp.status() == 304 => mem.news.clone().unwrap_or_else(|| cache_fallback(cache, None)),
+        Ok(resp) => {
+            let etag = resp.header("etag").map(str::to_string);
+            let mut body = Vec::new();
+            match resp.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|e| e.to_string()).and_then(|_| parse_releases(&body)) {
+                Ok(list) => {
+                    if etag.is_some() { mem.etag = etag; }
+                    save_cache(cache, &body);
+                    list
+                }
+                Err(e) => { eprintln!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
+            }
+        }
+        Err(e) => { eprintln!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
+    };
+    mem.news = Some(list.clone());
+    for_channel(list, channel)
+}
+
+/// Every page of releases, loaded on demand by the Versions page (`list_builds`).
+pub fn load_all_releases(store: &ReleaseStore, cache: &Path, version: &str, refresh: bool, channel: Channel) -> Vec<GhRelease> {
+    let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    if let (Some(list), false) = (mem.all.as_ref(), refresh) {
         return for_channel(list.clone(), channel);
     }
-    let agent = ureq::AgentBuilder::new().timeout(API_TIMEOUT).user_agent(&user_agent(version)).build();
-    let url = format!("https://api.github.com/repos/{}/releases?per_page={}", REPO, PER_PAGE);
+    let agent = api_agent(version);
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page={PER_PAGE}");
     let fetched = fetch_all(&url, |u| get_page(&agent, u, LIST_LIMIT)).and_then(|body| parse_releases(&body).map(|list| (body, list)));
     let list = match fetched {
         Ok((body, list)) => {
-            if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(&body)) {
-                eprintln!("release list not cached: {}", e);
-            }
+            save_cache(cache, &body);
+            mem.all = Some(list.clone());
+            mem.news = Some(list.clone());
             list
         }
         Err(e) => {
-            eprintln!("release check skipped: {}", e);
-            fs::read(cache).ok().and_then(|b| parse_releases(&b).ok()).or_else(|| mem.take()).unwrap_or_default()
+            eprintln!("full release list skipped: {e}");
+            mem.all.clone().unwrap_or_else(|| cache_fallback(cache, mem.news.clone()))
         }
     };
-    *mem = Some(list.clone());
     for_channel(list, channel)
 }
 
@@ -495,7 +551,7 @@ mod channel_tests {
     fn rel(tag: &str, prerelease: bool) -> String {
         let asset = format!("Recompia-{}-linux-x86_64.tar.gz", tag.trim_start_matches('v'));
         format!(
-            r#"{{"tag_name":"{tag}","name":"{tag}","html_url":"https://github.com/featureJosh/Recompia/releases/tag/{tag}","draft":false,"prerelease":{prerelease},"assets":[{{"name":"{asset}","size":1,"browser_download_url":"https://github.com/featureJosh/Recompia/releases/download/{tag}/{asset}"}},{{"name":"SHA256SUMS.txt","size":1,"browser_download_url":"https://github.com/featureJosh/Recompia/releases/download/{tag}/SHA256SUMS.txt"}}]}}"#
+            r#"{{"tag_name":"{tag}","name":"{tag}","html_url":"https://github.com/Dittobyte/Recompia/releases/tag/{tag}","draft":false,"prerelease":{prerelease},"assets":[{{"name":"{asset}","size":1,"browser_download_url":"https://github.com/Dittobyte/Recompia/releases/download/{tag}/{asset}"}},{{"name":"SHA256SUMS.txt","size":1,"browser_download_url":"https://github.com/Dittobyte/Recompia/releases/download/{tag}/SHA256SUMS.txt"}}]}}"#
         )
     }
 
@@ -658,7 +714,7 @@ mod channel_tests {
 
     #[test]
     fn a_build_without_a_package_or_checksum_is_listed_but_not_installable() {
-        let body = format!("[{},{}]", rel("v0.8.1", false), r#"{"tag_name":"v0.8.0","name":"x","html_url":"https://github.com/featureJosh/Recompia/releases/tag/v0.8.0","draft":false,"prerelease":false,"assets":[]}"#);
+        let body = format!("[{},{}]", rel("v0.8.1", false), r#"{"tag_name":"v0.8.0","name":"x","html_url":"https://github.com/Dittobyte/Recompia/releases/tag/v0.8.0","draft":false,"prerelease":false,"assets":[]}"#);
         let all = parse_releases(body.as_bytes()).unwrap();
         let b = builds(&all, "0.8.1", Suffixes::LINUX_X64);
         assert_eq!(b.len(), 2);
