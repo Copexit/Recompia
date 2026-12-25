@@ -132,6 +132,11 @@ bool FramePacer::begin(VkFormat format, VkExtent2D extent, Begun* out) {
     return true;
 }
 
+bool FramePacer::gen_done(uint64_t value) const {
+    uint64_t cur = 0;
+    return !gen_tl_ || (vkGetSemaphoreCounterValue(dev_->device(), gen_tl_, &cur) == VK_SUCCESS && cur >= value);
+}
+
 void FramePacer::finish(const Begun& b) {
     barrier(b.cmd, b.image, kColorAtt, kTransferSrc);   // the pacer copies it into a swapchain image
     vkEndCommandBuffer(b.cmd);

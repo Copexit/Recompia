@@ -388,6 +388,8 @@ public:
     // note_paused_frame instead of begin_extra, so the guard keeps judging the real frames (interval, GPU busy) and can step back up.
     bool extras_paused() const;
     void note_paused_frame();
+    // the generated frame begun in the real frame of FrameInfo::frame_number value - 1 is done on the GPU (true without frame generation)
+    bool extra_done(uint64_t value) const;
 
     // Present mode. The request is remembered; the mode in use is the closest the surface supports (Mailbox -> Immediate ->
     // Fifo, Immediate -> Mailbox -> Fifo, FifoRelaxed -> Fifo). Recreates the swapchain when the mode differs from the request in use

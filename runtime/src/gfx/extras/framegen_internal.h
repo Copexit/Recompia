@@ -14,8 +14,9 @@
 
 namespace nxrt::extras::framegen::detail {
 constexpr const char* kTag = "framegen";
-// a frame's images: written by frame n, read by its generated frame and (its HUD-less copy) by the next one's still-pixel test; n + 4
-// writes them again. With 3, frame n + 2 rewrote the copy frame n + 1's generated frame reads, on another queue with no GPU wait.
+// a frame's images: written by frame n, read by its generated frame and (its HUD-less copy and nearness) by the next one's; n + 4
+// writes them again. The generated frames run on another queue, so a set is written only once the generated frame that last read it is
+// done on the GPU (Set::read_by, checked when the write is recorded); with 4 sets that one finished two real frames earlier in normal play.
 constexpr uint32_t kSets = 4;
 constexpr uint32_t kRing = 8;   // descriptor sets per pass (frames in flight <= 3)
 
@@ -49,6 +50,7 @@ struct Set {
     float jitter[2] = {};                // this frame's jitter (NDC): the next frame's backward splat unjitters this frame's pixels with it
     bool have_scene = false, have_capture = false, have_picture = false;
     bool ts_armed = false;   // its 4 timestamp queries were reset by this frame's scene copy (the picture copy writes 2 of them only then)
+    uint64_t read_by = 0;    // the generated frame that last read this set (its FramePacer gen timeline value; 0: none or known done)
     VkExtent2D render = {};
     float t = 0.5f;          // how far this frame's generated picture is moved (Fast: 0.5, less when the camera motion just changed; Smooth -0.5)
 };
@@ -99,7 +101,7 @@ struct State {
     double ts_min[5] = {1e30, 1e30, 1e30, 1e30, 1e30};
     uint64_t ts_n = 0, ts_nc = 0;
     // log: counts since the last line (every 10 s)
-    uint64_t generated = 0, no_scene = 0, no_image = 0, repeats = 0, total = 0, with_prev = 0, paused = 0;
+    uint64_t generated = 0, no_scene = 0, no_image = 0, repeats = 0, total = 0, with_prev = 0, paused = 0, still_read = 0;
     bool scene_seen = false;   // scene() was called in this frame (a 3D scene): paused_frame() lets the guard judge it
     std::chrono::steady_clock::time_point last_log{};
     bool told_first = false;

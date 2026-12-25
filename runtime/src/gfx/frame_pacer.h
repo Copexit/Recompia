@@ -64,6 +64,7 @@ public:
     bool begin(VkFormat format, VkExtent2D extent, Begun* out);   // false: no slot free, no image of its own, or no copies possible
     bool paused() const { return interp_ && guard_.step == kPaused; }   // the GPU guard's paused step (Renderer::extras_paused)
     void note_paused_frame() { if (paused()) guard_lets(); }           // a frame while paused: judged as begin() would (no picture)
+    bool gen_done(uint64_t value) const;   // the generated frame of value (push) is done on the GPU (its gen timeline value reached)
     void finish(const Begun& b);                                 // the picture recorded: ready for the copy
     // submit thread
     // value: the real frame's real_timeline value. Not presented (its swapchain is made again): the picture's commands still run,

@@ -71,10 +71,10 @@ void log_maybe() {
     if (now - s.last_log < std::chrono::seconds(10)) return;
     const double secs = std::chrono::duration<double>(now - s.last_log).count();
     NXLOG_I(kTag, "%llu generated of %llu real frames in %.0f s (%.1f per s), %llu with the still-pixel test; none: no 3D scene %llu, not begun %llu, "
-            "picture shown again %llu, paused by the GPU guard %llu",
+            "picture shown again %llu, paused by the GPU guard %llu, image set still read by a generated frame %llu",
             static_cast<unsigned long long>(s.generated), static_cast<unsigned long long>(s.total), secs, static_cast<double>(s.generated) / secs,
             static_cast<unsigned long long>(s.with_prev), static_cast<unsigned long long>(s.no_scene), static_cast<unsigned long long>(s.no_image),
-            static_cast<unsigned long long>(s.repeats), static_cast<unsigned long long>(s.paused));
+            static_cast<unsigned long long>(s.repeats), static_cast<unsigned long long>(s.paused), static_cast<unsigned long long>(s.still_read));
     if (s.ts_n || s.ts_nc) {
         NXLOG_I(kTag, "GPU per generated picture: mask %.2f ms, resolve %.2f ms, output %.2f ms (%llu read back); per real frame: scene copy %.2f ms, "
                 "picture copy %.2f ms (%llu)", s.ts_n ? s.ts_ms[0] / s.ts_n : 0.0, s.ts_n ? s.ts_ms[1] / s.ts_n : 0.0, s.ts_n ? s.ts_ms[2] / s.ts_n : 0.0,
@@ -100,7 +100,7 @@ void log_maybe() {
     for (double& x : s.ts_ms) x = 0;
     for (double& x : s.ts_min) x = 1e30;
     s.ts_n = s.ts_nc = 0;
-    s.generated = s.total = s.no_scene = s.no_image = s.repeats = s.with_prev = s.paused = 0;
+    s.generated = s.total = s.no_scene = s.no_image = s.repeats = s.with_prev = s.paused = s.still_read = 0;
     s.last_log = now;
 }
 
@@ -128,6 +128,17 @@ void stats_take(gfx::Device& dev, VkCommandBuffer cb, gfx::Buffer& sb) {
     di.bufferMemoryBarrierCount = 1;
     di.pBufferMemoryBarriers = &bb;
     vkCmdPipelineBarrier2(cb, &di);
+}
+
+// The generated frame that last read the set (on Device::frame_queue) is done on the GPU, so this frame may write the set. Checked when
+// a write is recorded: done then, it is done before the write runs. Not done: nothing is written into the set in this frame and its
+// flags stay false, so nothing is generated from it. (A GPU wait for it in the real frame's submit was not used: the writes ride in the
+// game's batches, which may be submitted before the present, and with no second queue a wait for a generated frame submitted later on
+// the same queue would never be met. In normal play the reader finished two real frames before, so the check passes.)
+bool writable(Set& set) {
+    State& s = st();
+    if (set.read_by && s.rend && s.rend->extra_done(set.read_by)) set.read_by = 0;
+    return set.read_by == 0;
 }
 
 bool same_size(const gfx::Image& a, const gfx::Image& b) {
@@ -163,7 +174,7 @@ bool scene_skipped() {
     return paused();
 }
 
-bool needs_capture() { return wanted() && !paused() && !st().sets[st().cur].have_capture; }
+bool needs_capture() { return wanted() && !paused() && !st().sets[st().cur].have_capture && writable(st().sets[st().cur]); }
 
 void capture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent) {
     State& s = st();
@@ -191,7 +202,7 @@ void scene(gfx::Device& dev, VkCommandBuffer cb, VkImageView depth, VkImageLayou
     State& s = st();
     Set& set = s.sets[s.cur];
     set.have_scene = false;
-    if (reset) return;
+    if (reset || !writable(set)) return;
     const bool smooth = interpolated();
     constexpr VkImageUsageFlags ku = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (!ensure(dev, set.key, set.key_ready, VK_FORMAT_R32_UINT, render, ku, "framegen key") ||
@@ -263,6 +274,11 @@ void picture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat forma
     State& s = st();
     Set& set = s.sets[s.cur];
     const uint32_t q = kRing * 4 + s.cur * 4;
+    if (!writable(set)) {
+        ++s.still_read;
+        set.have_picture = set.ts_armed = false;
+        return;
+    }
     if (set.ts_armed) ts_write(cb, q + 2);
     set.have_picture = copy_picture(dev, cb, image, format, extent, set.final, set.final_ready, "framegen picture");
     if (set.ts_armed) ts_write(cb, q + 3);
@@ -275,7 +291,7 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
     s.rend = &rend;
     Set& set = s.sets[s.cur];
     // the still-pixel test reads the previous set's HUD-less picture: valid when that frame had one and it matches this one
-    const Set& before = s.sets[(s.cur + kSets - 1) % kSets];
+    Set& before = s.sets[(s.cur + kSets - 1) % kSets];
     const bool prev = s.prev_ok && same_size(before.scene, set.scene);
     struct Next {   // whatever happens, the next frame writes the next set
         State& s;
@@ -344,6 +360,9 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
     stats_take(dev, cb, s.stats[slot]);
     const bool use_prev = prev && hud;
     s.with_prev += use_prev ? 1 : 0;
+    // what this generated frame reads (record_generation reads before only with use_prev): not written again before it is done
+    set.read_by = x.frame_number + 1;   // its gen timeline value (Renderer::begin_extra: the real frame's value)
+    if (use_prev) before.read_by = set.read_by;
     Generation g = {};
     g.set = &set;
     g.before = &before;
