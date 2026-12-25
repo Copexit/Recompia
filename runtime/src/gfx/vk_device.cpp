@@ -763,9 +763,11 @@ bool Device::init(const DeviceDesc& desc, std::string* error) {
     const bool pw_exposed = has_dext(VK_KHR_PRESENT_WAIT_EXTENSION_NAME), pid_exposed = has_dext(VK_KHR_PRESENT_ID_EXTENSION_NAME);   // offered by the device (log line only)
     // the other presentation-timing extensions, for the log line: which of them this driver stack offers
     const bool pw2_exposed = has_dext("VK_KHR_present_wait2"), ptim_exposed = has_dext("VK_EXT_present_timing"), gdt_exposed = has_dext("VK_GOOGLE_display_timing");
+    // [upscale] frame_generation without DLSS-G (extras/framegen.h): display timing below and the second queue further down
+    const bool our_framegen = !headless && extras::settings().upscale.frame_generation && host_is_phone() && !extras::temporal_dlss_started();
     // display timing: Smooth frame generation spaces the real present half a frame after the generated one (frame_pacer.h)
-    features_.display_timing = gdt_exposed;
-    if (gdt_exposed) dev_exts.push_back("VK_GOOGLE_display_timing");
+    features_.display_timing = our_framegen && gdt_exposed;
+    if (features_.display_timing) dev_exts.push_back("VK_GOOGLE_display_timing");
     // A portability driver (MoltenVK) must have VK_KHR_portability_subset enabled when it offers it: the spec requires it, and
     // MoltenVK refuses vkCreateDevice (VK_ERROR_EXTENSION_NOT_PRESENT) otherwise. The name is spelled out: its macros live in
     // vulkan_beta.h, behind VK_ENABLE_BETA_EXTENSIONS, and enabling the extension needs none of its structs.
@@ -920,9 +922,9 @@ bool Device::init(const DeviceDesc& desc, std::string* error) {
     qci[0].queueFamilyIndex = queue_family_;
     qci[0].queueCount = 1;
     qci[0].pQueuePriorities = prio;
-    // [upscale] frame_generation without DLSS-G (extras/framegen.h): a second queue of the main family for the generated frames, so the
-    // GPU can run one between the scene's own work (Mali-G710: about 3 ms from submit to done while the scene keeps the GPU busy).
-    if (!headless && extras::settings().upscale.frame_generation && host_is_phone() && !extras::temporal_dlss_started()) {
+    // our frame generation: a second queue of the main family for the generated frames, so the GPU can run one between the scene's own
+    // work (Mali-G710: about 3 ms from submit to done while the scene keeps the GPU busy).
+    if (our_framegen) {
         uint32_t nqf = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(physical_, &nqf, nullptr);
         std::vector<VkQueueFamilyProperties> qfp(nqf);
