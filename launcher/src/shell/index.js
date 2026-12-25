@@ -6,9 +6,11 @@ import { crestStore } from '../crest-store.js';
 import { emit } from '@tauri-apps/api/event';
 import { startCloseGuard } from '../close-guard.js';
 import { startGamepadNav } from '../gamepad-nav.js';
-import { setBeforePlayCheck } from '../play-when-done.js';
+import { cancelPlayCountdown, getAutoPlayState, setAutoLaunchResolver, setBeforePlayCheck } from '../play-when-done.js';
 import { loadPictures, onArtLoaded } from './art.js';
 import { mountActivity } from './activity.js';
+import { installClickGuard } from './click-guard.js';
+import { mountCountdown } from './countdown.js';
 import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
@@ -17,14 +19,17 @@ import { createRouter, takeReopenRoute } from './router.js';
 import { mountTopbar } from './topbar.js';
 
 export async function startShell() {
+  installClickGuard();
   const topbarHost = document.getElementById('topbar');
   const screenHost = document.getElementById('screen');
   const hintsHost = document.getElementById('padbar');
 
   const router = createRouter();
-  setBeforePlayCheck(() => router.runBeforePlay());
+  setBeforePlayCheck((opts) => router.runBeforePlay(opts));
+  setAutoLaunchResolver((gameId) => getGame(gameId)?.autoLaunch?.(store.state, router.modeOf(gameId), { modeOf: (id) => router.modeOf(id) }));
   let find = null;
   let activity = null;
+  const countdown = mountCountdown(screenHost);
   const topbar = mountTopbar(topbarHost, router, {
     onOpenFind: () => find?.toggle(),
     onOpenActivity: () => activity?.toggle(),
@@ -62,8 +67,10 @@ export async function startShell() {
   function renderAll(meta = {}) {
     const route = router.route;
     const state = store.state;
+    document.body.classList.toggle('view-library', route.view === 'library');
     syncDocumentTitle(route);
     topbar.update(state, route);
+    countdown.update(state);
     hints.update(route);
 
     const want = route.view === 'library' ? 'library' : 'game';
@@ -137,6 +144,11 @@ export async function startShell() {
     const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
 
     if (e.key === 'Escape') {
+      if (getAutoPlayState().countdown) {
+        cancelPlayCountdown();
+        e.preventDefault();
+        return;
+      }
       if (typing && active.id === 'lib-search' && active.value) {
         active.value = '';
         active.dispatchEvent(new Event('input', { bubbles: true }));
@@ -151,8 +163,26 @@ export async function startShell() {
 
     if (typing) return;
 
-    // Horizontal arrow navigation inside top bar, tab bar, segmented pickers and library cards
+    // Horizontal arrow navigation inside top bar, tab bar, segmented pickers, filters and library cards
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const cardsEl = active?.closest?.('.cards, .lib-grid');
+      if (cardsEl) {
+        const isOpen = active.matches?.('[data-open-game], .lib-item-open');
+        const raw = isOpen
+          ? [...cardsEl.querySelectorAll('[data-open-game]:not(:disabled), .lib-item-open:not(:disabled)')]
+          : [...cardsEl.querySelectorAll('.card, .lib-item')].flatMap((card) => {
+              const acts = [...card.querySelectorAll('[data-card-play]:not(:disabled), [data-card-update]:not(:disabled)')];
+              return acts.length ? acts : [...card.querySelectorAll('[data-open-game]:not(:disabled), .lib-item-open:not(:disabled)')];
+            });
+        const items = raw.filter((b) => b.offsetParent !== null);
+        const idx = items.indexOf(active);
+        if (idx >= 0 && items.length > 1) {
+          e.preventDefault();
+          const next = items[(idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length];
+          next.focus();
+          return;
+        }
+      }
       const group = active?.closest?.('.sws, .topbar-tools, .nav, .seg, .lib-filters');
       if (group) {
         const items = [...group.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent !== null);
@@ -170,6 +200,11 @@ export async function startShell() {
   startGamepadNav({
     switchGame: (step) => router.stepGame(step),
     switchPage: (step) => router.stepTab(step),
+    cancelCountdown: () => {
+      if (!getAutoPlayState().countdown) return false;
+      cancelPlayCountdown();
+      return true;
+    },
     back: () => router.back(),
     play: () => document.querySelector('[data-hero-play="play"]:not(:disabled)')?.click(),
     find: () => find?.toggle(),
@@ -212,6 +247,11 @@ export async function startShell() {
 
   if (!devRouted && reopen?.view === 'launcher') {
     router.openLauncher(reopen.section || '');
+  }
+
+  // Start without a visible focus ring until a key or controller is pressed (first card's Play still holds focus).
+  if (!document.body.classList.contains('pad-nav')) {
+    document.body.classList.add('pointer-nav');
   }
 
   renderAll({});

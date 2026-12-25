@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
 import { getGames } from '../games/index.js';
 import { steamModel } from '../launcher-settings-model.js';
-import { button, errText, esc, icon, patchHtml, row, toast } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, row, toast } from '../ui/index.js';
 
 export function mountSteam(host) {
   let status = null;
@@ -76,7 +76,9 @@ export function mountSteam(host) {
     }
 
     const rows = [
-      row(m.launcher.label, m.launcher.actions.map(actionBtn).join(''), { detail: m.launcher.detail }),
+      row(m.launcher.label, m.launcher.actions.map(actionBtn).join(''), {
+        detailHtml: m.launcher.detail.includes(' · ') ? metaJoin(m.launcher.detail.split(' · ')) : esc(m.launcher.detail),
+      }),
     ];
     if (m.oldGame) {
       rows.push(row(m.oldGame.label, m.oldGame.actions.map(actionBtn).join(''), { detail: m.oldGame.detail }));

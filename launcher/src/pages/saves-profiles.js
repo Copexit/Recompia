@@ -113,9 +113,10 @@ export function createProfileHandlers(h) {
         body: t('It starts with an empty save. Your other saves are not touched.'),
         label: t('Profile name'),
         ok: t('Add'),
+        required: true,
+        requiredReason: t('Type a name for the profile'),
       });
-      if (name === '') toast(t('Type a name for the profile'), 'error');
-      else if (name) await runChange(api.profileAdd, { name }, t('Profile {name} added', { name }));
+      if (name) await runChange(api.profileAdd, { name }, t('Profile {name} added', { name }));
     },
 
     'profile-use'(id, name) {
@@ -128,9 +129,10 @@ export function createProfileHandlers(h) {
         label: t('Profile name'),
         value: name,
         ok: t('Rename'),
+        required: true,
+        requiredReason: t('Type a name for the profile'),
       });
-      if (next === '') toast(t('Type a name for the profile'), 'error');
-      else if (next && next !== name) await runChange(api.profileRename, { id, name: next }, t('Profile renamed'));
+      if (next && next !== name) await runChange(api.profileRename, { id, name: next }, t('Profile renamed'));
     },
 
     async 'profile-remove'(id, name) {

@@ -8,7 +8,7 @@ const check = (ok, what) => { if (!ok) { console.log(`FAIL ${what}`); bad++; } }
 
 const mod = { id: 'm', name: 'Mod', version: '1.0.0', authors: 'A, B', license: 'MIT', gameplay: true, network: 'x.example', needs_yes: true, state: 'off' };
 const texts = (m) => badges(m).map((b) => b.text);
-check(texts(mod).join() === 'Not allowed yet,Changes gameplay,Goes online', 'badges of a gameplay mod with new code that goes online');
+check(texts(mod).join() === 'Needs your OK,Changes gameplay,Goes online', 'badges of a gameplay mod with new code that goes online');
 check(texts({ ...mod, gameplay: false, network: '', needs_yes: false }).join() === 'Looks only', 'a plain look-only mod');
 check(texts({ ...mod, scope: 'host', tags: ['time'], network: '', needs_yes: false }).join() === 'Host only', 'a host-only mod');
 check(texts({ ...mod, scope: 'client', tags: ['audio'], network: '', needs_yes: false }).join() === 'Client only', 'a client-only non-visual mod');

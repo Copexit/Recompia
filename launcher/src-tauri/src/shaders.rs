@@ -184,6 +184,9 @@ pub struct Progress {
     pub done: u64,
     pub total: u64,
     pub message: String,
+    /// Overall setup percentage (0..=99), set by setup_job from window::TaskbarProgress so the taskbar and top tab share one source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overall_pct: Option<u64>,
 }
 
 pub struct Tools {
@@ -789,7 +792,7 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: impl FnMut
     marker.complete = false;
     write_marker(&job.game_dir, &marker)?;
     let extract_jobs = job.jobs.clamp(1, EXTRACT_JOBS).to_string();
-    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message };
+    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message, overall_pct: None };
 
     // 1. extract (skipped when this romfs was already extracted)
     let all = corpus.join("unique_all.tsv");
@@ -1035,7 +1038,7 @@ pub fn add_linkdata(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: i
         let _ = fs::remove_dir_all(&stage);
     };
     clean();
-    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message };
+    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message, overall_pct: None };
     report(p("extract", 0, 0, "Finding the game's shaders in your game files...".into()));
     let mut cmd = crate::host::command(&tools.python);
     cmd.arg("-I").arg("-B").arg(&tools.extract).arg("--romfs").arg(&job.romfs).arg("--out").arg(&corpus).args(["--jobs", "1", "--linkdata-only"]);

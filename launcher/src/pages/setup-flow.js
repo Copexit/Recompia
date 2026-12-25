@@ -33,6 +33,8 @@ const flow = {
   preflight: null,         // last api.preflight() report
   preflightKey: '',        // readiness kind + loose_shaders key for cached preflight
   checkingPreflight: false,
+  seenWarnings: new Set(), // warning IDs actually shown on screen for the current preflight
+  warnsExpanded: false,    // expanded extra warnings on short viewports (900x440)
   coop: null,              // api.coopSetup() result
 };
 
@@ -73,12 +75,21 @@ export function setFlowFlags(patch) {
   notify();
 }
 
+export function markWarningsSeen(ids) {
+  if (!ids) return;
+  for (const id of ids) {
+    if (id) flow.seenWarnings.add(id);
+  }
+}
+
 export function resetFlowForMount({ change = false, again = false } = {}) {
   Object.assign(flow, {
     changing: !!change,
     again: !!again,
     typing: false,
     pausing: false,
+    seenWarnings: new Set(),
+    warnsExpanded: false,
   });
   if (!flow.checking && !store.state.unpack) {
     flow.error = null;
@@ -106,6 +117,8 @@ export async function refreshPreflight(force = false) {
       flow.preflight = null;
       flow.preflightKey = '';
       flow.checkingPreflight = false;
+      flow.seenWarnings = new Set();
+      flow.warnsExpanded = false;
       notify();
     }
     return null;
@@ -116,11 +129,14 @@ export async function refreshPreflight(force = false) {
   }
   flow.preflightKey = key;
   flow.checkingPreflight = true;
+  flow.seenWarnings = new Set();
+  flow.warnsExpanded = false;
   notify();
   try {
     const pre = await api.preflight();
     if (flow.preflightKey === key) {
       flow.preflight = pre;
+      flow.seenWarnings = new Set();
     }
     return pre;
   } catch (e) {
@@ -294,8 +310,8 @@ export function cancelChange() {
 }
 
 export async function runStartSetup({ coop = false } = {}) {
-  const seenWarnings = !coop && flow.preflight && !flow.preflight.blocked && flow.preflight.warnings > 0
-    ? (flow.preflight.checks ?? []).filter((c) => c.level === 'warn').map((c) => c.id)
+  const seenWarnings = !coop && flow.preflight && !flow.preflight.blocked
+    ? [...flow.seenWarnings]
     : [];
   return store.startSetup({
     gentle: flow.touched ? flow.gentle : undefined,

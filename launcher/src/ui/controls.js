@@ -25,6 +25,7 @@ export function button(label, opts = {}) {
   const {
     variant = '',
     icon: iconName = '',
+    labelHtml = '',
     sublabel = '',
     busy = false,
     disabled = false,
@@ -39,7 +40,7 @@ export function button(label, opts = {}) {
   const ic = iconName ? icon(iconName, busy ? 'spin' : '') : '';
   const body = sublabel
     ? `<span class="btn-stack"><span class="btn-lbl">${esc(label)}</span><span class="btn-sub cut">${esc(sublabel)}</span></span>`
-    : `<span>${esc(label)}</span>`;
+    : `<span>${labelHtml || esc(label)}</span>`;
   return `<button class="${cls}" type="${esc(type)}"${idAttr}${busyAttr}${disabledAttrs(disabled, reason)}${attrsOf(attrs)}>${ic}${body}</button>`;
 }
 

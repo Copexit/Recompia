@@ -314,6 +314,7 @@ function back() {
     else dlg.close('');
     return;
   }
+  if (typeof hooks.cancelCountdown === 'function' && hooks.cancelCountdown()) return;
   if (frame) return leave(frame, null);   // out of the frame first; B again then goes Home
   const out = document.querySelector('#screen [data-pad-back]');   // a screen's own way out
   if (out && usable(out, document.body)) return out.click();

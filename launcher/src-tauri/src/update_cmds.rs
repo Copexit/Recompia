@@ -13,6 +13,7 @@ use crate::guard::{ensure_idle, Need};
 use crate::paths::{exe_dir, launcher_path};
 use crate::relay_cmds::stop_relay;
 use crate::releases::{self, Channel};
+use crate::update_check::{CheckFailure, CheckOutcome};
 use crate::{rollback, setuplog, update};
 
 /// The version updates compare with. None: a dev build, which takes none, or an install RecompLauncher keeps (managed.rs), which
@@ -35,19 +36,19 @@ pub fn releases_of(app: &AppHandle, refresh: bool) -> Vec<releases::GhRelease> {
     releases_for(app, refresh, Channel::parse(&load_config(app).channel))
 }
 
-/// The version the Update button compares with: None on a channel that offers no updates (Experimental, releases.rs
-/// Channel::offers_updates) and on Stable with a version the player picked (config.rs `picked_version`): only Latest updates.
+/// The version the Update button compares with: None on Stable with a version the player picked (config.rs `picked_version`).
 fn update_current(app: &AppHandle) -> Option<String> {
     let cfg = load_config(app);
     update_version(app).filter(|v| follows_latest(&cfg.channel, &cfg.picked_version, v))
 }
 
-/// Whether the player follows the newest release: Stable with Latest picked. A picked version counts only while it is the version
+/// Whether updates are offered: on Stable with Latest picked, and always on Experimental, where only the next build of the same test or
+/// a newer stable release counts as one (releases.rs `follows_on`). A picked Stable version counts only while it is the version
 /// running (`running`): a pick whose install never finished (the launcher was closed or crashed during it), or one an older launcher
 /// updated away from (it knows no picks), is Latest again, so a player is never left on a pin they do not have.
 pub fn follows_latest(channel: &str, picked: &str, running: &str) -> bool {
     let bare = |v: &str| v.trim().trim_start_matches(['v', 'V']).to_string();
-    Channel::parse(channel).offers_updates() && (picked.trim().is_empty() || bare(picked) != bare(running))
+    Channel::parse(channel) == Channel::Experimental || (picked.trim().is_empty() || bare(picked) != bare(running))
 }
 
 #[cfg(test)]
@@ -55,15 +56,15 @@ mod tests {
     use super::follows_latest;
 
     #[test]
-    fn only_stable_with_latest_or_a_pick_it_is_not_on_takes_updates() {
+    fn only_a_picked_stable_version_takes_no_updates() {
         assert!(follows_latest("stable", "", "0.15.1"), "Latest");
         assert!(follows_latest("", "", "0.15.1"), "no channel: Stable, Latest");
         assert!(follows_latest("testing", "", "0.16.0-beta.1"), "the retired Testing: Stable, Latest");
         assert!(!follows_latest("stable", "v0.15.0", "0.15.0"), "a picked version stays");
         assert!(!follows_latest("stable", " V0.15.0 ", "0.15.0"));
         assert!(follows_latest("stable", "v0.15.0", "0.15.1"), "a pick that is not installed (install cut off, or updated away) is Latest");
-        assert!(!follows_latest("experimental", "", "0.16.0-beta.1"), "Experimental never updates");
-        assert!(!follows_latest("experimental", "v0.16.0-beta.1", "0.15.1"), "not even when its pick is not installed");
+        assert!(follows_latest("experimental", "v0.16.0-beta.1", "0.16.0-beta.1"), "a tester hears of the next build of their test");
+        assert!(follows_latest("experimental", "", "0.16.0-beta.1"));
     }
 }
 
@@ -81,6 +82,13 @@ pub struct Wanted {
     pub accepted: bool,
 }
 
+/// The update check on Experimental: `/releases/latest` knows no prereleases, so it reads the list.
+pub fn check_experimental(app: &AppHandle, current: &str) -> Result<CheckOutcome, CheckFailure> {
+    let cache = config_path(app).map(|p| p.with_file_name("releases.json")).unwrap_or_default();
+    let list = releases::fetch_recent(&app.releases(), &cache, &app.package_info().version.to_string())?;
+    Ok(releases::check_list(&list, current, crate::release_names::Suffixes::HERE))
+}
+
 pub fn releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<releases::GhRelease> {
     let cache = config_path(app).map(|p| p.with_file_name("releases.json")).unwrap_or_default();
     releases::load_releases(&app.releases(), &cache, &app.package_info().version.to_string(), refresh, channel)
@@ -94,10 +102,13 @@ fn all_releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<rel
 /// An update, with its phases and its error in setup.log: otherwise the error lives only in the dialog, and a player's report of it
 /// comes with a setup.log that ends at the last update that worked.
 pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool) -> Result<(), String> {
+    let started = std::time::Instant::now();
     let log = setuplog::SetupLog::open(&game_dir(app));
     let r = update_steps(app, st, wanted, play_after, &log);
     if let Err(e) = &r {
         log.line(&format!("=== Update stopped: {e}"));
+        let cancelled = e == update::CANCELLED;
+        crate::notify::task_ended(app, "Dittobyte", "The update did not finish.", started.elapsed(), true, cancelled);
     }
     r
 }
@@ -171,8 +182,10 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
         }
         Ok(())
     };
+    let started = std::time::Instant::now();
     let code = GameStep::new(&load_config(app), &target.tag);
     let session = update::install(&target, &paths, st, &mut report, &update::Steps { busy: &busy, ready: &ready, code: &code })?;
+    crate::notify::task_ended(app, "Dittobyte", &format!("Updated to {}.", target.tag), started.elapsed(), false, false);
     report(update::Progress::of("restart", "", 0, 1));
     stop_relay(app);
     crate::single_instance::release();

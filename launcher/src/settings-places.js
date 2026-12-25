@@ -1,7 +1,7 @@
 // Every row of src/settings-schema.js claimed by exactly one page in the Marquee launcher, plus the 5 groups and
 // cross-group search model for Recompia's Settings page. Pure module (no DOM, no Tauri): scripts/test-settings-coverage.mjs runs it.
 import { t } from './i18n.js';
-import { matchesQuery, tokenize } from './find-model.js';
+import { matchesQuery, synonymsFor, tokenize } from './find-model.js';
 import { NATIVE_MODS, SECTIONS, isVisible } from './settings-schema.js';
 
 /** The 5 groups of Recompia's Settings tab, referencing exact row ids from settings-schema.js. */
@@ -242,6 +242,11 @@ function valueTextOf(row, env) {
   }
 }
 
+function optionLabelsOf(row) {
+  if (!Array.isArray(row?.options)) return [];
+  return row.options.map((o) => (typeof o === 'object' ? o?.label : String(o ?? ''))).filter(Boolean);
+}
+
 function matchesAll(haystacks, tokens) {
   return matchesQuery(tokens, Array.isArray(haystacks) ? haystacks : [haystacks]);
 }
@@ -285,6 +290,8 @@ export function searchSettings(query, values, env) {
           r.label || '',
           r.badge || '',
           valueTextOf(r, env),
+          ...optionLabelsOf(r),
+          synonymsFor(r.id),
           ...attachedNotes.map((n) => noteTextOf(n, env)),
         ];
         if (groupHit || matchesAll(parts, tokens)) {

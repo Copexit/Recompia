@@ -458,6 +458,7 @@ pub fn run_once(app: &AppHandle, trigger: Trigger) -> UpdateCheckState {
     let follows = own.filter(|v| crate::update_cmds::follows_latest(&cfg.channel, &cfg.picked_version, v));
 
     let result = match follows {
+        Some(cur) if releases::Channel::parse(&cfg.channel) == releases::Channel::Experimental => crate::update_cmds::check_experimental(app, &cur),
         Some(cur) => {
             let mut tr = LiveTransport::new(&version);
             check_latest_with(&mut tr, &cur, Suffixes::HERE, wall_secs())

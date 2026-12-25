@@ -469,6 +469,10 @@ pub struct TaskbarProgress {
 }
 
 impl TaskbarProgress {
+    pub fn overall_pct(&self) -> Option<u64> {
+        self.high_water
+    }
+
     pub fn update_setup(&mut self, p: &shaders::Progress) -> Option<TaskbarAction> {
         match p.state {
             RunState::Running => {
@@ -599,7 +603,7 @@ mod tests {
     use super::*;
 
     fn prog(state: RunState, phase: &str, done: u64, total: u64) -> shaders::Progress {
-        shaders::Progress { state, phase: phase.into(), done, total, message: String::new() }
+        shaders::Progress { state, phase: phase.into(), done, total, message: String::new(), overall_pct: None }
     }
 
     #[test]

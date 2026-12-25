@@ -50,7 +50,13 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
     <section class="mods-section" id="mods-installed-section">
       <div class="mods-sec-head">
         <h2 class="page-title">${esc(t('Mods'))}</h2>
-        <div id="mods-scope-slot"></div>
+        <div class="mods-head-tools">
+          <div id="mods-scope-slot"></div>
+          ${!coop ? button(t('Browse mods'), {
+            icon: 'search',
+            attrs: { 'data-act': 'browse', 'data-focus-key': 'open-mods-browse' },
+          }) : ''}
+        </div>
       </div>
       <p class="dim mods-lead" id="mods-scope-note"></p>
       <div id="mods-list"></div>
@@ -422,12 +428,6 @@ export function mountInstalled(host, ctx, { coop = false, initialScope = null, f
   function drawFooter() {
     const dis = isLockedBusy();
     const acts = [];
-    if (!coop) {
-      acts.push(button(t('Browse mods'), {
-        icon: 'search',
-        attrs: { 'data-act': 'browse', 'data-focus-key': 'open-mods-browse' },
-      }));
-    }
     acts.push(button(t('Open mods folder'), {
       variant: coop ? '' : 'quiet',
       icon: 'folder-open',

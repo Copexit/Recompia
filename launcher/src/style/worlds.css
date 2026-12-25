@@ -253,17 +253,6 @@
   font-size: 13px;
 }
 
-.world-fld .field {
-  min-height: 40px;
-  border-color: var(--border);
-  background: #fbeef40d;
-  user-select: text;
-}
-
-.world-fld .field:focus {
-  border-color: var(--focus);
-}
-
 .world-inline-err {
   color: var(--danger);
   font-size: var(--text-body);

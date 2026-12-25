@@ -7,7 +7,7 @@ import { store } from '../store.js';
 import { BUG_CHOOSE_URL } from '../launcher-settings-model.js';
 import { saveLogs } from '../log-bundle.js';
 import { buildFindEntries, emptyStateGroups, recordRecent, searchEntries } from '../find-model.js';
-import { errText, esc, icon, toast } from '../ui/index.js';
+import { errText, esc, icon, metaJoin, toast } from '../ui/index.js';
 
 const RECENT_KEY = 'dittobyte.findRecent';
 
@@ -51,6 +51,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       <button type="button" id="find-clear" class="btn quiet sm find-clear" hidden>${esc(t('Clear'))}</button>
       <button type="button" id="find-close" class="ib quiet" data-answer="" aria-label="${esc(t('Close'))}" title="${esc(t('Close'))}">${icon('x')}</button>
     </div>
+    <div id="find-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="find-list" class="find-list scroll" role="listbox" aria-label="${esc(t('Results'))}" data-pad-scroll></div>
     <div class="find-foot" aria-hidden="true">
       <span><kbd>↑</kbd><kbd>↓</kbd> ${esc(t('Move'))}</span>
@@ -62,6 +63,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
   const input = dlg.querySelector('#find-input');
   const clearBtn = dlg.querySelector('#find-clear');
   const closeBtn = dlg.querySelector('#find-close');
+  const statusEl = dlg.querySelector('#find-status');
   const listEl = dlg.querySelector('#find-list');
 
   let prevFocus = null;
@@ -79,7 +81,23 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
     openLauncher: (sec = '', params = {}) => router.openLauncher(sec, params),
     openLibrary: () => router.openLibrary({ restore: true }),
-    setMode: (gameId, modeId) => router.setMode(gameId, modeId),
+    setMode: (gameId, modeId) => router.setMode(gameId, modeId, { persist: false }),
+    playGame: (id) => {
+      const g = getGames().find((x) => x.id === id);
+      if (!g) return;
+      const run = () => {
+        const fresh = g.primary?.(store.state, router.modeOf(id));
+        if (fresh?.play && !fresh.disabled) {
+          router.rememberLastGame?.(id);
+          fresh.action?.(navCtx);
+        }
+      };
+      if (typeof router.runBeforePlay === 'function') {
+        router.runBeforePlay().then((ok) => { if (ok) run(); });
+      } else {
+        run();
+      }
+    },
   };
 
   const shellActions = {
@@ -97,6 +115,19 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       toast(detail ? `${shown}. ${detail}` : shown, tone);
       store.notifyActivity?.({ kind: 'update-check', tone, title: shown, detail });
     },
+    async checkGameUpdate(game, ctx) {
+      try {
+        await game.checkUpdates?.();
+        if (game.hasUpdate?.(store.state)) {
+          ctx?.openGame?.(game.id, { tab: 'overview' });
+          toast(t('Updates available: {games}', { games: game.name }), 'ok');
+        } else {
+          toast(t('Everything is up to date'), 'ok');
+        }
+      } catch (e) {
+        toast(`${t('Could not check for updates')}. ${errText(e)}`, 'error');
+      }
+    },
     reportProblem() {
       api.openLink({ url: BUG_CHOOSE_URL }).catch((e) => toast(errText(e), 'error'));
     },
@@ -109,6 +140,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     entries = buildFindEntries(getGames(), store.state, {
       extras: asyncExtras,
       shellActions,
+      modeOf: (id) => router.modeOf(id),
     });
   }
 
@@ -127,7 +159,7 @@ export function mountFind(router, { onBeforeOpen } = {}) {
       <span class="find-item-ic" aria-hidden="true">${icon(item.icon || 'search')}</span>
       <span class="find-item-tx">
         <span class="find-item-title cut">${esc(item.title)}</span>
-        ${item.subtitle ? `<span class="find-item-sub cut">${esc(item.subtitle)}</span>` : ''}
+        ${item.subtitle ? `<span class="find-item-sub cut">${item.subtitle.includes(' · ') ? metaJoin(item.subtitle.split(' · ')) : esc(item.subtitle)}</span>` : ''}
       </span>
       ${badgeHtml}
     </button>`;
@@ -185,6 +217,17 @@ export function mountFind(router, { onBeforeOpen } = {}) {
     }
 
     listEl.innerHTML = html;
+    if (statusEl) {
+      if (!q.trim()) {
+        statusEl.textContent = '';
+      } else if (!shownItems.length) {
+        statusEl.textContent = t('No matches for "{query}".', { query: q.trim() });
+      } else if (shownItems.length === 1) {
+        statusEl.textContent = t('1 match');
+      } else {
+        statusEl.textContent = t('{count} matches', { count: shownItems.length });
+      }
+    }
     syncActive(false);
   }
 

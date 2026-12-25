@@ -1,5 +1,13 @@
 /* Games library: tall cards up to 5 games, cover grid with search and filters from 6. */
 
+.lib-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 /* Shared cover box (cards and grid tiles) */
 .cbox {
   overflow: hidden;
@@ -63,7 +71,7 @@
   min-height: 0;
   display: flex;
   gap: 10px;
-  padding: 14px 20px 20px;
+  padding: 14px var(--pad-x) 20px;
 }
 
 .card {
@@ -135,10 +143,11 @@
 
 .card-acts {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-top: 10px;
   pointer-events: auto;
+  container-type: inline-size;
 }
 
 .card-acts .btn.primary {
@@ -149,6 +158,12 @@
 
 .card-upd-slot {
   display: contents;
+}
+
+.card-upd-slot.slot-hold {
+  display: inline-block;
+  flex: 0 0 auto;
+  pointer-events: none;
 }
 
 .card-acts .btn.card-upd {
@@ -162,6 +177,17 @@
 
 .card-acts .btn.card-upd:hover:not(:disabled) {
   background: var(--hover);
+}
+
+@container (max-width: 270px) {
+  .card-acts .btn.card-upd {
+    width: 46px;
+    padding: 0;
+  }
+
+  .card-acts .btn.card-upd > span {
+    display: none;
+  }
 }
 
 /* Many games (>= 6): filter bar + poster grid */
@@ -268,6 +294,23 @@
   align-self: end;
 }
 
+.lib-item-upd-slot {
+  grid-column: 1 / 3;
+  display: block;
+  margin-top: 6px;
+}
+
+.lib-item-upd-slot:empty {
+  display: none;
+}
+
+.lib-item-upd {
+  width: 100%;
+  background: var(--soft);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
 .lib-none {
   padding: 30px 0;
   display: flex;
@@ -278,7 +321,7 @@
 
 @media (max-height: 500px) {
   .cards {
-    padding: 10px 14px 14px;
+    padding: 10px var(--pad-x) 14px;
   }
 
   .card-ft {

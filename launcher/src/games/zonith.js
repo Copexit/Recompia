@@ -104,6 +104,7 @@ export const zonith = {
     }
     if (z.running) return { text: t('Running'), tone: 'running' };
     if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
+    if (s.zonithPlayError) return { text: t('Could not start the game'), tone: 'error' };
     if (this.hasUpdate(s)) {
       if (z.update && z.latest?.tag) return { text: `${t('Update')} ${versionOf(z.latest.tag)}`, tone: 'update' };
       if (z.game?.ready && z.game.stale) return { text: t('Finish update'), tone: 'update' };

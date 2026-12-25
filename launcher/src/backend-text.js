@@ -298,8 +298,8 @@ const TEXTS = [
   msg('Processor'),
   msg('{1} runs microcode {2}, which has Intel\'s fix.'),
   msg('Intel 13th/14th generation CPU: update the BIOS'),
-  msg('{1} runs microcode {2}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Use fewer cores" below.'),
-  msg('{1} has microcode that could not be read. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Use fewer cores" below.'),
+  msg('{1} runs microcode {2}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.'),
+  msg('{1} has microcode that could not be read. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard\'s BIOS carries Intel\'s microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on "Slower, keeps the PC usable" below.'),
 
   // profiles.rs
   msg('profiles.json is damaged and could not be copied aside ({1}), so nothing was changed.'),

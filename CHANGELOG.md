@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+**Update:** switch the launcher to **Experimental**, pick this build, and it installs like any update. Saves, co-op worlds, settings and finished shaders are kept. This build has a completely new launcher; the game itself is the same as in 0.26.6.
+
+### What to test
+- **Press Play as you always do**, solo and in co-op. Tell us if anything takes more clicks than before, or if you can't find something.
+- **Updates:** leave the launcher open for a few hours. When a new build comes out, **Update** should appear by itself, without a restart. Install it and check that the launcher comes back and your game still starts.
+- **Your saves:** make a backup under **Saves**, restore it, and check your profiles.
+- **Zonith and Crest:** open their pages, install one if you own the game, and check that progress and errors make sense.
+- **Controller, Steam Deck and Legion Go:** go through every page without a mouse.
+- **Window:** make it small, full screen, move it between monitors, close it while something is running.
+
+Please say which build you have (gear, **About**), what you did and what you expected.
+
+### Regressions and known problems
+- Some new texts are still in English in the other languages.
+- Colour themes, theme packs, the background picker and hiding the sidebar are gone. Each game has its own pictures instead.
+- The guide still shows the old launcher.
+
+### Launcher
+- **New launcher**, rebuilt from scratch: Recompia, Zonith and Crest in one window, each with its own page, **Play**, **Update** and settings.
+- **Updates show up while the launcher is open.** It keeps looking, says when it last looked, and tells you plainly if a check failed.
+- **Play when it's done:** let setup or an update finish and the game starts after a countdown you can cancel.
+- **Search** (magnifying glass) finds games, settings, mods and actions, for example "fullscreen" or "Play Recompia".
+- **Activity** lists what is running and what happened: setup, updates, backups and crashes.
+- **Your own pictures** for every game: background, card, logo and icon, from a file or from SteamGridDB.
+- **Co-op worlds** can be backed up and restored, and an invite can be copied and pasted in one go.
+- **After a crash** the launcher offers what usually helps: start again, start without mods, safe graphics, or the previous version.
+- A backup of your save is made when the game closes, unless you turned backups off.
+- A notification tells you when a long setup or update is finished.
+
 ## 0.26.6 (build D: Domovoi Hotfix a6)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.26.5 and only play single player, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds and finished shaders are kept, and no shader is translated again.

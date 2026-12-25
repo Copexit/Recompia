@@ -222,11 +222,17 @@ function renderRow(st, r, values, e, attachedNotes = []) {
   if (r.type === 'info') {
     const val = typeof r.value === 'function' ? r.value(e) : r.value;
     const valDetail = val
-      ? [{
-          text: val,
-          cls: [r.mono ? 'mono' : '', r.mono || r.selectable ? 'selectable' : ''].filter(Boolean).join(' '),
-          title: r.mono ? val : '',
-        }]
+      ? [val.includes(' · ')
+          ? {
+              html: metaJoin(val.split(' · ')),
+              cls: [r.mono ? 'mono' : '', r.mono || r.selectable ? 'selectable' : ''].filter(Boolean).join(' '),
+              title: r.mono ? val : '',
+            }
+          : {
+              text: val,
+              cls: [r.mono ? 'mono' : '', r.mono || r.selectable ? 'selectable' : ''].filter(Boolean).join(' '),
+              title: r.mono ? val : '',
+            }]
       : [];
     const below = extraProgressHtml(r, e);
     const reason = infoDisabledReason(r, e);

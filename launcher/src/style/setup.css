@@ -53,10 +53,69 @@
   color: var(--ink);
 }
 
-.setup-block-fails span {
+.setup-block-fail-tx span {
   font-size: var(--text-detail);
   color: var(--dim);
   overflow-wrap: anywhere;
+}
+
+/* Compact setup warnings banner above the Set up button (fits at 1040x600; 1st + count at 900x440) */
+.setup-warn-banner {
+  padding: 12px 16px;
+  margin: 10px 0 4px;
+}
+
+.setup-warn-banner .problem-content {
+  gap: 6px;
+}
+
+.setup-warn-banner .setup-block-fails {
+  gap: 6px;
+}
+
+.setup-warn-more {
+  display: none;
+  margin-top: 2px;
+}
+
+.setup-warn-toggle {
+  margin-inline-start: -10px;
+}
+
+@media (max-height: 500px) {
+  .setup-warn-banner {
+    padding: 6px 12px;
+    margin: 6px 0 2px;
+  }
+
+  .setup-warn-banner .problem-content {
+    gap: 2px;
+  }
+
+  .setup-warn-banner:not(.expanded) .setup-warn-extra {
+    display: none;
+  }
+
+  .setup-warn-more {
+    display: flex;
+    margin-top: 0;
+  }
+
+  .setup-view > section {
+    padding-top: 6px;
+  }
+
+  .setup-view > section h2 {
+    margin-bottom: 2px;
+  }
+
+  .setup-view .setup-path-line {
+    margin-bottom: 4px;
+  }
+
+  .setup-view .acts {
+    margin-top: 6px;
+  }
 }
 
 .setup-error-pre {
@@ -216,12 +275,10 @@
 
 .setup-fact {
   font-size: var(--text-detail);
+  line-height: 1.45;
+  min-height: 1.45em;
   max-width: 64ch;
   margin-top: 10px;
-}
-
-.setup-fact:empty {
-  display: none;
 }
 
 .setup-playtest-note {

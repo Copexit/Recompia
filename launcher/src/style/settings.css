@@ -156,7 +156,6 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 720px;
 }
 
 .set-path .field {

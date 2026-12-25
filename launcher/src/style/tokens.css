@@ -61,6 +61,7 @@ html, body {
 
 body {
   font: 15px/1.45 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;

@@ -24,7 +24,7 @@ export function render(host, ctx) {
       <div class="world-form">
         <div class="world-fld">
           <label for="wn-name">${esc(t('World name'))}</label>
-          ${textField('wn-name', '', t('My Island'))}
+          ${textField('wn-name', '', t('My World'))}
         </div>
       </div>
     </section>

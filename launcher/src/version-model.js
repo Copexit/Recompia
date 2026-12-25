@@ -3,7 +3,7 @@
 //
 // launcher.json (config.rs): `channel` "stable" | "experimental" (the retired "testing" reads as Stable, as in config.rs migrate) and
 // `picked_version`, a release tag. Stable with no picked version is Latest: the Update button offers the newest release. A picked Stable
-// version stays where it is. Experimental has no Latest: the player picks one prerelease, and nothing updates by itself there.
+// version stays where it is. Experimental has no Latest: the player picks one prerelease, and is offered the next build of that test.
 // A build is what list_builds returns: { tag, name, date, notes, url, prerelease, installable, relation, risk, reasons }.
 
 import { t } from './i18n.js';
@@ -27,7 +27,9 @@ const bare = (v) => String(v ?? '').trim().replace(/^v/i, '');
 export function pickedOf(config, installed) {
   if (String(config?.channel ?? '').trim().toLowerCase() === 'testing') return LATEST;
   const picked = String(config?.picked_version ?? '').trim();
-  return picked && bare(picked) === bare(installed) ? picked : LATEST;
+  if (picked && bare(picked) === bare(installed)) return picked;
+  // an Experimental build that came as an update is the pick now
+  return channelOf(config) === EXPERIMENTAL && bare(installed).includes('-') ? `v${bare(installed)}` : LATEST;
 }
 
 export const channelOptions = () => [{ value: STABLE, label: t('Stable') }, { value: EXPERIMENTAL, label: t('Experimental') }];

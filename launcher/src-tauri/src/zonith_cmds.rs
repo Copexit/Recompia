@@ -295,13 +295,21 @@ fn start_download(app: AppHandle) -> Result<(), String> {
     let root = zonith_dir(&app)?;
     emit(&app, ZonithProgress::download(0, latest.size));
     std::thread::spawn(move || {
+        let started = Instant::now();
         let _guard = guard;
         let end = match run_job(&app, &root, &latest) {
             Ok(()) => ZonithProgress::end("done", None),
             Err(e) if e == CANCELLED => ZonithProgress::end("cancelled", None),
             Err(e) => ZonithProgress::end("error", Some(e)),
         };
+        let elapsed = started.elapsed();
+        let state = end.state.clone();
         emit(&app, end);
+        match state.as_str() {
+            "done" => crate::notify::task_ended(&app, "Zonith", "Download finished.", elapsed, false, false),
+            "error" => crate::notify::task_ended(&app, "Zonith", "The Zonith download did not finish.", elapsed, true, false),
+            _ => {}
+        }
     });
     Ok(())
 }

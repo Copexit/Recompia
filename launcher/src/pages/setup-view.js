@@ -17,6 +17,7 @@ import {
   plainSetupError,
   plainSetupProgress,
   playTestNoteText,
+  preflightFixFor,
   setupActionOf,
   setupHeading,
   setupStepLabels,
@@ -30,11 +31,13 @@ import {
   pathFormHtml,
   preflightBlockBannerHtml,
   preflightChecksHtml,
+  preflightWarnBannerHtml,
 } from './setup-sections.js';
 import {
   cancelChange,
   getFlow,
   loadSaved,
+  markWarningsSeen,
   pickDlc,
   pickFolder,
   pickPackage,
@@ -118,6 +121,7 @@ export function mountSetupView(host, ctx, opts = {}) {
         return `<section>
           <h2>${esc(t('Choose your game files'))}</h2>
           <p class="setup-lead">${esc(t('You need your own copy of the game. None is included.'))} ${esc(t("Choose your game file or folder. We'll check it for you."))}</p>
+          <p class="setup-lead" id="setup-choose-need">${esc(t('A decrypted copy: a folder with the base game or update, or one .nup or .nx file.'))}</p>
           ${firstRun ? `<p class="setup-lead dim num" id="setup-choose-fact">${esc(firstSetupInfoText(flow.preflight?.need_bytes))}</p>` : ''}
           <p class="setup-lead dim">${esc(t('The launcher only reads this folder and never writes to it (a .nup or .nx is unpacked into its own copy).'))}</p>
           <div class="acts">
@@ -233,8 +237,12 @@ export function mountSetupView(host, ctx, opts = {}) {
 
       case 'error': {
         const err = plainSetupError(s.setup?.progress?.message);
+        const diskFix = err.kind === 'disk'
+          ? preflightFixFor({ id: 'disk', level: 'fail' }, { canOpenSettings: canOpenSettings() })
+          : null;
         const errActions = [
           `<span id="setup-primary-slot">${primaryButtonHtml(s, view, flow)}</span>`,
+          diskFix ? button(diskFix.label, { icon: diskFix.icon, attrs: { 'data-setup-act': diskFix.action } }) : '',
           button(t('Change game files'), { icon: 'folder-open', attrs: { 'data-setup-act': 'change' } }),
           button(t('Open setup log'), { icon: 'file-text', attrs: { 'data-setup-act': 'log' } }),
           s.app?.readiness?.kind === 'ready' ? button(t('Play'), { variant: 'quiet', icon: 'play', disabled: !!s.starting, reason: s.starting ? t('One moment') : '', attrs: { 'data-setup-act': 'play' } }) : '',
@@ -396,18 +404,14 @@ export function mountSetupView(host, ctx, opts = {}) {
       const warnChecksSlot = root.querySelector('#setup-preflight-warn');
       if (bannerSlot && topChecksSlot && warnChecksSlot) {
         const optsFix = { canOpenSettings: canOpenSettings() };
-        if (pre?.blocked) {
-          patchHtml(bannerSlot, preflightBlockBannerHtml(pre, flow, optsFix));
-          patchHtml(topChecksSlot, '');
-          patchHtml(warnChecksSlot, preflightChecksHtml(pre, flow, optsFix));
-        } else if (pre?.warnings > 0) {
-          patchHtml(bannerSlot, '');
-          patchHtml(topChecksSlot, '');
-          patchHtml(warnChecksSlot, preflightChecksHtml(pre, flow, optsFix));
-        } else {
-          patchHtml(bannerSlot, '');
-          patchHtml(topChecksSlot, '');
-          patchHtml(warnChecksSlot, '');
+        const hasBlocks = !!pre?.blocked;
+        const hasWarns = !!(pre?.warnings > 0 || (pre?.checks ?? []).some((c) => c.level === 'warn'));
+        patchHtml(bannerSlot, hasBlocks ? preflightBlockBannerHtml(pre, flow, optsFix) : '');
+        patchHtml(topChecksSlot, hasWarns ? preflightWarnBannerHtml(pre, flow, optsFix) : '');
+        patchHtml(warnChecksSlot, (hasBlocks || hasWarns) ? preflightChecksHtml(pre, flow, optsFix) : '');
+        if (hasWarns) {
+          scanVisibleWarnings();
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(scanVisibleWarnings);
         }
       }
     }
@@ -531,6 +535,41 @@ export function mountSetupView(host, ctx, opts = {}) {
         fileEl.title = n?.file || '';
       }
     }
+  }
+
+  function scanVisibleWarnings() {
+    if (!alive) return;
+    const top = root.querySelector('#setup-preflight-top');
+    if (!top) return;
+    const items = top.querySelectorAll('[data-warn-id]');
+    if (!items.length) return;
+    const scroller = root.closest?.('#view') || null;
+    const viewRect = typeof scroller?.getBoundingClientRect === 'function' ? scroller.getBoundingClientRect() : null;
+    const winH = typeof window !== 'undefined' && typeof window.innerHeight === 'number' ? window.innerHeight : 0;
+    const viewTop = viewRect && viewRect.height > 0 ? Math.max(0, viewRect.top) : 0;
+    const viewBottom = viewRect && viewRect.height > 0
+      ? (winH > 0 ? Math.min(viewRect.bottom, winH) : viewRect.bottom)
+      : winH;
+    const visible = [];
+    for (const el of items) {
+      if (typeof el.getBoundingClientRect !== 'function') {
+        if (!el.hidden) visible.push(el.dataset.warnId);
+        continue;
+      }
+      if (typeof getComputedStyle === 'function' && getComputedStyle(el).display === 'none') continue;
+      const r = el.getBoundingClientRect();
+      if (r.height <= 0 || r.width <= 0) continue;
+      if (viewBottom > 0) {
+        const visTop = Math.max(r.top, viewTop);
+        const visBottom = Math.min(r.bottom, viewBottom);
+        if (visBottom - visTop >= Math.min(r.height * 0.5, 24)) {
+          visible.push(el.dataset.warnId);
+        }
+      } else {
+        visible.push(el.dataset.warnId);
+      }
+    }
+    if (visible.length) markWarningsSeen(visible);
   }
 
   function draw() {
@@ -659,6 +698,10 @@ export function mountSetupView(host, ctx, opts = {}) {
       case 'recheck-preflight':
         refreshPreflight(true);
         return;
+      case 'toggle-warns':
+        setFlowFlags({ warnsExpanded: !getFlow().warnsExpanded });
+        scanVisibleWarnings();
+        return;
       case 'refresh':
         store.refresh();
         return;
@@ -690,6 +733,9 @@ export function mountSetupView(host, ctx, opts = {}) {
 
   root.addEventListener('submit', onSubmit);
   root.addEventListener('click', onClick);
+  const scrollerEl = root.closest?.('#view') || null;
+  scrollerEl?.addEventListener?.('scroll', scanVisibleWarnings, { passive: true });
+  if (typeof window !== 'undefined') window.addEventListener?.('resize', scanVisibleWarnings);
 
   const offFlow = subscribeFlow(() => draw());
   const offStore = store.subscribe((s, why) => {
@@ -709,6 +755,8 @@ export function mountSetupView(host, ctx, opts = {}) {
     }
     root.removeEventListener('submit', onSubmit);
     root.removeEventListener('click', onClick);
+    scrollerEl?.removeEventListener?.('scroll', scanVisibleWarnings);
+    if (typeof window !== 'undefined') window.removeEventListener?.('resize', scanVisibleWarnings);
     offFlow();
     offStore();
   };

@@ -181,8 +181,9 @@ function setupCard(z, starting) {
       lines: [
         t('You need your own copy of the game. None is included.'),
         sz
-          ? t("Install downloads Zonith's setup app ({size}). Open it next to choose your game files and build the game.", { size: sz })
-          : t("Install downloads Zonith's setup app. Open it next to choose your game files and build the game."),
+          ? t("Install downloads Zonith's setup app ({size}). Next, its setup window unpacks your game files, builds the game, and prepares shaders.", { size: sz })
+          : t("Install downloads Zonith's setup app. Next, its setup window unpacks your game files, builds the game, and prepares shaders."),
+        t('Setup needs about 36 GB free (about 20 GB once finished).'),
       ],
       steps: { items: [t('Install'), t('Set up'), t('Play')], current: 0 },
     };

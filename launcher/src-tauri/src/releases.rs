@@ -8,6 +8,7 @@
 //! version picker lists (`builds_here` of `pickable`), with what going back to an older one means (`downgrade_risk`, `check_pick`).
 //! update.rs installs the `Target` picked here.
 
+use crate::update_check::{CheckFailure, CheckOutcome};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::fs;
@@ -194,7 +195,8 @@ fn github(url: &str) -> bool {
 /// Which releases the player follows. Stable (the default) is what the launcher has always offered: published releases, no
 /// prereleases; "Latest" follows the newest one, a version the player picked stays put (config.rs `picked_version`). Experimental
 /// lists every prerelease (each one a feature test of its own: `-beta.N`, `-alpha.N` side lines such as Mods Alpha) for the player to
-/// pick one by hand. Experimental has no "latest" and offers no update at all (`offers_updates`).
+/// pick one by hand. Experimental has no "latest": the update there is the next build of the same test, or a newer stable release
+/// (`follows_on`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
     Stable,
@@ -206,11 +208,6 @@ impl Channel {
     /// Stable and Latest, config.rs `migrate`), empty, a typo, a value from a newer launcher.
     pub fn parse(s: &str) -> Channel {
         if s.trim().eq_ignore_ascii_case("experimental") { Channel::Experimental } else { Channel::Stable }
-    }
-    /// Whether the Update button follows this channel. Experimental runs several feature tests side by side, so "the newest newer
-    /// build" would move a player off the test they picked onto another one: an Experimental player picks each build by hand.
-    pub fn offers_updates(self) -> bool {
-        self == Channel::Stable
     }
 }
 
@@ -247,12 +244,21 @@ fn sums_of(r: &GhRelease) -> Option<&Asset> {
     r.assets.iter().find(|a| a.name == SUMS_ASSET && github(&a.browser_download_url))
 }
 
-/// The newest release newer than `current` that can be installed here. One without this platform's package or a checksum file is
+/// Whether `tag` may be offered as the update of `current`. Any newer stable release is. A prerelease only when it is a later build of
+/// the test that is running (0.27.0-beta.1 to 0.27.0-beta.2): several tests run side by side, and an update never moves a player off
+/// the one they picked onto another.
+fn follows_on(tag: &str, current: &str) -> bool {
+    let (Some(new), Some(cur)) = (Version::parse(tag), Version::parse(current)) else { return false };
+    let same_test = new.core == cur.core && new.pre.first() == cur.pre.first();
+    is_newer(tag, current) && (new.pre.is_empty() || same_test)
+}
+
+/// The newest release newer than `current` that can be installed here and follows on from it (`follows_on`). One without this platform's package or a checksum file is
 /// passed over: the Linux package lands an hour after the Windows one, and an Update button that can only fail is worse than none
 /// for that hour (What's New lists the release anyway).
 fn pick_update<'a>(list: &'a [GhRelease], current: &str, suffix: Suffixes) -> Option<(&'a GhRelease, &'a Asset, &'a Asset)> {
     list.iter()
-        .filter(|r| is_newer(&r.tag_name, current))
+        .filter(|r| follows_on(&r.tag_name, current))
         .filter_map(|r| Some((r, asset_for(r, suffix)?, sums_of(r)?)))
         .max_by_key(|(r, _, _)| Version::parse(&r.tag_name))
 }
@@ -347,6 +353,49 @@ fn save_cache(cache: &Path, body: &[u8]) {
     if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(body)) {
         eprintln!("release list not cached: {}", e);
     }
+}
+
+/// What the Experimental check found: the update for `current`, a newer build without this system's package yet, or nothing.
+pub fn check_list(list: &[GhRelease], current: &str, suffix: Suffixes) -> CheckOutcome {
+    if let (Some(update), Some(target)) = (view(list, Some(current), suffix).update, target_of(list, current, suffix)) {
+        return CheckOutcome::UpdateAvailable { update, target };
+    }
+    match list.iter().filter(|r| follows_on(&r.tag_name, current)).max_by_key(|r| Version::parse(&r.tag_name)) {
+        Some(r) => CheckOutcome::PlatformPending { tag: r.tag_name.clone() },
+        None => CheckOutcome::UpToDate { latest_tag: current.to_string() },
+    }
+}
+
+/// The first page of releases straight from GitHub (304 spends no quota), kept for What changed. Unlike `load_releases` a failure is
+/// an error, never the cached list: the check must not say "up to date" when it could not ask.
+pub fn fetch_recent(store: &ReleaseStore, cache: &Path, version: &str) -> Result<Vec<GhRelease>, CheckFailure> {
+    let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page={NEWS_PER_PAGE}");
+    let mut req = api_agent(version).get(&url).set("Accept", "application/vnd.github+json");
+    if let (Some(tag), true) = (mem.etag.as_deref().filter(|s| !s.is_empty()), mem.news.is_some()) {
+        req = req.set("If-None-Match", tag);
+    }
+    let fail = |kind, message: String| CheckFailure { kind, message, retry_after_secs: None };
+    let resp = req.call().map_err(|e| match e {
+        ureq::Error::Status(403 | 429, _) => fail("rate_limited", "GitHub is limiting requests right now.".into()),
+        ureq::Error::Status(code, _) => fail("bad_response", format!("GitHub answered with status {code}.")),
+        ureq::Error::Transport(_) => fail("offline", "Could not reach GitHub.".into()),
+    })?;
+    if resp.status() == 304 {
+        return Ok(mem.news.clone().unwrap_or_default());
+    }
+    let etag = resp.header("etag").map(str::to_string);
+    let mut body = Vec::new();
+    resp.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|e| fail("offline", e.to_string()))?;
+    let list = parse_releases(&body).map_err(|e| fail("bad_response", e))?;
+    save_cache(cache, &body);
+    // the full list of this session does not have a build that came out since: read it again when it is next asked for
+    if mem.all.as_ref().is_some_and(|all| list.iter().any(|r| !all.iter().any(|a| a.tag_name == r.tag_name))) {
+        mem.all = None;
+    }
+    mem.etag = etag;
+    mem.news = Some(list.clone());
+    Ok(list)
 }
 
 /// Recent releases (first page only, small `per_page`, with conditional ETag so 304 spends no API quota) for What changed.
@@ -668,8 +717,24 @@ mod channel_tests {
     }
 
     #[test]
-    fn experimental_lists_every_test_line_and_offers_no_update() {
-        assert!(Channel::Stable.offers_updates() && !Channel::Experimental.offers_updates());
+    fn an_update_stays_on_the_test_that_is_running() {
+        let l = Suffixes::LINUX_X64;
+        let offered = |all: &[GhRelease], cur: &str| pick_update(all, cur, l).map(|(r, _, _)| r.tag_name.clone());
+        let all = list_of(&[("v0.28.0-beta.1", true), ("v0.27.0-beta.10", true), ("v0.27.0-beta.2", true), ("v0.27.0-alpha.3", true), ("v0.26.6", false)]);
+        assert_eq!(offered(&all, "0.27.0-beta.1").as_deref(), Some("v0.27.0-beta.10"), "the next build of the same test");
+        assert_eq!(offered(&all, "0.27.0-beta.10"), None, "never another test, never an older release");
+        assert_eq!(offered(&all, "0.27.0-alpha.3"), None, "the beta is another test than the alpha");
+        assert_eq!(offered(&all, "0.26.6"), None, "a stable version is never moved onto a test");
+        let all = list_of(&[("v0.28.0-beta.1", true), ("v0.27.0", false), ("v0.27.0-beta.2", true)]);
+        assert_eq!(offered(&all, "0.27.0-beta.1").as_deref(), Some("v0.27.0"), "the finished release");
+        assert!(matches!(check_list(&all, "0.27.0-beta.1", l), CheckOutcome::UpdateAvailable { .. }));
+        assert!(matches!(check_list(&all, "0.27.0", l), CheckOutcome::UpToDate { .. }));
+        let bare = parse_releases(br#"[{"tag_name":"v0.27.0-beta.2","html_url":"https://github.com/Dittobyte/Recompia/releases/tag/v0.27.0-beta.2","prerelease":true,"assets":[]}]"#).unwrap();
+        assert_eq!(check_list(&bare, "0.27.0-beta.1", l), CheckOutcome::PlatformPending { tag: "v0.27.0-beta.2".into() });
+    }
+
+    #[test]
+    fn experimental_lists_every_test_line() {
         let all = list_of(&[("v0.12.0-beta.1", true), ("v0.12.0-alpha.1", true), ("v0.11.1", false), ("v0.10.4-alpha.1", true)]);
         let experimental = pickable(all, Channel::Experimental);
         assert_eq!(builds(&experimental, "0.11.1", Suffixes::LINUX_X64).iter().filter(|b| b.prerelease).count(), 3, "every prerelease is listed, older test lines too");

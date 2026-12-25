@@ -7,7 +7,7 @@ import { getGames } from '../games/index.js';
 import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
 import { createActivityTracker, deriveRunningTasks, formatActivityTime } from '../activity-model.js';
-import { button, errText, esc, icon, patchHtml, progress, toast } from '../ui/index.js';
+import { button, errText, esc, icon, metaJoin, patchHtml, progress, toast } from '../ui/index.js';
 
 const TONE_ICON = {
   ok: 'circle-check',
@@ -58,7 +58,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         <div class="act-task-top">
           <button type="button" class="act-task-go" data-focus-key="act-open:${esc(tk.id)}" data-act-open-game="${esc(tk.open.gameId)}" data-act-open-tab="${esc(tk.open.tab || 'overview')}" data-act-open-row="${esc(tk.open.params?.row || '')}">
             <span class="act-task-title">${esc(tk.label)}</span>
-            <span class="act-task-meta">${esc(tk.gameName)}${tk.short ? ` · ${esc(tk.short)}` : ''}</span>
+            <span class="act-task-meta">${metaJoin([tk.gameName, tk.short])}</span>
           </button>
           ${cancelBtn}
         </div>
@@ -80,7 +80,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
     const rows = items.map((it) => {
       const ic = TONE_ICON[it.tone] || 'info';
       const timeStr = formatActivityTime(it.at);
-      const meta = [it.gameName, timeStr].filter(Boolean).join(' · ');
+      const metaParts = [it.gameName, timeStr].filter(Boolean);
       const actBtn = it.action
         ? button(it.action.label, {
             variant: 'sm',
@@ -92,7 +92,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         <span class="act-item-ic" aria-hidden="true">${icon(ic)}</span>
         <div class="act-item-tx">
           <span class="act-item-title">${esc(it.title)}</span>
-          ${meta ? `<span class="act-item-meta num">${esc(meta)}</span>` : ''}
+          ${metaParts.length ? `<span class="act-item-meta num">${metaJoin(metaParts)}</span>` : ''}
           ${it.detail ? `<span class="act-detail cut" title="${esc(it.detail)}">${esc(it.detail)}</span>` : ''}
         </div>
         ${actBtn ? `<div class="act-item-act">${actBtn}</div>` : ''}
@@ -182,8 +182,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         return api.openGameFile({ name: p.file || 'pkp.log' }).catch((e) => toast(errText(e), 'error'));
       case 'open-saves':
         return closeAndGo(() => {
-          router.setMode('recompia', 'solo');
-          router.openGame('recompia', { tab: 'saves', params: { section: 'backups' } });
+          router.openGame('recompia', { tab: 'saves', params: { section: 'backups' }, mode: 'solo' });
         });
       case 'open-mods':
         return closeAndGo(() => router.openGame('recompia', { tab: 'mods' }));
@@ -193,9 +192,8 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         return closeAndGo(() => router.openGame('recompia', { tab: 'settings', params: { row: 'shader_storage' } }));
       case 'open-world':
         return closeAndGo(() => {
-          router.setMode('recompia', 'coop');
-          if (p.path) router.openGame('recompia', { subpage: 'world', params: { path: p.path, name: p.name || '' } });
-          else router.openGame('recompia', { tab: 'overview' });
+          if (p.path) router.openGame('recompia', { subpage: 'world', params: { path: p.path, name: p.name || '' }, mode: 'coop' });
+          else router.openGame('recompia', { tab: 'overview', mode: 'coop' });
         });
       case 'open-game':
         return closeAndGo(() => router.openGame(p.gameId || item.gameId || 'recompia', { tab: p.tab || 'overview' }));

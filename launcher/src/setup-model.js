@@ -140,6 +140,29 @@ export function failedPreflightChecks(preflight) {
   return (preflight?.checks ?? []).filter((c) => c.level === 'fail');
 }
 
+/** Warning preflight checks (level === 'warn') to surface above the Set up button. */
+export function warnPreflightChecks(preflight) {
+  return (preflight?.checks ?? []).filter((c) => c.level === 'warn');
+}
+
+const MUST_ASK_RE = /cannot start|can't start|won't start|will not start|needs vulkan/i;
+
+/** True for warnings where setup can finish but the game cannot start (must always confirm in a dialog). */
+export function isMustAskWarning(check) {
+  if (!check || check.level !== 'warn') return false;
+  if (check.id === 'vulkan') return true;
+  return MUST_ASK_RE.test(`${check.title || ''} ${check.detail || ''}`);
+}
+
+/** Whether preflight warnings still require the confirmation dialog before setup starts. */
+export function needsWarningDialog(preflight, seenWarnings = []) {
+  const warns = warnPreflightChecks(preflight);
+  if (!warns.length) return false;
+  if (warns.some((c) => isMustAskWarning(c))) return true;
+  const seen = seenWarnings instanceof Set ? seenWarnings : new Set(seenWarnings);
+  return !warns.every((c) => seen.has(c.id));
+}
+
 /** Plain-language summary for a running setup progress tick, keeping raw technical details for Show details. */
 export function plainSetupProgress(p) {
   const raw = fromBackend(p?.message) || '';
@@ -169,16 +192,20 @@ export function plainSetupError(message) {
   const raw = fromBackend(message) || '';
   const low = raw.toLowerCase();
   let summary = '';
+  let kind = 'other';
   if (/disk is full|no space left|os error 112|enospc/.test(low)) {
+    kind = 'disk';
     summary = t('Setup stopped because the drive ran out of free space. Free some space or move the game folder, then try again.');
   } else if (/access is denied|permission denied|os error 5|os error 13|read-only/.test(low)) {
+    kind = 'write';
     summary = t('Setup could not write to the game folder. Check antivirus or folder permissions, then try again.');
   } else if (/not found|cannot find|no such file|missing:/.test(low)) {
+    kind = 'missing';
     summary = t('A required setup file was missing or could not be read. Check the game folder and try again.');
   } else {
     summary = t('Setup stopped before it could finish. Try again, or open the setup log to see what happened.');
   }
-  return { summary, raw };
+  return { summary, raw, kind };
 }
 
 /** Sorts preflight checks so blocking failures come first, then warnings, then passing checks. */
@@ -212,8 +239,8 @@ export function preflightFixFor(check, { gentle = false, canOpenSettings = true 
 export function blockingReason(preflight) {
   if (!preflight?.blocked) return '';
   const first = (preflight.checks ?? []).find((c) => c.level === 'fail');
-  if (!first) return t('Set up cannot start yet');
-  return fromBackend(first.title) || fromBackend(first.detail) || t('Set up cannot start yet');
+  if (!first) return t("Setup can't start yet");
+  return fromBackend(first.title) || fromBackend(first.detail) || t("Setup can't start yet");
 }
 
 /** Heading for the `setup` view according to readiness kind and whether the player clicked Set up again. */

@@ -172,12 +172,12 @@ pub fn start_setup(app: AppHandle, state: SetupArg, gentle: Option<bool>, coop: 
         *p = init;
     }
     std::thread::spawn(move || {
+        let started = std::time::Instant::now();
         let _awake = crate::keep_awake::hold("Setting up Recompia");
         let dir = game_dir_of(&cfg);
         let mut taskbar = crate::window::TaskbarProgress::default();
         let mut guard = crate::window::TaskbarGuard::new(app.clone());
-        let mut emit = |p: shaders::Progress| {
-            *st.progress.lock().unwrap() = p.clone();
+        let mut emit = |mut p: shaders::Progress| {
             let cpu = if p.state == RunState::Running { proc_tree::cpu_ms() } else { None };
             st.activity.lock().unwrap().record(&p, now_epoch_ms(), cpu);
             if let Some(action) = taskbar.update_setup(&p) {
@@ -186,10 +186,19 @@ pub fn start_setup(app: AppHandle, state: SetupArg, gentle: Option<bool>, coop: 
                 }
                 crate::window::apply_taskbar(&app, action);
             }
+            p.overall_pct = if p.state == RunState::Running { taskbar.overall_pct() } else { None };
+            *st.progress.lock().unwrap() = p.clone();
             let _ = app.emit("setup-status", p);
         };
         let end = setup_run::run(&dir, &cfg, gentle.unwrap_or(cfg.gentle_build), &st.cancel, &mut emit);
+        let elapsed = started.elapsed();
+        let end_state = end.state;
         emit(end);
+        match end_state {
+            RunState::Done => crate::notify::task_ended(&app, "Recompia", "Setup finished. Ready to play.", elapsed, false, false),
+            RunState::Error => crate::notify::task_ended(&app, "Recompia", "Setup stopped with an error.", elapsed, true, false),
+            _ => {}
+        }
     });
     Ok(())
 }
@@ -236,7 +245,7 @@ mod tests {
     use super::*;
 
     fn prog(phase: &str, done: u64, total: u64, msg: &str) -> shaders::Progress {
-        shaders::Progress { state: RunState::Running, phase: phase.into(), done, total, message: msg.into() }
+        shaders::Progress { state: RunState::Running, phase: phase.into(), done, total, message: msg.into(), overall_pct: None }
     }
 
     #[test]

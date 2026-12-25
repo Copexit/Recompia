@@ -108,8 +108,9 @@ export async function render(el, ctx) {
     });
   };
 
-  const playGuard = async () => {
+  const playGuard = async (opts = {}) => {
     if (!editorState.dirty) return true;
+    if (opts.automatic) return false;
     return confirm({
       title: t('Play with unsaved save edits?'),
       body: t('You have unsaved changes in the save editor. Starting the game will not include them, and saving in the game will make them out of date.'),

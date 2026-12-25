@@ -189,18 +189,20 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   background: var(--hover);
 }
 
-/* Window buttons */
+/* Window buttons: full top-bar height right up to the corner so a maximised window closes from (maxX, 0). */
 .win {
   display: flex;
   flex: none;
   align-self: stretch;
-  align-items: center;
-  padding-right: 4px;
+  align-items: stretch;
+  padding-right: 0;
 }
 
 .win button {
-  width: 40px;
-  height: 36px;
+  width: 46px;
+  min-height: 36px;
+  height: auto;
+  align-self: stretch;
   display: grid;
   place-items: center;
   color: var(--dim);
@@ -230,6 +232,42 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
 
 .topbar.macos .win {
   display: none;
+}
+
+/* Shell start countdown bar (shown on every page while counting down to auto-launch) */
+.shell-countdown {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--acc);
+  flex: none;
+}
+
+.shell-countdown[hidden] {
+  display: none;
+}
+
+.shell-countdown-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px var(--edge-x);
+}
+
+.shell-countdown-ic {
+  color: var(--acc);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.shell-countdown-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: var(--text-body);
 }
 
 /* Screen mount inside #app */
@@ -467,8 +505,18 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
   flex: none;
 }
 
-.ctl-actions > :empty {
+.ctl-actions > :empty:not(.slot-hold) {
   display: none;
+}
+
+.ctl .seg button {
+  min-height: 36px;
+}
+
+.ctl-actions > .slot-hold {
+  display: block;
+  flex: none;
+  pointer-events: none;
 }
 
 .ctl .btn.primary {
@@ -508,7 +556,7 @@ body:not(.pointer-nav) .nav button:focus-visible::after,
 
 .two {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(240px, min(1fr, 400px));
+  grid-template-columns: minmax(0, 1.9fr) minmax(240px, 1fr);
   gap: 0 clamp(28px, 5vw, 90px);
 }
 

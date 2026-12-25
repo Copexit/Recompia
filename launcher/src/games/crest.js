@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { language, t } from '../i18n.js';
 import { LOOKS } from '../games.js';
 import { crestStore } from '../crest-store.js';
-import { busy, crestTask, fieldsOf, heroAction, playable, textOf, updateAction } from '../crest-model.js';
+import { busy, crestTask, downloading, fieldsOf, heroAction, playable, preparing, textOf, updateAction } from '../crest-model.js';
 import { sizeLine, versionOf } from '../release-model.js';
 import { errText, toast } from '../ui/index.js';
 import * as overview from '../pages/crest-overview.js';
@@ -99,6 +99,7 @@ export const crest = {
     }
     if (c.running) return { text: t('Running'), tone: 'running' };
     if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
+    if (s.crestPlayError) return { text: t('Could not start the game'), tone: 'error' };
     if (this.hasUpdate(s)) {
       const ver = c.latest?.tag ? versionOf(c.latest.tag) : '';
       return { text: ver ? `${t('Update')} ${ver}` : t('Update'), tone: 'update' };
@@ -116,7 +117,19 @@ export const crest = {
 
   primary(s) {
     const c = s.crest;
-    if (busy(c)) {
+    if (preparing(c)) {
+      const pct = c.prepare.pct == null ? null : Math.max(0, Math.min(100, Math.round(c.prepare.pct)));
+      return {
+        label: pct == null ? t('Setting up') : t('Setting up {pct}%', { pct }),
+        icon: 'loader-circle',
+        disabled: false,
+        busy: true,
+        hideOnOverview: true,
+        play: false,
+        action: (ctx) => ctx?.openGame?.('crest', { tab: 'overview' }),
+      };
+    }
+    if (downloading(c)) {
       return {
         label: t('Cancel'),
         icon: 'x',
@@ -260,6 +273,9 @@ export const crest = {
           const enLabel = textOf(f.label, 'en');
           const help = textOf(f.help, language);
           const enHelp = textOf(f.help, 'en');
+          const choiceKw = Array.isArray(f.choices || f.options)
+            ? (f.choices || f.options).flatMap((c) => [textOf(c?.label ?? c, language), textOf(c?.label ?? c, 'en')]).filter(Boolean).join(' ')
+            : '';
           out.push({
             id: `crest:setting:${f.id}`,
             kind: 'setting',
@@ -268,7 +284,7 @@ export const crest = {
             enTitle: enLabel || label || f.id,
             subtitle: `${name} · ${t('Settings')} · ${tabLabel}`,
             enSubtitle: `${name} Settings ${enTab}`,
-            keywords: [help, enHelp, f.id.replace(/[._-]/g, ' ')].filter(Boolean).join(' '),
+            keywords: [help, enHelp, choiceKw, f.id.replace(/[._-]/g, ' ')].filter(Boolean).join(' '),
             icon: 'sliders-horizontal',
             harmless: false,
             run: (ctx) => ctx.openGame('crest', { tab: 'settings', params: { tab: tabLabel, field: f.id } }),

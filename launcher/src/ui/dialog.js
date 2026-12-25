@@ -60,7 +60,16 @@ export function confirm(opts = {}) {
 }
 
 export function askText(opts = {}) {
-  const { title = '', body = '', label = '', value = '', ok = t('OK'), max = 24 } = opts;
+  const {
+    title = '',
+    body = '',
+    label = '',
+    value = '',
+    ok = t('OK'),
+    max = 24,
+    required = false,
+    requiredReason = '',
+  } = opts;
   const prev = document.activeElement;
   const titleId = `dlg-title-${++dlgSeq}`;
   return new Promise((resolve) => {
@@ -81,8 +90,27 @@ export function askText(opts = {}) {
       </form>`;
     document.body.appendChild(dlg);
     const input = dlg.querySelector('#ask-text');
+    const okBtn = dlg.querySelector('[data-answer="ok"]');
+    const syncOk = () => {
+      if (!required || !okBtn) return;
+      const empty = !input.value.trim();
+      okBtn.disabled = empty;
+      if (empty && requiredReason) {
+        okBtn.title = requiredReason;
+        okBtn.setAttribute('aria-description', requiredReason);
+      } else {
+        okBtn.removeAttribute('title');
+        okBtn.removeAttribute('aria-description');
+      }
+    };
+    input.addEventListener('input', syncOk);
     dlg.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (required && !input.value.trim()) {
+        syncOk();
+        input.focus();
+        return;
+      }
       dlg.close('ok');
     });
     dlg.addEventListener('close', () => {
@@ -94,6 +122,7 @@ export function askText(opts = {}) {
     dlg.addEventListener('click', (e) => {
       if (e.target.closest('[type="button"][data-answer]') || e.target === dlg) dlg.close('');
     });
+    syncOk();
     dlg.showModal();
     input.focus();
     input.select();

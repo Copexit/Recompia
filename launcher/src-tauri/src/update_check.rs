@@ -99,7 +99,7 @@ impl Transport for LiveTransport {
 #[derive(Clone, Debug, PartialEq)]
 pub enum CheckOutcome {
     UpToDate { latest_tag: String },
-    /// Experimental, or a version the player picked: nothing was asked and no update is offered.
+    /// A Stable version the player picked: nothing was asked and no update is offered.
     NotFollowing,
     PlatformPending { tag: String },
     UpdateAvailable { update: UpdateInfo, target: Target },

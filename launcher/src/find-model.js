@@ -63,6 +63,127 @@ export function englishFor(text, langCode = language) {
 }
 
 /**
+ * One synonym table shared by Find anything and Settings search.
+ * `en` words always work in every language; `local` goes through t() for words a player of another language would type.
+ */
+export const SEARCH_SYNONYMS = {
+  window_mode: {
+    en: 'fullscreen full screen borderless windowed display mode screen',
+    local: () => [t('Fullscreen'), t('Borderless'), t('Windowed')],
+  },
+  window_size: {
+    en: '4k uhd 2160p 1440p 1080p 720p resolution size',
+    local: () => [t('Resolution')],
+  },
+  render_scale: {
+    en: '4k uhd 2160p 1440p 1080p 720p resolution scale render',
+    local: () => [t('Resolution')],
+  },
+  fps_limit: {
+    en: 'fps framerate frame rate cap limit hz refresh',
+    local: () => [t('Frame rate')],
+  },
+  vsync: {
+    en: 'vsync v-sync vertical sync tearing',
+    local: () => [],
+  },
+  upscale_mode: {
+    en: 'upscale upscaling dlss fsr dlaa resolution scaling sharpness',
+    local: () => [t('Upscaling')],
+  },
+  volume: {
+    en: 'sound audio volume loud quiet mute',
+    local: () => [t('Sound'), t('Audio')],
+  },
+  mute_unfocused: {
+    en: 'sound audio mute background silent',
+    local: () => [t('Sound'), t('Audio')],
+  },
+  sensitivity: {
+    en: 'mouse sensitivity aim camera speed look',
+    local: () => [t('Mouse')],
+  },
+  prompt_style: {
+    en: 'keyboard mouse kbm controller gamepad xbox playstation ps4 ps5 switch deck icons prompts',
+    local: () => [t('Keyboard'), t('Controller')],
+  },
+  f1_bindings: {
+    en: 'keyboard mouse keybinds keys controls bindings remap',
+    local: () => [t('Keyboard'), t('Keybinds'), t('Controls')],
+  },
+  pad_controller: {
+    en: 'controller gamepad joystick xbox playstation pad',
+    local: () => [t('Controller')],
+  },
+  shader_storage: {
+    en: 'shaders shader cache pack compact expand disk space storage',
+    local: () => [t('Shaders'), t('Shader files')],
+  },
+  compile_note: {
+    en: 'shaders shader compile stutter',
+    local: () => [t('Shaders')],
+  },
+  uniform_snapshot: {
+    en: 'shaders shader vram gpu video memory performance',
+    local: () => [t('Shaders')],
+  },
+  game_files: {
+    en: 'dlc add-on addon nsp nup nx dump romfs exefs setup files',
+    local: () => [t('Add DLC'), t('Add-on content')],
+  },
+  setup: {
+    en: 'dlc add-on addon nsp nup nx dump setup install game files',
+    local: () => [t('Add DLC'), t('Add-on content')],
+  },
+  repair: {
+    en: 'uninstall remove delete reset clean wipe fix troubleshoot cache shaders',
+    local: () => [t('Uninstall'), t('Remove'), t('Reset')],
+  },
+  game_dir: {
+    en: 'uninstall remove move folder path location install directory',
+    local: () => [t('Uninstall'), t('Install folder')],
+  },
+  online_events: {
+    en: 'offline online internet network connection events',
+    local: () => [t('Offline'), t('Online')],
+  },
+  'online-presence': {
+    en: 'offline invisible hide status online presence',
+    local: () => [t('Offline'), t('Online')],
+  },
+  discord: {
+    en: 'offline invisible discord status rich presence',
+    local: () => [t('Offline')],
+  },
+  update_game: {
+    en: 'update upgrade latest version download patch',
+    local: () => [t('Update')],
+  },
+};
+
+/** Returns bilingual search synonyms for `key` (English words always included, localized words via t()). */
+export function synonymsFor(key) {
+  const entry = SEARCH_SYNONYMS[key];
+  if (!entry) return '';
+  const local = typeof entry.local === 'function' ? entry.local() : [];
+  return [entry.en || '', ...local.filter(Boolean)].filter(Boolean).join(' ');
+}
+
+/** Extracts option labels (shown language + English) from a schema field's `options` array. */
+export function optionKeywords(options, langCode = language) {
+  if (!Array.isArray(options) || !options.length) return '';
+  const out = [];
+  for (const o of options) {
+    const lbl = typeof o === 'object' ? o?.label : String(o ?? '');
+    if (!lbl) continue;
+    out.push(lbl);
+    const en = englishFor(lbl, langCode);
+    if (en) out.push(en);
+  }
+  return out.join(' ');
+}
+
+/**
  * Bilingual, accent- and word-order-tolerant check: true when every token in `query` appears in at least one
  * of `haystacks` (either as given or via its English catalog key). Used by both Find anything and Settings search.
  */
@@ -83,6 +204,7 @@ export function matchesQuery(query, haystacks, langCode = language) {
 }
 
 const KIND_PRIORITY = {
+  play: 6,
   game: 5,
   page: 4,
   setting: 3,
@@ -99,25 +221,28 @@ export function prepareEntry(entry, langCode = language) {
 
   const title = String(entry.title || '');
   const enTitle = String(entry.enTitle || englishFor(title, langCode) || '');
+  const gameName = String(entry.gameName || '');
   const sub = String(entry.subtitle || '');
   const enSub = String(entry.enSubtitle || englishFor(sub, langCode) || '');
   const kw = String(entry.keywords || '');
 
   const normTitle = normalizeText(title);
   const normEnTitle = normalizeText(enTitle);
+  const normGameName = normalizeText(gameName);
   const normSub = normalizeText(sub);
   const normEnSub = normalizeText(enSub);
   const normKw = normalizeText(kw);
 
   const titleWords = normTitle ? normTitle.split(' ') : [];
   const enTitleWords = normEnTitle ? normEnTitle.split(' ') : [];
-  const allText = [normTitle, normEnTitle, normSub, normEnSub, normKw].filter(Boolean).join(' ');
+  const allText = [normTitle, normEnTitle, normGameName, normSub, normEnSub, normKw].filter(Boolean).join(' ');
   const allWords = allText ? allText.split(' ') : [];
 
   const prep = {
     langCode,
     normTitle,
     normEnTitle,
+    normGameName,
     normSub,
     normEnSub,
     normKw,
@@ -150,7 +275,20 @@ export function scoreEntry(entry, tokens, rawNorm, { recentIndex = -1, langCode 
   }
 
   let score = 0;
-  if (p.normTitle === rawNorm) {
+  if (entry.kind === 'play' && p.normGameName) {
+    if (p.normTitle === rawNorm || (p.normEnTitle && p.normEnTitle === rawNorm)) {
+      score = 1060;
+    } else if (p.normGameName === rawNorm) {
+      score = 1050;
+    } else if (p.normTitle.startsWith(rawNorm) || (p.normEnTitle && p.normEnTitle.startsWith(rawNorm))) {
+      score = 920;
+    } else if (p.normGameName.startsWith(rawNorm)) {
+      score = 910;
+    }
+  }
+  if (score > 0) {
+    // Ready "Play <game>" already outranks its game entry.
+  } else if (p.normTitle === rawNorm) {
     score = 1000;
   } else if (p.normEnTitle && p.normEnTitle === rawNorm) {
     score = 960;
@@ -238,6 +376,11 @@ export function emptyStateGroups(entries, recentIds = [], { maxRecent = 8, maxSu
   const groups = [];
   if (recent.length) {
     groups.push({ id: 'recent', label: t('Recent'), items: recent });
+  }
+
+  const plays = entries.filter((e) => e.kind === 'play' && !used.has(e.id)).slice(0, maxSuggested);
+  if (plays.length) {
+    groups.push({ id: 'play', label: t('Play'), items: plays });
   }
 
   const games = entries.filter((e) => e.kind === 'game' && !used.has(e.id)).slice(0, maxSuggested);
@@ -338,13 +481,14 @@ export function launcherSettingsEntries(actions = {}) {
     },
     item('language', secGen, '#launcher-language', t('Language'), 'Language', 'locale translation deutsch japanese english'),
     item('minimize', secGen, '#launcher-minimize', t('Minimise while playing'), 'Minimise while playing', 'minimize hide window'),
-    item('discord', secGen, '#launcher-discord', t('Show on Discord while playing'), 'Show on Discord while playing', 'rich presence status'),
+    item('discord', secGen, '#launcher-discord', t('Show on Discord while playing'), 'Show on Discord while playing', `rich presence status ${synonymsFor('discord')}`),
+    item('notify', secGen, '#launcher-notify', t('Notify when setup or an update finishes'), 'Notify when setup or an update finishes', 'notifications alert desktop background setup update'),
     item('mods-auto', secGen, '#launcher-mods-auto', t('Update mods automatically'), 'Update mods automatically', 'auto update mods hub'),
     item('updates', secGen, '[data-lg="check-updates"]', t('Launcher updates'), 'Launcher updates', 'check for updates version'),
     item('channel', secGen, '#version-channel', t('Update channel'), 'Update channel', 'stable experimental beta testing'),
     item('cloud-islands', secAcc, '#launcher-cloud-islands', t('Cloud Islands'), 'Cloud Islands', 'account online islands experimental'),
     item('signin', secAcc, '[data-acc="open-signin"]', t('Sign in'), 'Sign in', 'passkey login account phone qr', 'log-in'),
-    item('online-presence', secAcc, '#launcher-online-presence', t('Share that I am online'), 'Share that I am online', 'online presence'),
+    item('online-presence', secAcc, '#launcher-online-presence', t('Share that I am online'), 'Share that I am online', `online presence ${synonymsFor('online-presence')}`),
     item('online-name', secAcc, '#launcher-online-name', t('Online name'), 'Online name', 'nickname anonymous'),
     item('online-id', secAcc, '[data-acc="online-reset"]', t('Online ID'), 'Online ID', 'reset online id salt'),
     item('online-events', secAcc, '#launcher-online-events', t('Online events'), 'Online events', 'internet events'),
@@ -409,11 +553,31 @@ export function launcherSettingsEntries(actions = {}) {
  * Builds the full Find index from registered game descriptors without knowing any game by name.
  * Each game supplies its own pages, settings, saves, mods and actions through `game.findEntries(state, extras)`.
  */
-export function buildFindEntries(games, state, { extras = {}, shellActions = {} } = {}) {
+export function buildFindEntries(games, state, { extras = {}, shellActions = {}, modeOf = null } = {}) {
   const entries = [];
 
   for (const g of games) {
-    const st = g.status ? g.status(state) : null;
+    const mode = typeof modeOf === 'function' ? modeOf(g.id) : null;
+    const st = g.status ? g.status(state, mode) : null;
+    const pri = typeof g.primary === 'function' ? g.primary(state, mode) : null;
+    if (pri?.play && !pri.disabled && !g.hasCrash?.(state)) {
+      const sub = pri.sublabel ? `${g.name} · ${pri.sublabel}` : (g.kind || t('Game'));
+      entries.push({
+        id: `play:${g.id}`,
+        kind: 'play',
+        gameId: g.id,
+        gameName: g.name,
+        title: t('Play {game}', { game: g.name }),
+        enTitle: `Play ${g.name}`,
+        subtitle: sub,
+        enSubtitle: pri.sublabel ? `${g.name} ${pri.sublabel}` : (g.kind || 'Game'),
+        keywords: `${g.name} play start launch`,
+        icon: 'play',
+        badge: t('Play'),
+        harmless: true,
+        run: (ctx) => (typeof ctx?.playGame === 'function' ? ctx.playGame(g.id) : pri.action?.(ctx)),
+      });
+    }
     entries.push({
       id: `game:${g.id}`,
       kind: 'game',
@@ -428,6 +592,37 @@ export function buildFindEntries(games, state, { extras = {}, shellActions = {} 
       harmless: false,
       run: (ctx) => ctx.openGame(g.id, { tab: 'overview', remember: true }),
     });
+
+    const hasUpd = !!g.hasUpdate?.(state);
+    const sec = hasUpd ? g.secondary?.(state, null) : null;
+    if (hasUpd || typeof g.checkUpdates === 'function') {
+      entries.push({
+        id: `game:${g.id}:update`,
+        kind: 'action',
+        gameId: g.id,
+        title: t('Update {game}', { game: g.name }),
+        enTitle: `Update ${g.name}`,
+        subtitle: hasUpd ? (sec?.label || `${g.name} · ${t('Update')}`) : `${g.name} · ${t('Check for updates')}`,
+        enSubtitle: hasUpd ? `${g.name} Update` : `${g.name} Check for updates`,
+        keywords: synonymsFor('update_game'),
+        icon: hasUpd ? 'download' : 'refresh-cw',
+        badge: hasUpd ? t('Update') : t('Action'),
+        harmless: false,
+        run: (ctx) => {
+          const freshSec = g.hasUpdate?.(state) ? g.secondary?.(state, null) : null;
+          if (freshSec && freshSec.kind === 'update' && !freshSec.disabled) {
+            ctx.openGame(g.id, { tab: 'overview' });
+            freshSec.action?.(ctx);
+          } else if (shellActions.checkGameUpdate) {
+            shellActions.checkGameUpdate(g, ctx);
+          } else if (typeof g.checkUpdates === 'function') {
+            g.checkUpdates();
+          } else {
+            ctx.openGame(g.id, { tab: 'overview' });
+          }
+        },
+      });
+    }
 
     if (typeof g.findEntries === 'function') {
       const gameData = extras && typeof extras === 'object' && g.id in extras ? extras[g.id] : extras;

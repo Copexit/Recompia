@@ -8,13 +8,12 @@ import {
   canAutoStart,
   cancelCountdown,
   clearArmed,
-  countdownText,
   createAutoPlayState,
   isArmed,
   setArmed,
   tickCountdown,
 } from './play-when-done-model.js';
-import { button, esc, problem, toggleSwitch } from './ui/index.js';
+import { esc, toast, toggleSwitch } from './ui/index.js';
 
 let state = createAutoPlayState();
 let timer = null;
@@ -23,6 +22,7 @@ let tickMs = 1000;
 let activeRunner = null; // { playableCheck, launch }
 let storeRef = null;
 let beforePlayCheck = null;
+let autoLaunchResolver = null;
 
 function hasOpenDialog() {
   if (typeof document === 'undefined') return false;
@@ -60,6 +60,20 @@ export function bindAutoPlayStore(store, { beforePlay = null } = {}) {
 
 export function setBeforePlayCheck(fn) {
   beforePlayCheck = typeof fn === 'function' ? fn : null;
+}
+
+export function setAutoLaunchResolver(fn) {
+  autoLaunchResolver = typeof fn === 'function' ? fn : null;
+}
+
+export async function resolveAutoLaunch(gameId) {
+  if (!autoLaunchResolver) return null;
+  try {
+    return (await autoLaunchResolver(gameId)) ?? null;
+  } catch (e) {
+    console.error('auto-launch-resolve', e);
+    return null;
+  }
 }
 
 /** Test helper: controls countdown tick interval and resets in-memory state. */
@@ -114,6 +128,7 @@ export function startPlayCountdown({
   gameId,
   jobKey = '',
   seconds = COUNTDOWN_SECONDS,
+  targetName = '',
   playableCheck = () => true,
   launch = () => {},
 } = {}) {
@@ -133,7 +148,7 @@ export function startPlayCountdown({
   }
 
   stopTimer();
-  state = beginCountdown(state, { gameId, jobKey, seconds });
+  state = beginCountdown(state, { gameId, jobKey, seconds, targetName });
   activeRunner = { playableCheck, launch };
   syncStore();
 
@@ -147,6 +162,7 @@ export function startPlayCountdown({
     });
     if (!g.ok) {
       cancelPlayCountdown();
+      if (g.reason === 'dialog' || g.reason === 'not_ready') toast(t('Automatic start cancelled'));
       return;
     }
     const step = tickCountdown(state);
@@ -156,9 +172,12 @@ export function startPlayCountdown({
       stopTimer();
       syncStore();
       if (run) {
-        Promise.resolve(beforePlayCheck ? beforePlayCheck() : true)
+        Promise.resolve(beforePlayCheck ? beforePlayCheck({ automatic: true }) : true)
           .then((ok) => {
-            if (ok === false) return;
+            if (ok === false) {
+              toast(t('Automatic start cancelled'));
+              return;
+            }
             const finalGuard = canAutoStart({
               appState: storeRef?.state ?? null,
               closing,
@@ -186,6 +205,7 @@ export function onJobDone({
   gameId,
   jobKey,
   failed = false,
+  targetName = '',
   playableCheck = () => true,
   launch = () => {},
 } = {}) {
@@ -193,7 +213,7 @@ export function onJobDone({
   state = clearArmed(state, jobKey);
   syncStore();
   if (!armed || failed) return false;
-  return startPlayCountdown({ gameId, jobKey, playableCheck, launch });
+  return startPlayCountdown({ gameId, jobKey, targetName, playableCheck, launch });
 }
 
 /** Inline switch placed beside running progress (setup, update, shader packing). */
@@ -206,21 +226,4 @@ export function playWhenDoneSwitchHtml(jobKey, id) {
       attrs: { 'data-pwd-job': jobKey },
     })}
   </label>`;
-}
-
-/** Countdown banner shown on Overview during the 10-second start countdown. */
-export function countdownBannerHtml(gameId, gameName) {
-  const cd = state.countdown;
-  if (!cd || cd.gameId !== gameId) return '';
-  return problem({
-    tone: 'info',
-    icon: 'play',
-    title: countdownText(gameName, cd.secondsLeft),
-    body: t('The game will start automatically unless you cancel.'),
-    actions: button(t('Cancel'), {
-      variant: 'sm',
-      icon: 'x',
-      attrs: { 'data-pwd-cancel': '', 'data-focus-key': `pwd-cancel:${gameId}` },
-    }),
-  });
 }

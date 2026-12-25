@@ -60,10 +60,10 @@ export function checkErrorReason(check) {
 }
 
 /**
- * Detail line for the Launcher updates row in Launcher settings > General.
+ * Detail parts for the Launcher updates row in Launcher settings > General.
  * Never claims "up to date" when the check failed.
  */
-export function updateSummaryText({
+export function updateSummaryParts({
   checking = false,
   checked = false,
   update = null,
@@ -73,7 +73,7 @@ export function updateSummaryText({
   nowMs = Date.now(),
 } = {}) {
   const isChecking = checking || check?.state === 'checking';
-  if (isChecking) return t('Checking');
+  if (isChecking) return [t('Checking')];
 
   const upd = update ?? check?.update ?? null;
   let status = '';
@@ -94,7 +94,15 @@ export function updateSummaryText({
   }
 
   const ago = check?.last_checked_at ? lastCheckedText(check.last_checked_at, nowMs) : '';
-  return [status, ago].filter(Boolean).join(' · ');
+  return [status, ago].filter(Boolean);
+}
+
+/**
+ * Detail line for the Launcher updates row in Launcher settings > General.
+ * Never claims "up to date" when the check failed.
+ */
+export function updateSummaryText(opts = {}) {
+  return updateSummaryParts(opts).join(' · ');
 }
 
 /** Notice shown when a manual check failed or background checks have failed for more than a day. */

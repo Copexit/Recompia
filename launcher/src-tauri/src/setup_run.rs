@@ -10,7 +10,7 @@ use crate::shaders::{LogFn, Progress, RunState};
 use crate::{dump, gamebuild, host, mods, paths, preflight, saveimport, settings, setuplog, shaders, writecheck};
 
 fn progress(phase: &str, done: u64, total: u64, message: impl Into<String>) -> Progress {
-    Progress { state: RunState::Running, phase: phase.into(), done, total, message: message.into() }
+    Progress { state: RunState::Running, phase: phase.into(), done, total, message: message.into(), overall_pct: None }
 }
 
 /// The state Set up shows while its first checks run.

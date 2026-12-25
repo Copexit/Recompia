@@ -12,10 +12,17 @@
 .mods-sec-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 2px;
+  margin-bottom: 6px;
+}
+
+.mods-head-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
 }
 
 .mods-sec-head h2 {

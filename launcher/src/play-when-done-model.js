@@ -57,13 +57,14 @@ export function canAutoStart({
 }
 
 /** Starts the 10-second countdown for `gameId` and disarms `jobKey` so it only triggers once. */
-export function beginCountdown(st, { gameId, jobKey = '', seconds = COUNTDOWN_SECONDS } = {}) {
+export function beginCountdown(st, { gameId, jobKey = '', seconds = COUNTDOWN_SECONDS, targetName = '' } = {}) {
   const next = jobKey ? clearArmed(st, jobKey) : { ...(st ?? createAutoPlayState()) };
   return {
     ...next,
     countdown: {
       gameId,
       jobKey,
+      targetName: targetName || '',
       secondsLeft: Math.max(1, Math.floor(seconds)),
     },
   };

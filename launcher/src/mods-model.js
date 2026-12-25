@@ -133,7 +133,7 @@ export function badges(mod) {
   const out = [];
   if (mod.state === 'error') out.push({ text: t('Problem'), kind: 'danger' });
   if (mod.locked) out.push({ text: t('Locked'), kind: '', icon: 'lock' });
-  if (mod.needs_yes) out.push({ text: t('Not allowed yet'), kind: 'warn' });
+  if (mod.needs_yes) out.push({ text: t('Needs your OK'), kind: 'warn' });
   out.push(scopeBadge(mod));
   if (mod.network) out.push({ text: t('Goes online'), kind: '' });
   return out;

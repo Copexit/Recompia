@@ -451,7 +451,7 @@ mockPreflight = {
 host.querySelector('#setup-opt-small')?.click(); // triggers preflight refresh
 await tick(60);
 const blockBanner = host.querySelector('#setup-preflight-banner .problem.danger');
-check(!!blockBanner && blockBanner.textContent.includes('Set up cannot start yet'), 'V3: preflight-block uses unified danger problem block');
+check(!!blockBanner && blockBanner.textContent.includes("Setup can't start yet"), 'V3: preflight-block uses unified danger problem block');
 check(blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Not enough disk space') && blockBanner?.querySelector('.setup-block-fails')?.textContent.includes('Needs 36 GB free'), 'V7/X12: failed check name and detail appear inside the preflight-block banner');
 check(blockBanner?.querySelector('[data-setup-act="open-settings"]')?.textContent.includes('Install on another drive'), 'U12/V7: disk fix button sits inside the red block with Install on another drive label');
 check(!host.querySelector('#setup-preflight-top')?.textContent.trim(), 'V7/X12: no checks block above Set up when preflight is blocked');

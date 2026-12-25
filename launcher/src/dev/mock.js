@@ -122,6 +122,7 @@ const SCENARIOS = {
   // not in the contract, for defects
   'after-update': { readiness: { kind: 'rebuild', detail: 'Finish the update.' }, setup: sstatus({ complete: false, rebuild: true }), updated: true },
   'preflight-warn': { readiness: { kind: 'setup', detail: 'Press Set up to build the game and prepare its shaders.' }, setup: sstatus({ complete: false, started: false }), preflight: 'warn' },
+  'preflight-vulkan': { readiness: { kind: 'setup', detail: 'Press Set up to build the game and prepare its shaders.' }, setup: sstatus({ complete: false, started: false }), preflight: 'vulkan' },
   'preflight-block': { readiness: { kind: 'setup', detail: 'Press Set up to build the game and prepare its shaders.' }, setup: sstatus({ complete: false, started: false }), preflight: 'block' },
   retranslate: { readiness: { kind: 'retranslate', detail: 'This version fixes how some shaders are translated. Press Finish update: it translates only those shaders again.' }, setup: sstatus({ complete: false }) },
   rebase: { readiness: { kind: 'rebase', detail: 'Your update holds only the files it changes, so the launcher now adds the missing ones from the base game. Press Finish update so their shaders are prepared too.' }, setup: sstatus({ complete: false }) },
@@ -169,6 +170,7 @@ let mockSteam = {
 };
 let mockMinimizeOnPlay = false;
 let mockDiscordPresence = false;
+let mockNotifyOnDone = true;
 let mockChannel = 'stable';
 let mockPicked = '';
 let mockTheme = params.get('usertheme') || '';   // &usertheme=<pack>/<id> starts with one of the mock packs chosen
@@ -460,10 +462,17 @@ const PREFLIGHT = {
   warn: {
     checks: [
       check('disk', 'ok', 'Disk space', '112 GB free'),
-      check('cpu', 'warn', 'This CPU runs hot under a long build', 'Use fewer cores keeps it cooler. Setup takes longer.'),
+      check('cpu', 'warn', 'This CPU runs hot under a long build', 'Turn on "Slower, keeps the PC usable" below to keep it cooler. Setup takes longer.'),
       check('av', 'warn', 'Windows Security is scanning the game folder', 'Setup can take much longer. You can add the folder as an exclusion.'),
     ],
     blocked: false, warnings: 2, need_bytes: 38e9, suggest_gentle: true,
+  },
+  vulkan: {
+    checks: [
+      check('disk', 'ok', 'Disk space', '112 GB free'),
+      check('vulkan', 'warn', 'No Vulkan GPU found', 'Vulkan only offers a software renderer. Update the graphics driver. Setup can finish without it, but the game cannot start.'),
+    ],
+    blocked: false, warnings: 1, need_bytes: 38e9, suggest_gentle: false,
   },
   block: {
     checks: [check('disk', 'fail', 'Not enough disk space', 'Setup needs 36 GB free on drive C and 11 GB are free.')],
@@ -735,8 +744,8 @@ function handle(cmd, args) {
       console.info('[mock] open', cmd, args);
       return null;
     case 'save_log_bundle': return { path: 'C:/Users/Player/Downloads/recompia-logs-20260101-120000.zip' };
-    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: mockMinimizeOnPlay, discord_presence: mockDiscordPresence, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
-    case 'save_config': mockMinimizeOnPlay = !!args.config.minimize_on_play; mockDiscordPresence = !!args.config.discord_presence; modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
+    case 'get_config': return { dump_dir: dumpDir, game_dir: '', minimize_on_play: mockMinimizeOnPlay, discord_presence: mockDiscordPresence, notify_on_done: mockNotifyOnDone, gentle_build: false, loose_shaders: looseShaders, channel: mockChannel, picked_version: mockPicked, mods_auto_update: modsAutoUpdate, achievements_unlocked: !mockLocks.kept, achievements_sharing_unlocked: !mockLocks.sharing, ...mockOnline, cloud_islands: mockCloud, signin_skipped: mockSkipped, game: mockGame, theme: mockTheme, world_host: structuredClone(mockWorldHost), world_servers: structuredClone(mockWorldServers) };
+    case 'save_config': mockMinimizeOnPlay = !!args.config.minimize_on_play; mockDiscordPresence = !!args.config.discord_presence; if ('notify_on_done' in args.config) mockNotifyOnDone = !!args.config.notify_on_done; modsAutoUpdate = !!args.config.mods_auto_update; looseShaders = !!args.config.loose_shaders; mockChannel = args.config.channel || 'stable'; mockPicked = args.config.picked_version ?? ''; mockGame = args.config.game ?? mockGame;
       mockSkipped = !!args.config.signin_skipped; mockCloud = !!args.config.cloud_islands;
       mockOnline = { online_asked: !!args.config.online_asked, online_name: args.config.online_name ?? '', online_salt: args.config.online_salt ?? '' };
       if (args.config.world_host) mockWorldHost = structuredClone(args.config.world_host);

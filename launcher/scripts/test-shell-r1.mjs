@@ -438,7 +438,7 @@ await coopStore.ensureLoaded();
   const tk = taskOf(sSetup);
   check(tk.short === 'Step 1 of 3, 95%', 'U5: taskOf includes short "Step 1 of 3, 95%"');
   store.patch({ setup: sSetup.setup }, 'setup');
-  check(recompia.status(store.state, 'solo').text.includes('Step 1 of 3, 95%'), 'U5: card status includes "Step 1 of 3, 95%"');
+  check(recompia.status(store.state, 'solo').text.endsWith('Step 1 of 3'), 'card status names the step, the button beside it the overall percentage');
 
   const topHost = fakeDocument.createElement('div');
   bodyEl.replaceChildren(topHost);
@@ -446,8 +446,8 @@ await coopStore.ensureLoaded();
   const tb = mountTopbar(topHost, router);
   tb.update(store.state, router.route);
   check(
-    topHost.querySelector('[data-top-game="recompia"] .top-status [data-top-pct]')?.textContent === '95%',
-    'V12: top bar shows percentage only inside fixed-width .top-status slot',
+    topHost.querySelector('[data-top-game="recompia"] .top-status [data-top-pct]')?.textContent === '31%',
+    'V12/R3-11: top bar shows overall percentage inside fixed-width .top-status slot',
   );
 
   // Setup view shows "Step 1 of 3, 95%"

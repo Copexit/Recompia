@@ -131,8 +131,6 @@ dialog.find-dlg[open] {
   font-size: var(--text-detail);
   font-weight: 700;
   color: var(--dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .find-group:first-child {
@@ -291,8 +289,6 @@ dialog.act-dlg::backdrop {
   font-size: var(--text-detail);
   font-weight: 700;
   color: var(--dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   margin-bottom: 8px;
 }
 

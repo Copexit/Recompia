@@ -201,6 +201,7 @@ impl GhProduct {
         let root = self.dir()?;
         self.emit(&app, Progress::download(0, l.size));
         std::thread::spawn(move || {
+            let started = Instant::now();
             let _claim = claim;
             let end = match self.run(&app, &root, &l, place) {
                 Ok(()) => Progress::end("done", None),
@@ -210,7 +211,14 @@ impl GhProduct {
                 }
                 Err(e) => Progress::end("error", Some(e)),
             };
+            let elapsed = started.elapsed();
+            let state = end.state.clone();
             self.emit(&app, end);
+            match state.as_str() {
+                "done" => crate::notify::task_ended(&app, self.name, "Download finished.", elapsed, false, false),
+                "error" => crate::notify::task_ended(&app, self.name, &format!("The {} download did not finish.", self.name), elapsed, true, false),
+                _ => {}
+            }
         });
         Ok(())
     }

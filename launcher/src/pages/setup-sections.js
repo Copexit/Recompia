@@ -10,6 +10,7 @@ import {
   playTestNoteText,
   preflightFixFor,
   sortPreflightChecks,
+  warnPreflightChecks,
 } from '../setup-model.js';
 
 const LAYOUT = `Game/
@@ -108,8 +109,8 @@ export function pathFormHtml(flow) {
 
 export function preflightChecksHtml(pre, flow, { canOpenSettings }) {
   if (!pre?.checks?.length) return '';
-  // Blocking items are already shown with their fix buttons inside the red problem panel (V7/U19/X12).
-  const items = sortPreflightChecks(pre.checks).filter((c) => !pre.blocked || c.level !== 'fail');
+  // Blocking items and warnings are already shown above the Set up button; keep passing checks here.
+  const items = sortPreflightChecks(pre.checks).filter((c) => c.level === 'ok');
   if (!items.length) return '';
   const rowsHtml = items.map((c) => {
     const isFail = c.level === 'fail';
@@ -130,12 +131,47 @@ export function preflightChecksHtml(pre, flow, { canOpenSettings }) {
     </div>`;
   }).join('');
 
-  const heading = pre.blocked ? t('Checks') : t('Check these before you start');
   return `<section>
-    <h2>${esc(heading)}</h2>
+    <h2>${esc(t('Checks'))}</h2>
     <div class="rows setup-checks-list">${rowsHtml}</div>
     ${!pre.blocked ? `<div class="acts">${button(t('Check again'), { variant: 'sm', icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } })}</div>` : ''}
   </section>`;
+}
+
+export function preflightWarnBannerHtml(pre, flow, { canOpenSettings = true } = {}) {
+  const warns = warnPreflightChecks(pre);
+  if (!warns.length) return '';
+  const expanded = !!flow.warnsExpanded;
+  const rest = warns.length - 1;
+  const itemsHtml = `<ul class="setup-block-fails setup-warn-list">${warns.map((c, i) => {
+    const fix = preflightFixFor(c, { gentle: flow.gentle, canOpenSettings });
+    return `<li data-warn-id="${esc(c.id)}"${i > 0 ? ' class="setup-warn-extra"' : ''}>
+      <div class="setup-block-fail-tx">
+        <strong>${esc(fromBackend(c.title))}</strong>
+        ${c.detail ? `<span class="selectable">${esc(fromBackend(c.detail))}</span>` : ''}
+      </div>
+      ${fix ? button(fix.label, { variant: 'sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } }) : ''}
+    </li>`;
+  }).join('')}</ul>`;
+  const toggleBtn = rest > 0
+    ? button(
+        expanded
+          ? t('Show fewer')
+          : (rest === 1 ? t('1 more warning') : t('{count} more warnings', { count: rest })),
+        {
+          variant: 'quiet sm setup-warn-toggle',
+          icon: expanded ? 'chevron-up' : 'chevron-down',
+          attrs: { 'data-setup-act': 'toggle-warns', 'aria-expanded': expanded ? 'true' : 'false' },
+        },
+      )
+    : '';
+  return problem({
+    tone: 'warn',
+    icon: 'triangle-alert',
+    cls: `setup-warn-banner${expanded ? ' expanded' : ''}`,
+    title: t('Check these before you start'),
+    bodyHtml: `${itemsHtml}${toggleBtn ? `<div class="setup-warn-more">${toggleBtn}</div>` : ''}`,
+  });
 }
 
 export function preflightBlockBannerHtml(pre, flow, { canOpenSettings = true } = {}) {
@@ -149,14 +185,14 @@ export function preflightBlockBannerHtml(pre, flow, { canOpenSettings = true } =
             <strong>${esc(fromBackend(c.title))}</strong>
             ${c.detail ? `<span class="selectable">${esc(fromBackend(c.detail))}</span>` : ''}
           </div>
-          ${fix ? button(fix.label, { variant: 'sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } }) : ''}
+          ${fix ? button(fix.label, { variant: 'primary sm', icon: fix.icon, attrs: { 'data-setup-act': fix.action } }) : ''}
         </li>`;
       }).join('')}</ul>`
     : '';
   return problem({
     tone: 'danger',
     icon: 'triangle-alert',
-    title: t('Set up cannot start yet'),
+    title: t("Setup can't start yet"),
     bodyHtml: `<p class="problem-body">${esc(t('Your saves and game files were not changed.'))}</p>${failsHtml}`,
     actions: button(t('Check again'), { variant: 'sm', icon: 'refresh-cw', busy: flow.checkingPreflight, disabled: flow.checkingPreflight, attrs: { 'data-setup-act': 'recheck-preflight' } }),
   });

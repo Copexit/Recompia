@@ -1,7 +1,7 @@
 // Pure logic for Launcher settings (General, Account, Steam, About): no DOM and no Tauri, so Node tests run it directly.
 import { num, t } from './i18n.js';
 import { needsPasskey, shown } from './cloud-signin-model.js';
-import { updateSummaryText } from './updates-model.js';
+import { updateSummaryParts, updateSummaryText } from './updates-model.js';
 
 export const LAUNCHER_SECTIONS = [
   { id: 'general', label: () => t('General') },
@@ -25,6 +25,11 @@ export function resolveSection(section) {
 /** Detail line for the Launcher updates row in General. */
 export function updateStatusText(opts = {}) {
   return updateSummaryText(opts);
+}
+
+/** Detail parts for the Launcher updates row in General (for `.meta-dot` joining). */
+export function updateStatusParts(opts = {}) {
+  return updateSummaryParts(opts);
 }
 
 /**

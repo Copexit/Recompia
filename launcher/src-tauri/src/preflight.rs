@@ -265,7 +265,7 @@ pub fn evaluate(f: &Facts) -> Report {
                     Level::Warn,
                     "Intel 13th/14th generation CPU: update the BIOS",
                     format!(
-                        "{} {}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard's BIOS carries Intel's microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on \"Use fewer cores\" below.",
+                        "{} {}. These CPUs can become unstable, and crash Windows under long heavy loads like the shader translation (1 to 2 hours on every core), until the motherboard's BIOS carries Intel's microcode fix (0x12B or newer). Update the BIOS from your motherboard maker first, and turn on \"Slower, keeps the PC usable\" below.",
                         brand.trim(),
                         have
                     ),

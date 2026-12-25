@@ -7,12 +7,21 @@ import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
 import { keptLine, updatedLine } from './mods-model.js';
 import { canInstall, canUpdate, gamePhase, needsFinish, taskOf } from './action.js';
+import { needsWarningDialog } from './setup-model.js';
 import { askOnlineOnce } from './online.js';
 import { offer300 } from './update-300.js';
 import { feedNativePad } from './gamepad-nav.js';
 import { productOf } from './games.js';
 import { fromReply, playable, updateAction } from './zonith-model.js';
-import { bindAutoPlayStore, clearPlayWhenDone, onJobDone, setPlayWhenDone, startPlayCountdown } from './play-when-done.js';
+import {
+  bindAutoPlayStore,
+  clearPlayWhenDone,
+  isPlayWhenDone,
+  onJobDone,
+  resolveAutoLaunch,
+  setPlayWhenDone,
+  startPlayCountdown,
+} from './play-when-done.js';
 import { notePlayExit, notePlayFailure, notePlayStart } from './recover.js';
 import { buildVersion, shouldReloadStalePage } from './updates-model.js';
 
@@ -66,20 +75,51 @@ async function passPreflight({ seenWarnings = [] } = {}) {
     return { go: true };
   }
   if (pre.blocked) {
-    await confirm({ title: t('Set up cannot start yet'), html: preflightList(pre), ok: t('Close'), alert: true });
+    await confirm({ title: t("Setup can't start yet"), html: preflightList(pre), ok: t('Close'), alert: true });
     return { go: false };
   }
   if (pre.warnings) {
-    const warnIds = (pre.checks ?? []).filter((c) => c.level === 'warn').map((c) => c.id);
-    const seen = new Set(seenWarnings);
-    const alreadyShown = warnIds.length > 0 && warnIds.every((id) => seen.has(id));
-    if (alreadyShown) {
+    if (!needsWarningDialog(pre, seenWarnings)) {
       return { go: true, gentle: pre.suggest_gentle || undefined };
     }
     const go = await confirm({ title: t('Check these before you start'), html: preflightList(pre), ok: t('Set up anyway') });
     return { go, gentle: pre.suggest_gentle || undefined };
   }
   return { go: true };
+}
+
+async function finishRecompiaAutoPlay({ jobKey, failed = false, immediate = false }) {
+  if (!immediate) {
+    if (!isPlayWhenDone(jobKey)) return false;
+    if (failed) {
+      clearPlayWhenDone(jobKey);
+      return false;
+    }
+  }
+  const resolved = await resolveAutoLaunch('recompia');
+  if (resolved) {
+    if (!resolved.canStart) {
+      clearPlayWhenDone(jobKey);
+      if (resolved.reason) toast(resolved.reason, 'error');
+      return false;
+    }
+    const opts = {
+      gameId: 'recompia',
+      jobKey,
+      targetName: resolved.targetName || productOf('recompia').name,
+      playableCheck: resolved.playableCheck,
+      launch: resolved.launch,
+    };
+    return immediate ? startPlayCountdown(opts) : onJobDone({ ...opts, failed: false });
+  }
+  const fallback = {
+    gameId: 'recompia',
+    jobKey,
+    targetName: productOf('recompia').name,
+    playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
+    launch: () => store.play({ automatic: true }),
+  };
+  return immediate ? startPlayCountdown(fallback) : onJobDone({ ...fallback, failed: false });
 }
 
 async function onSetupEvent(p) {
@@ -89,13 +129,7 @@ async function onSetupEvent(p) {
   await store.refresh();
   if (was === 'running' && p.state === 'done') toast(recompiaSays(t('Setup finished')), 'ok');
   if (was === 'running' && p.state === 'error') toast(recompiaSays(t('Setup stopped with an error')), 'error');
-  onJobDone({
-    gameId: 'recompia',
-    jobKey: 'recompia:setup',
-    failed: p.state !== 'done',
-    playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-    launch: () => store.play(),
-  });
+  await finishRecompiaAutoPlay({ jobKey: 'recompia:setup', failed: p.state !== 'done' });
 }
 
 async function onZonithProgress(p) {
@@ -319,13 +353,7 @@ export const store = {
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
-      onJobDone({
-        gameId: 'recompia',
-        jobKey: 'recompia:repack',
-        failed: !finished,
-        playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-        launch: () => store.play(),
-      });
+      await finishRecompiaAutoPlay({ jobKey: 'recompia:repack', failed: !finished });
     }
   },
 
@@ -352,13 +380,7 @@ export const store = {
     } finally {
       set({ repack: null }, 'task');
       store.refreshStorage();
-      onJobDone({
-        gameId: 'recompia',
-        jobKey: 'recompia:repack',
-        failed: !finished,
-        playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-        launch: () => store.play(),
-      });
+      await finishRecompiaAutoPlay({ jobKey: 'recompia:repack', failed: !finished });
     }
   },
 
@@ -515,10 +537,11 @@ export const store = {
     }
   },
 
-  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides. */
-  async play({ withoutMods = false, safeGraphics = false } = {}) {
+  /** `withoutMods`: this one start runs without mods. `safeGraphics`: this one start runs with conservative graphics env overrides.
+   *  `automatic`: started by countdown / play when ready / update and play — skips interactive questions like "Share that you are online?". */
+  async play({ withoutMods = false, safeGraphics = false, automatic = false } = {}) {
     if (store.state.starting) return;
-    await askOnlineOnce();   // once per install, before the first Play: online presence is off unless the player says yes
+    if (!automatic) await askOnlineOnce();   // once per install, before the first Play by hand: online presence is off unless the player says yes
     const step = safeGraphics ? 'safe-graphics' : withoutMods ? 'without-mods' : 'retry';
     notePlayStart('recompia', store.state.app?.version, step);
     set({ starting: true, playError: null }, 'task');
@@ -683,12 +706,7 @@ async function afterUpdate() {
     if (app.play_after_update) setPlayWhenDone('recompia:setup', true);
     store.startSetup();
   } else if (app.play_after_update && store.state.app?.readiness?.kind === 'ready') {
-    startPlayCountdown({
-      gameId: 'recompia',
-      jobKey: 'recompia:update',
-      playableCheck: () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting,
-      launch: () => store.play(),
-    });
+    await finishRecompiaAutoPlay({ jobKey: 'recompia:update', immediate: true });
   }
 }
 

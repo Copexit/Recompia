@@ -60,6 +60,7 @@ mod mods_lock;
 mod mods_scope;
 mod mods_update;
 mod nsp;
+mod notify;
 mod launch;
 mod nup;
 mod nx;

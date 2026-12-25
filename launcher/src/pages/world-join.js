@@ -43,7 +43,7 @@ export function render(host, ctx) {
     <section>
       <div class="world-invite-bar">
         ${button(t('Paste invite'), { variant: 'sm', icon: 'file-text', attrs: { 'data-wj-act': 'paste-invite' } })}
-        <span class="world-invite-hint">${esc(t('Or paste an invite anywhere in this form. A bare Server ID still works too.'))}</span>
+        <span class="world-invite-hint">${esc(t('Or paste an invite anywhere in this form. You can also paste just the Server ID.'))}</span>
       </div>
       <div id="wj-invite-status"></div>
       <div id="wj-ver-warn"></div>

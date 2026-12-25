@@ -184,7 +184,7 @@
 
 .facts dt {
   color: var(--dim);
-  flex: none;
+  flex: 0 1 auto;
 }
 
 .facts dd {
@@ -192,6 +192,10 @@
   font-weight: 600;
   text-align: end;
   overflow-wrap: anywhere;
+}
+
+.facts dl:has(.facts-link) dd:not(:has(.facts-link, .facts-select)):not(.facts-switch) {
+  padding-inline-end: 19px;
 }
 
 .facts-link {
@@ -230,6 +234,10 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.facts-switch .sw.sm {
+  margin: -4px 0;
 }
 
 /* Overview setup / status copy */

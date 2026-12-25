@@ -5,7 +5,7 @@ import '../style/worlds.css';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { FIELDS, makeSource, readField, writeField } from '../settings-schema.js';
-import { button, confirm, errText, esc, icon, patchHtml, row, segmented, select, textField, toast } from '../ui/index.js';
+import { button, confirm, errText, esc, icon, metaJoin, patchHtml, row, segmented, select, textField, toast } from '../ui/index.js';
 import { encodeWorldInvite } from '../invite-model.js';
 import {
   DEFAULT_PORT, EXIT_STUCK, MAX_PLAYERS, MIN_PLAYERS, PUBLIC_WORLD_RELAY, newServerId, parseMaxPlayers, parsePort,
@@ -354,7 +354,7 @@ export function render(host, ctx) {
           </div>
         </div>
         ${invitePasswordOptionHtml('w-invite-pw', includePassword, hasPw)}
-        <p class="world-lead">${esc(t('Send the invite to friends. They paste it into Co-op, Join a world. A bare Server ID still works too.'))}</p>`
+        <p class="world-lead">${esc(t('Send the invite to friends. They paste it into Co-op, Join a world. You can also paste just the Server ID.'))}</p>`
       : `<div class="prob prob-warn" role="status">
           ${icon('triangle-alert')}
           <h2>${esc(t('Direct connect (UDP port {port})', { port: coop.host.port }))}</h2>
@@ -520,11 +520,11 @@ export function render(host, ctx) {
         const metaParts = [
           b.name.includes('-before-restore') ? t('Before a restore') : '',
           formatBytes(b.bytes),
-        ].filter(Boolean).join(' · ');
+        ].filter(Boolean);
         return `<div class="row" data-world-backup="${esc(b.name)}">
           <div class="row-text">
             <span class="row-label num">${esc(formatBackupStamp(b.name))}</span>
-            <small class="row-detail num">${esc(metaParts)}</small>
+            <small class="row-detail num">${metaJoin(metaParts)}</small>
           </div>
           <div class="row-control">
             ${button(t('Restore'), {

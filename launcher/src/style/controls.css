@@ -210,28 +210,39 @@
   flex: none;
 }
 
-/* Switch */
+/* Switch (visual pill 46x26 / 40x22 inside an invisible 36px-tall hit target) */
 .sw {
   width: 46px;
-  height: 26px;
-  border-radius: 13px;
-  background: var(--off);
+  height: 36px;
+  padding: 0;
+  border-radius: 18px;
+  background: transparent;
   position: relative;
   flex: none;
+}
+
+.sw::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 13px;
+  background: var(--off);
   transition: background-color 0.15s;
 }
 
 .sw::after {
   content: "";
   position: absolute;
-  inset: 3px auto 3px 3px;
+  top: 8px;
+  left: 3px;
   width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: #fff;
   transition: transform 0.15s, background-color 0.15s;
 }
 
-.sw[aria-checked="true"] {
+.sw[aria-checked="true"]::before {
   background: var(--acc);
 }
 
@@ -240,20 +251,26 @@
   background: var(--acc-ink);
 }
 
+.sw:focus-visible,
+.pad-nav .sw:focus {
+  outline-offset: 0;
+}
+
 .sw.sm {
   width: 40px;
-  height: 22px;
-  border-radius: 11px;
+  height: 36px;
 }
 
 .sw.sm::before {
-  content: "";
-  position: absolute;
-  inset: -7px 0;
+  inset: 7px 0;
+  border-radius: 11px;
 }
 
 .sw.sm::after {
+  top: 10px;
+  left: 3px;
   width: 16px;
+  height: 16px;
 }
 
 .sw.sm[aria-checked="true"]::after {
@@ -265,7 +282,7 @@
   position: relative;
   display: inline-block;
   width: 46px;
-  height: 26px;
+  height: 36px;
   flex: none;
 }
 
@@ -279,7 +296,7 @@
 
 .toggle .track {
   position: absolute;
-  inset: 0;
+  inset: 5px 0;
   border-radius: 13px;
   background: var(--off);
   transition: background-color 0.15s;
@@ -985,6 +1002,25 @@ dialog.pad-select {
 }
 
 body.pad-nav #toast {
+  bottom: 54px;
+}
+
+/* On Games, place toasts under the top bar so they never cover the cards' bottom action buttons. */
+body.view-library #toast {
+  top: calc(var(--topbar-h) + 12px);
+  bottom: auto;
+}
+
+body.view-library:has(#shell-countdown:not([hidden])) #toast {
+  top: calc(var(--topbar-h) + 68px);
+}
+
+body.view-library:has(.lib-filters) #toast {
+  top: auto;
+  bottom: 20px;
+}
+
+body.pad-nav.view-library:has(.lib-filters) #toast {
   bottom: 54px;
 }
 

@@ -264,6 +264,7 @@ pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
     }
     emit_prepare(&app, &start);
     std::thread::spawn(move || {
+        let started = std::time::Instant::now();
         let _awake = crate::keep_awake::hold("Setting up Crest");
         let mut on_progress = |p: &PrepareProgress| {
             if let Some(action) = taskbar.update_pct(p.running(), p.pct) {
@@ -276,9 +277,16 @@ pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
         };
         let end = crest_host::prepare(&install, &dump, CREST.cancel_flag(), &mut |p| on_progress(p));
         let end = end.unwrap_or_else(|e| PrepareProgress { state: "error".into(), kind: Some("setup".into()), message: e, pct: None });
+        let elapsed = started.elapsed();
+        let state_str = end.state.clone();
         forget_status();
         drop(claim);
         on_progress(&end);
+        match state_str.as_str() {
+            "done" => crate::notify::task_ended(&app, "Crest", "Setup finished. Ready to play.", elapsed, false, false),
+            "error" => crate::notify::task_ended(&app, "Crest", "Setup stopped with an error.", elapsed, true, false),
+            _ => {}
+        }
     });
     Ok(())
 }

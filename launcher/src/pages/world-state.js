@@ -600,7 +600,7 @@ export const coopStore = {
   async createNewWorld(name) {
     patch({ busy: true });
     try {
-      const created = await api.worldServerCreateNew({ name: name || 'My World' });
+      const created = await api.worldServerCreateNew({ name: name || t('My World') });
       const worlds = await api.worldServerWorlds().catch(() => current().worlds);
       const host = { ...current().host, world_dir: created.path };
       patch({ worlds, host });
@@ -626,7 +626,7 @@ export const coopStore = {
     patch({ busy: true });
     try {
       const created = await api.worldServerCreateFromSave({
-        name: name || 'My World',
+        name: name || t('My World'),
         sourceDir,
         profileId: c.profiles.length > 1 ? c.joinProfileId : null,
       });

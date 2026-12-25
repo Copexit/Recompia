@@ -5,9 +5,9 @@ import heroUrl from '../art/recompia-hero.webp';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
-import { canUpdate, gamePhase, primaryAction } from '../action.js';
+import { canUpdate, gamePhase, primaryAction, setupOverallPct } from '../action.js';
 import { parseReleaseName } from '../markdown.js';
-import { englishFor } from '../find-model.js';
+import { englishFor, optionKeywords, synonymsFor } from '../find-model.js';
 import { builtInExtras, recompiaGroups, savesLinks } from '../settings-places.js';
 import { errText, toast } from '../ui/index.js';
 import { askCompact, compactNoticeDismissed, compactOffer, rememberCompactDismiss, store } from '../store.js';
@@ -33,7 +33,8 @@ import * as worldFriend from '../pages/world-friend.js';
 import * as worldNew from '../pages/world-new.js';
 import * as worldJoin from '../pages/world-join.js';
 import { coopStore, isStopping, lastPlayTarget } from '../pages/world-state.js';
-import { allOwnWorlds, folderName } from '../pages/world-shared.js';
+import { allOwnWorlds, coopSetupText, folderName } from '../pages/world-shared.js';
+import { validateHostSettings, validateServerEntry, worldFit } from '../world-server-model.js';
 
 function coopTargetName(c) {
   if (!c?.loaded) return '';
@@ -154,6 +155,8 @@ export const recompia = {
 
   status(s, mode) {
     if (s.task) {
+      // the button beside it shows the overall percentage: only the step here, so there are never two numbers
+      if (s.task.steps) return { text: `${s.task.label} · ${t('Step {n} of {total}', { n: s.task.step, total: s.task.steps })}`, tone: 'busy' };
       if (s.task.short) return { text: `${s.task.label} · ${s.task.short}`, tone: 'busy' };
       const pct = s.task.pct == null ? '' : ` ${s.task.pct}%`;
       return { text: `${s.task.label}${pct}`, tone: 'busy' };
@@ -164,6 +167,8 @@ export const recompia = {
     if (phase === 'finishing') return { text: t('Finishing up'), tone: 'busy' };
     if (!s.app) return { text: s.loadError ? t('Not ready') : t('Loading'), tone: s.loadError ? 'error' : 'normal' };
     if (this.hasCrash(s)) return { text: t('Stopped unexpectedly'), tone: 'error' };
+    if (s.updateError) return { text: t('Update failed. Try again'), tone: 'error' };
+    if (s.playError) return { text: t('Could not start the game'), tone: 'error' };
     if (s.news?.update) {
       const ver = parseReleaseName(s.news.update.name, s.news.update.tag).version;
       return { text: `${t('Update')} ${ver}`, tone: 'update' };
@@ -193,15 +198,16 @@ export const recompia = {
 
   primary(s, mode) {
     if (s.setup?.progress?.state === 'running') {
+      const pct = setupOverallPct(s.setup.progress);
       return {
-        label: t('Pause'),
-        icon: 'pause',
+        label: pct == null ? t('Setting up') : t('Setting up {pct}%', { pct }),
+        icon: 'loader-circle',
         disabled: false,
-        busy: false,
+        busy: true,
         hideOnOverview: true,
         hideOnSubpage: 'setup',
         play: false,
-        action: () => store.pauseSetup(),
+        action: (ctx) => ctx?.openGame?.('recompia', { tab: 'overview' }),
       };
     }
     const a = primaryAction(s);
@@ -353,7 +359,9 @@ export const recompia = {
           play: false,
           action: (ctx) => ctx.openGame('recompia', { tab: 'settings', params: { row: 'game_dir' } }),
         };
-      case 'setup':
+      case 'setup': {
+        const isContinue = s.app?.readiness?.kind === 'resume'
+          || (s.app?.readiness?.kind === 'setup' && ['cancelled', 'error'].includes(s.setup?.progress?.state));
         return {
           label: a.label,
           icon: a.icon,
@@ -363,8 +371,11 @@ export const recompia = {
           hideOnSubpage: 'setup',
           play: false,
           install: true,
-          action: (ctx) => (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup()),
+          action: (ctx) => (isContinue
+            ? store.startSetup()
+            : (ctx?.openGame ? ctx.openGame('recompia', { tab: 'overview' }) : store.startSetup())),
         };
+      }
       case 'refresh':
         return {
           label: a.label,
@@ -404,6 +415,104 @@ export const recompia = {
     };
   },
 
+  async autoLaunch(s, mode, { modeOf = null } = {}) {
+    const stillInMode = () => !modeOf || modeOf('recompia') === mode;
+    const baseReady = () => store.state.app?.readiness?.kind === 'ready' && !store.state.starting;
+    if (mode !== 'coop') {
+      return {
+        canStart: baseReady(),
+        reason: '',
+        targetName: this.name,
+        playableCheck: () => baseReady() && stillInMode(),
+        launch: () => store.play({ automatic: true }),
+      };
+    }
+
+    if (!baseReady()) return { canStart: false, reason: '' };
+    const c = await coopStore.ensureLoaded();
+    if (!stillInMode() || !baseReady()) return { canStart: false, reason: '' };
+
+    if (c.setup && c.setup.state !== 'ready') {
+      return { canStart: false, reason: coopSetupText(c.setup)[0] };
+    }
+    if (isStopping(c)) {
+      return { canStart: false, reason: t('Could not start automatically while the world server is stopping.') };
+    }
+    if (c.joiningWhenReady || c.busy || c.joiningId) {
+      return { canStart: false, reason: '' };
+    }
+    if (c.status?.running) {
+      if (!c.status.ready) {
+        return { canStart: false, reason: t('Waiting for the world server to finish starting before joining...') };
+      }
+      const runningName = coopTargetName(c) || this.name;
+      return {
+        canStart: true,
+        targetName: runningName,
+        playableCheck: () => baseReady()
+          && stillInMode()
+          && !!coopStore.state.status?.running
+          && !!coopStore.state.status?.ready
+          && !isStopping(coopStore.state)
+          && !coopStore.state.busy,
+        launch: () => coopStore.joinLocal(),
+      };
+    }
+
+    const target = lastPlayTarget(c);
+    if (!target) {
+      return { canStart: false, reason: t('Could not start automatically. Choose or create a co-op world first.') };
+    }
+    if (target.kind === 'friend') {
+      const entry = target.entry;
+      if (validateServerEntry(entry)) {
+        return {
+          canStart: false,
+          reason: t('Could not start {name} automatically. Open it to check its connection details.', { name: entry?.name || t('this world') }),
+        };
+      }
+      return {
+        canStart: true,
+        targetName: entry.name || this.name,
+        playableCheck: () => baseReady() && stillInMode() && !coopStore.state.busy && !coopStore.state.joiningId,
+        launch: () => coopStore.joinFriend(entry),
+      };
+    }
+
+    const w = target.world;
+    if (!w.has_save) {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. This fresh world needs one-time setup first.', { name: w.name }),
+      };
+    }
+    const fit = worldFit(w.game, c.game);
+    if (fit === 'copy') {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. Open it to copy it for this game version first.', { name: w.name }),
+      };
+    }
+    if (fit === 'newer') {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. This world belongs to a newer game version.', { name: w.name }),
+      };
+    }
+    if (validateHostSettings({ ...c.host, world_dir: w.path })) {
+      return {
+        canStart: false,
+        reason: t('Could not start {name} automatically. Open it to check its server settings.', { name: w.name }),
+      };
+    }
+    return {
+      canStart: true,
+      targetName: w.name || this.name,
+      playableCheck: () => baseReady() && stillInMode() && !coopStore.state.busy && !coopStore.state.status?.running,
+      launch: () => coopStore.startServer({ worldDir: w.path, andJoin: true }),
+    };
+  },
+
   notices(s, ctx) {
     const out = [];
     const version = s.app?.version ?? '';
@@ -412,7 +521,7 @@ export const recompia = {
       out.push({
         id: 'shader-compact',
         icon: 'hard-drive',
-        text: t('Shader files can be packed to free {size}. Nothing is translated again.', { size: formatGb(compact.free) }),
+        text: t('Free up {size}. The game runs the same.', { size: formatGb(compact.free) }),
         actionLabel: t('Free up space'),
         action: () => askCompact(),
         onDismiss: () => rememberCompactDismiss(version),
@@ -500,19 +609,19 @@ export const recompia = {
     if (installed) {
       addPage('mods', t('Mods'), 'Mods', 'puzzle', 'modtopia installed extras', (ctx) => ctx.openGame('recompia', { tab: 'mods' }));
       addPage('mods-browse', t('Browse mods'), 'Browse mods', 'puzzle', 'modtopia hub catalog download', (ctx) => ctx.openGame('recompia', { subpage: 'mods-browse' }));
-      addPage('saves', t('Saves'), 'Saves', 'save', 'profiles backups import', (ctx) => { ctx.setMode?.('recompia', 'solo'); ctx.openGame('recompia', { tab: 'saves' }); });
-      addPage('save-editor', t('Save Editor'), 'Save Editor', 'pencil', 'edit save inventory items', (ctx) => { ctx.setMode?.('recompia', 'solo'); ctx.openGame('recompia', { subpage: 'save-editor' }); });
+      addPage('saves', t('Saves'), 'Saves', 'save', 'profiles backups import', (ctx) => ctx.openGame('recompia', { tab: 'saves', mode: 'solo' }));
+      addPage('save-editor', t('Save Editor'), 'Save Editor', 'pencil', 'edit save inventory items', (ctx) => ctx.openGame('recompia', { subpage: 'save-editor', mode: 'solo' }));
       addPage('achievements', t('Achievements'), 'Achievements', 'trophy', 'trophies community', (ctx) => ctx.openGame('recompia', { subpage: 'achievements' }));
-      addPage('repair', t('Repair and reset'), 'Repair and reset', 'wrench', 'fix troubleshoot cache reset', (ctx) => ctx.openGame('recompia', { subpage: 'repair' }));
+      addPage('repair', t('Repair and reset'), 'Repair and reset', 'wrench', `fix troubleshoot cache reset ${synonymsFor('repair')}`, (ctx) => ctx.openGame('recompia', { subpage: 'repair' }));
       addPage('pictures', t('Pictures'), 'Pictures', 'image', 'art background hero logo icon steamgriddb', (ctx) => ctx.openGame('recompia', { subpage: 'pictures' }));
-      addPage('worlds', t('Worlds'), 'Worlds', 'globe', 'co-op coop multiplayer host server', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { tab: 'overview' }); });
-      addPage('link-play', t('Link Play'), 'Link Play', 'link', 'co-op coop lan relay multiplayer', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'link-play' }); });
-      addPage('world-new', t('New world'), 'New world', 'plus', 'co-op coop create server', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'world-new' }); });
-      addPage('world-join', t('Join a world'), 'Join a world', 'users', 'co-op coop friend invite server id', (ctx) => { ctx.setMode?.('recompia', 'coop'); ctx.openGame('recompia', { subpage: 'world-join' }); });
+      addPage('worlds', t('Worlds'), 'Worlds', 'globe', 'co-op coop multiplayer host server', (ctx) => ctx.openGame('recompia', { tab: 'overview', mode: 'coop' }));
+      addPage('link-play', t('Link Play'), 'Link Play', 'link', 'co-op coop lan relay multiplayer', (ctx) => ctx.openGame('recompia', { subpage: 'link-play', mode: 'coop' }));
+      addPage('world-new', t('New world'), 'New world', 'plus', 'co-op coop create server', (ctx) => ctx.openGame('recompia', { subpage: 'world-new', mode: 'coop' }));
+      addPage('world-join', t('Join a world'), 'Join a world', 'users', 'co-op coop friend invite server id', (ctx) => ctx.openGame('recompia', { subpage: 'world-join', mode: 'coop' }));
     }
     addPage('settings', t('Settings'), 'Settings', 'sliders-horizontal', 'display graphics audio controls files', (ctx) => ctx.openGame('recompia', { tab: 'settings' }));
     addPage('versions', t('Versions'), 'Versions', 'clock', 'builds releases rollback channel changelog', (ctx) => ctx.openGame('recompia', { subpage: 'versions' }));
-    addPage('setup', t('Choose your game files'), 'Choose your game files', 'folder-open', 'dump nsp nup setup files', (ctx) => ctx.openGame('recompia', { subpage: 'setup' }));
+    addPage('setup', t('Choose your game files'), 'Choose your game files', 'folder-open', `dump nsp nup setup files ${synonymsFor('setup')}`, (ctx) => ctx.openGame('recompia', { subpage: 'setup' }));
 
     // Every Recompia Settings row across all 5 groups (settings-places.js)
     const settingsWord = t('Settings');
@@ -530,15 +639,21 @@ export const recompia = {
               if (txt) notes.push(txt, englishFor(txt));
             } catch { /* ignore env-dependent note */ }
           }
+          const subLabel = r.id === 'shader_storage' && sg.title
+            ? `${name} · ${settingsWord} · ${g.label} · ${sg.title}`
+            : `${name} · ${settingsWord} · ${g.label}`;
+          const enSubLabel = r.id === 'shader_storage'
+            ? `${name} Settings ${enGrp} ${enSub} Shaders`.trim()
+            : `${name} Settings ${enGrp} ${enSub}`.trim();
           out.push({
             id: `recompia:setting:${r.id}`,
             kind: 'setting',
             gameId: 'recompia',
             title: r.label,
             enTitle: englishFor(r.label) || r.label,
-            subtitle: `${name} · ${settingsWord} · ${g.label}`,
-            enSubtitle: `${name} Settings ${enGrp} ${enSub}`.trim(),
-            keywords: [sg.title, r.id.replace(/_/g, ' '), ...notes].filter(Boolean).join(' '),
+            subtitle: subLabel,
+            enSubtitle: enSubLabel,
+            keywords: [sg.title, r.id.replace(/_/g, ' '), optionKeywords(r.options), synonymsFor(r.id), ...notes].filter(Boolean).join(' '),
             icon: 'sliders-horizontal',
             harmless: false,
             run: (ctx) => ctx.openGame('recompia', { tab: 'settings', params: { row: r.id } }),
@@ -582,10 +697,7 @@ export const recompia = {
           keywords: `${item.keywords({})} ${item.detail({})}`,
           icon: 'save',
           harmless: false,
-          run: (ctx) => {
-            ctx.setMode?.('recompia', 'solo');
-            ctx.openGame('recompia', { tab: 'saves', params: { section: item.section, row: item.id } });
-          },
+          run: (ctx) => ctx.openGame('recompia', { tab: 'saves', params: { section: item.section, row: item.id }, mode: 'solo' }),
         });
       }
       out.push({
@@ -599,10 +711,7 @@ export const recompia = {
         keywords: 'backup restore rollback save',
         icon: 'rotate-ccw',
         harmless: false,
-        run: (ctx) => {
-          ctx.setMode?.('recompia', 'solo');
-          ctx.openGame('recompia', { tab: 'saves', params: { section: 'backups' } });
-        },
+        run: (ctx) => ctx.openGame('recompia', { tab: 'saves', params: { section: 'backups' }, mode: 'solo' }),
       });
 
       // Harmless Saves & Recompia actions (safe to run directly)
