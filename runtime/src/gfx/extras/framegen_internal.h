@@ -80,6 +80,9 @@ struct State {
     uint64_t last_paused = 0;   // the value of the last paused frame (a gap starts a new run)
     bool released = false;      // freed in this run
     bool tell_made = false;     // freed: the next generated frame logs the memory made again
+    // Android's memory warnings (framegen.cpp memory_poll): held paused until mem_until
+    std::chrono::steady_clock::time_point mem_poll{}, mem_until{};
+    bool mem_held = false;
     gfx::Image gen;
     gfx::Image still;   // the still mask (render size, rgba8 storage): written by the mask pass, read by the resolve; same queue, in order
     bool still_ready = false;

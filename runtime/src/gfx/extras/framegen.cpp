@@ -14,6 +14,7 @@
 #include "nxrt/extras.h"
 #include "nxrt/host_device.h"
 #include "nxrt/log.h"
+#include "../../os/os_android_memory.h"
 
 namespace nxrt::extras::framegen {
 namespace detail {
@@ -71,7 +72,7 @@ void log_maybe() {
     if (now - s.last_log < std::chrono::seconds(10)) return;
     const double secs = std::chrono::duration<double>(now - s.last_log).count();
     NXLOG_I(kTag, "%llu generated of %llu real frames in %.0f s (%.1f per s), %llu with the still-pixel test; none: no 3D scene %llu, not begun %llu, "
-            "picture shown again %llu, paused by the GPU guard %llu, image set still read by a generated frame %llu",
+            "picture shown again %llu, paused (GPU guard or memory warning) %llu, image set still read by a generated frame %llu",
             static_cast<unsigned long long>(s.generated), static_cast<unsigned long long>(s.total), secs, static_cast<double>(s.generated) / secs,
             static_cast<unsigned long long>(s.with_prev), static_cast<unsigned long long>(s.no_scene), static_cast<unsigned long long>(s.no_image),
             static_cast<unsigned long long>(s.repeats), static_cast<unsigned long long>(s.paused), static_cast<unsigned long long>(s.still_read));
@@ -141,6 +142,31 @@ bool writable(Set& set) {
     return set.read_by == 0;
 }
 
+// Android's memory warnings (os_android_memory.h), polled every 250 ms at the present, also without a 3D scene (a load): RUNNING_LOW or
+// worse, onLowMemory and the background levels pause frame generation, so paused_frame frees its images (Android's low-memory killer
+// closed the game in the foreground during a fast-travel load), and hold it paused until 60 s pass with no further warning. UI_HIDDEN
+// (the app merely hidden) and RUNNING_MODERATE do not. After the hold the GPU guard goes on from the step it was at.
+void memory_poll() {
+    using namespace std::chrono_literals;
+    State& s = st();
+    const auto now = std::chrono::steady_clock::now();
+    if (now - s.mem_poll < 250ms) return;
+    s.mem_poll = now;
+    if (const int level = os::memory::take_warning()) {
+        const bool hold = level >= os::memory::kRunningLow && level != os::memory::kUiHidden;
+        NXLOG_I(kTag, "Android memory warning: %s (%d): %s", os::memory::warning_name(level), level,
+                !hold ? "kept on" : s.mem_held ? "kept paused 60 s more" : "paused for 60 s, its images freed once the GPU is done with them");
+        if (hold) {
+            s.mem_held = true;
+            s.mem_until = now + 60s;
+        }
+    }
+    if (s.mem_held && now >= s.mem_until) {
+        s.mem_held = false;
+        NXLOG_I(kTag, "no memory warning for 60 s: the hold ends, images made again on the next generated frame");
+    }
+}
+
 bool same_size(const gfx::Image& a, const gfx::Image& b) {
     return a && b && a.format == b.format && a.extent.width == b.extent.width && a.extent.height == b.extent.height;
 }
@@ -165,7 +191,7 @@ bool interpolated() {
 
 bool paused() {
     const State& s = st();
-    return s.rend && s.rend->extras_paused();
+    return s.mem_held || (s.rend && s.rend->extras_paused());
 }
 
 bool scene_skipped() {
@@ -305,6 +331,8 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
         }
     } next{s, set};
     ++s.total;
+    memory_poll();
+    if (s.mem_held) { ++s.paused; return; }   // a warning now: from the next frame on, paused_frame frees the images
     if (again) { ++s.repeats; return; }
     // the HUD-less copy must match the picture (a copy from another target of another size is no use)
     const bool hud = set.have_capture && same_size(set.scene, set.final);
@@ -418,6 +446,7 @@ void paused_frame(gfx::Device& dev, gfx::Renderer& rend, uint64_t value, bool ag
     s.prev_ok = s.cam_prev_ok = s.scene_seen = false;
     ++s.total;
     ++s.paused;
+    memory_poll();
     // Paused, the images are freed: 324 MB (Fast) to 357 MB (Smooth) at a 2160x1856 screen, that a phone short of memory needs back
     // (Android's low-memory killer closed the game in the foreground with frame generation paused and all of it still held). Freed once the
     // GPU is done with them, polled here every paused frame and never waited for: the real frames up to the first one of this run of

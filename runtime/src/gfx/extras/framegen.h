@@ -15,7 +15,8 @@
 //              residual motion of it, then each pixel takes the HUD-less picture where its surface was; pixels where the real picture
 //              differs from the HUD-less copy (the HUD) stay as they are; then the same output pass as the real frame.
 // The Renderer submits it on its own queue (Device::frame_queue) and FramePacer (frame_pacer.h) presents it between the real frames.
-// While the pacer's GPU guard pauses frame generation (paused()), none of this runs: paused_frame() replaces generate() and frees the images.
+// While the pacer's GPU guard or a memory warning pauses frame generation (paused()), none of this runs: paused_frame() replaces generate()
+// and frees the images.
 // Images rotate over four sets, so a frame never writes what a queued generation reads.
 #pragma once
 #include <volk.h>
@@ -33,7 +34,8 @@ bool wanted();
 // frame_generation_smooth); else it moves the newest one ahead. Decided once.
 bool interpolated();
 bool needs_capture();
-// the GPU guard paused frame generation (Renderer::extras_paused; known from the first generate() on): this frame records nothing of it
+// the GPU guard paused frame generation (Renderer::extras_paused; known from the first generate() on), or Android warned of low memory
+// (held 60 s after the last warning): this frame records nothing of it
 bool paused();
 // this frame has a 3D scene (the guard judges it, paused_frame); true: paused(), scene() would record nothing
 bool scene_skipped();
