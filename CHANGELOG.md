@@ -2,9 +2,14 @@
 
 ## Unreleased
 
-**Update:** switch the launcher to **Experimental**, pick this build, and it installs like any update. Saves, co-op worlds, settings and finished shaders are kept. This build has a completely new launcher; the game itself is the same as in 0.26.7. In co-op, everybody in a world needs this same build, servers too.
+**Update from beta 1 or 2:** press **Update**. If it says "Access is denied", close the launcher, open it again and press **Update** once more.
+
+**From 0.26 on Windows:** switching to **Experimental** inside the old launcher stops with "Access is denied" and changes nothing (fixed in this build, but the old launcher cannot get past it). Download the Windows zip below, close the launcher and extract the contents over your Recompia folder. **Linux:** switch the launcher to **Experimental** and pick this build.
+
+Saves, co-op worlds, settings and finished shaders are kept. This build has a completely new launcher; the game itself is the same as in 0.26.7. In co-op, everybody in a world needs this same build, servers too.
 
 ### New since beta 1
+- **Switching to an Experimental build on Windows works again.** It always ended with "Access is denied" and left the old version in place.
 - **Mixed game files:** if your folder holds a 3.0.0 game next to an old 2.0.1 update, the launcher now uses 3.0.0. Before, it set up 2.0.1. If this was the case for you, the launcher asks for **Set up again** once.
 - **Several .nup files:** drop them together, or pick the folder they are in. The launcher takes the one with the newest game version and tells you which.
 - If Windows has no memory left for the game, the launcher now says so and what helps, instead of only "stopped unexpectedly".

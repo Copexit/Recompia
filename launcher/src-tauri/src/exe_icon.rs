@@ -225,16 +225,17 @@ mod win {
 
     /// Stamps the running exe: a stamped copy takes its name, and the running file becomes `old` (deleted at the next start by
     /// update::clean_start, as after an update). Nothing changes when any step fails.
+    /// An `old` that cannot be deleted is the program that runs, set aside by an earlier swap: the exe itself is then free.
     pub fn swap_running(exe: &Path, old: &Path, ico: &[u8]) -> Result<(), String> {
+        if old.exists() && fs::remove_file(old).is_err() {
+            return stamp(exe, ico);
+        }
         let mut next = exe.as_os_str().to_owned();
         next.push(".icon");
         let next = PathBuf::from(next);
         let result = (|| {
             fs::copy(exe, &next).map_err(|e| format!("could not copy {}: {e}", exe.display()))?;
             stamp(&next, ico)?;
-            if old.exists() {
-                fs::remove_file(old).map_err(|e| format!("{} is still in use: {e}", old.display()))?;
-            }
             fs::rename(exe, old).map_err(|e| format!("could not move {} aside: {e}", exe.display()))?;
             if let Err(e) = fs::rename(&next, exe) {
                 let _ = fs::rename(old, exe);
