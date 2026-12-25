@@ -19,7 +19,7 @@ constexpr const char* kTag = "framegen";
 // done on the GPU (Set::read_by, checked when the write is recorded); with 4 sets that one finished two real frames earlier in normal play.
 // Not 3: set n's last reader is generated frame n + 1 (through `before`), and with 3 frames in flight the CPU records frame n + 3 while
 // the GPU can still draw real frame n + 1; Fast submits generated frame n + 1 only half a frame after that one ends. The write would be
-// skipped (no generated frame) in most frames of GPU-bound play; a fourth set (72-80 MB at a 2160x1856 screen) keeps it skip-free.
+// skipped (no generated frame) in most frames of GPU-bound play; a fourth set (40-48 MB at a 2160x1856 screen) keeps it skip-free.
 constexpr uint32_t kSets = 4;
 constexpr uint32_t kRing = 8;   // descriptor sets per pass (frames in flight <= 3)
 
@@ -61,6 +61,7 @@ struct Set {
 struct State {
     int wanted = -1;
     bool tried = false, ok = false;
+    int small = -1;   // copy_format: B10G11R11 usable for the picture copies (-1: not asked yet)
     VkSampler nearest = VK_NULL_HANDLE, linear = VK_NULL_HANDLE;
     VkDescriptorSetLayout splat_dsl = VK_NULL_HANDLE, mask_dsl = VK_NULL_HANDLE, rf_dsl = VK_NULL_HANDLE, res_dsl = VK_NULL_HANDLE;
     VkPipelineLayout splat_pl = VK_NULL_HANDLE, mask_pl = VK_NULL_HANDLE, rf_pl = VK_NULL_HANDLE, res_pl = VK_NULL_HANDLE;
@@ -134,7 +135,10 @@ void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImageLayout 
 // (Re)makes img at this size and format; `ready` (in GENERAL) is cleared when it is made again.
 bool ensure(gfx::Device& dev, gfx::Image& img, bool& ready, VkFormat fmt, VkExtent2D e, VkImageUsageFlags usage, const char* name);
 void make_general(VkCommandBuffer cb, gfx::Image& img, bool& ready);   // into GENERAL once, after it was made
-// a copy of a picture image (TRANSFER_SRC_OPTIMAL) into dst (GENERAL afterwards)
+// the format the copies of a picture of this format are kept in: an RGBA16F picture (the HDR scene pipeline's, scene-linear, 0 and up) as
+// B10G11R11, an unsigned float of half the size that keeps values above 1, where the GPU can blit into, sample and draw into it; else its own
+VkFormat copy_format(gfx::Device& dev, VkFormat format);
+// a copy of a picture image (TRANSFER_SRC_OPTIMAL) into dst (GENERAL afterwards), in copy_format (a blit when that differs)
 bool copy_picture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent, gfx::Image& dst, bool& ready, const char* name);
 void ts_write(VkCommandBuffer cb, uint32_t q);
 // The splat of this frame's depth into set.key (and set.key2 in Smooth), its nearness into set.dep; with bp (Smooth, a previous frame

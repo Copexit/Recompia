@@ -75,14 +75,43 @@ void make_general(VkCommandBuffer cb, gfx::Image& img, bool& ready) {
     ready = true;
 }
 
+VkFormat copy_format(gfx::Device& dev, VkFormat format) {
+    constexpr VkFormat kSmall = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+    if (format != VK_FORMAT_R16G16B16A16_SFLOAT) return format;
+    State& s = st();
+    if (s.small < 0) {
+        // blitted into from the picture, sampled (linear) by the passes, and drawn into as the picture out (framegen.cpp: s.gen)
+        constexpr VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_DST_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+                                              VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+        VkFormatProperties src = {}, dst = {};
+        vkGetPhysicalDeviceFormatProperties(dev.physical(), format, &src);
+        vkGetPhysicalDeviceFormatProperties(dev.physical(), kSmall, &dst);
+        s.small = (src.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (dst.optimalTilingFeatures & need) == need ? 1 : 0;
+        if (s.small)
+            NXLOG_I(kTag, "picture copies kept as B10G11R11 (4 bytes a pixel, half of RGBA16F; alpha and negative values are not kept, neither is read)");
+        else
+            NXLOG_W(kTag, "B10G11R11 cannot be blitted into, sampled and drawn into here (features 0x%x, picture 0x%x): picture copies kept as RGBA16F",
+                    static_cast<unsigned>(dst.optimalTilingFeatures), static_cast<unsigned>(src.optimalTilingFeatures));
+    }
+    return s.small ? kSmall : format;
+}
+
 bool copy_picture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent, gfx::Image& dst, bool& ready, const char* name) {
-    if (!ensure(dev, dst, ready, format, VkExtent2D{extent.width, extent.height}, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, name))
+    const VkFormat keep = copy_format(dev, format);
+    if (!ensure(dev, dst, ready, keep, VkExtent2D{extent.width, extent.height}, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, name))
         return false;
     make_general(cb, dst, ready);
-    VkImageCopy r = {};
-    r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    r.extent = {extent.width, extent.height, 1};
-    vkCmdCopyImage(cb, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
+    if (keep != format) {   // a copy between formats is a blit: per texel at the same size, rounded to the smaller float (negatives to 0)
+        VkImageBlit b = {};
+        b.srcSubresource = b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        b.srcOffsets[1] = b.dstOffsets[1] = {static_cast<int32_t>(extent.width), static_cast<int32_t>(extent.height), 1};
+        vkCmdBlitImage(cb, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+    } else {
+        VkImageCopy r = {};
+        r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        r.extent = {extent.width, extent.height, 1};
+        vkCmdCopyImage(cb, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
+    }
     general(cb, dst.image);
     return true;
 }

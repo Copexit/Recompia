@@ -10,7 +10,7 @@
   - The screen runs at twice the frame limit while it is on. Works best with a steady frame limit such as 30 or 24.
   - When the phone gets too hot to keep the frame limit, Smooth steps down to every other frame and then pauses by itself, and comes back when there is room again. While paused only the real frames are drawn, as with it off; the screen stays at twice the frame limit.
   - The frame rate counter shows both rates, for example `60 FPS  30 real`.
-  - It uses more graphics memory while it runs, about 420 MB (Fast) or 455 MB (Smooth) on a 2160x1856 screen. While paused it gives all but about 48 MB of that back, and it pauses by itself for a minute when Android warns that memory is running low. On a phone close to its memory limit, Android can still close the game during a heavy load such as a fast travel: turn Frame Generation off if that happens.
+  - It uses more graphics memory while it runs, about 275 MB (Fast) or 310 MB (Smooth) on a 2160x1856 screen. While paused it gives all but about 48 MB of that back, and it pauses by itself for a minute when Android warns that memory is running low. On a phone close to its memory limit, Android can still close the game during a heavy load such as a fast travel: turn Frame Generation off if that happens.
   - It costs GPU time and battery, fast arms and legs and thin edges can look slightly soft or smeared, and the HUD moves at the real rate. Phones only; on PC the Frame Generation setting stays NVIDIA DLSS Frame Generation.
 
 ### Android
