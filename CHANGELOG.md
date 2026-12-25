@@ -8,8 +8,9 @@
   - **Fast** moves the newest frame half a frame ahead: no added input delay, but edges can look rough while the camera turns quickly.
   - **Smooth** builds the picture halfway between the last two frames: clean edges while panning, and the character's own movement is followed, but each frame is shown about half a frame later (on a Snapdragon 8 Gen 3 at a 30 fps limit, about 31-34 ms of input delay instead of 7-14 ms).
   - The screen runs at twice the frame limit while it is on. Works best with a steady frame limit such as 30 or 24.
-  - When the phone gets too hot to keep the frame limit, Smooth steps down to every other frame and then pauses by itself, and comes back when there is room again.
+  - When the phone gets too hot to keep the frame limit, Smooth steps down to every other frame and then pauses by itself, and comes back when there is room again. While paused only the real frames are drawn, as with it off; the screen stays at twice the frame limit.
   - The frame rate counter shows both rates, for example `60 FPS  30 real`.
+  - It uses more graphics memory, about 420 MB (Fast) or 450 MB (Smooth) on a 2160x1856 screen. On a phone close to its memory limit, Android can close the game during a heavy load such as a fast travel: turn Frame Generation off if that happens.
   - It costs GPU time and battery, fast arms and legs and thin edges can look slightly soft or smeared, and the HUD moves at the real rate. Phones only; on PC the Frame Generation setting stays NVIDIA DLSS Frame Generation.
 
 ### Android
