@@ -386,7 +386,13 @@ const SettingDef kTable[] = {
     {ROW("upscale", "aa", Choice), ENUM(extras.upscale.aa, extras::AaMode), .words = kAaWords, .nxrt_key = "upscale.aa",
      .doc = "Anti-aliasing of the 3D scene: SMAA on the HDR scene before the tone map (the HUD and the menus are not filtered)."},
     {ROW("upscale", "frame_generation", Custom), CUSTOM(read_frame_generation, write_frame_generation), .words = kFrameGenerationWords, .syntax = "choice",
-     .doc = "NVIDIA DLSS Frame Generation with DLSS or DLAA (restart). 3x falls back to 2x on GPUs without multi-frame support."},
+     .doc = "NVIDIA DLSS Frame Generation with DLSS or DLAA (restart). 3x falls back to 2x on GPUs without multi-frame support. "
+             "On a phone (Experimental, restart): our frame generation, one picture between every two real frames, moved along the camera motion "
+             "over the scene depth, with the HUD kept still (3x counts as 2x). Vsync (FIFO) is used while on and the panel is asked for twice the "
+             "frame limit. See Frame generation on phones below."},
+    {ROW("upscale", "frame_generation_smooth", Bool), FLAG(extras.upscale.frame_generation_smooth),
+     .doc = "Phones, with frame_generation on (restart): 1 (Smooth) makes the picture halfway between the last two real frames and shows it before "
+             "the newer one: cleaner edges, each real frame shown about half a frame later. 0 (Fast) moves the newest real frame ahead: no added delay."},
     {ROW("upscale", "quality", Choice), ENUM(extras.upscale.quality, extras::UpscaleQuality), .words = kUpscaleQualityWords,
      .nxrt_key = "upscale.quality", .doc = "The temporal modes' render scale preset."},
     {ROW("upscale", "sharpness", Real), REAL(extras.upscale.sharpness), .lo = 0.0, .hi = 1.0, .ranged = true, .exact = true,

@@ -45,6 +45,7 @@
 #include "nvn_submit_worker.h"
 #include "nvn_work_log.h"
 #include "extras/output_pass.h"
+#include "extras/framegen.h"
 
 namespace nxrt::nvn::be::gpu {
 namespace {
@@ -1935,6 +1936,7 @@ void tear_down() {
             gp->last_window = nullptr;
         }
         submit_drain();     // [nvn] submit_thread: every submit and present handed over has run before anything is destroyed
+        if (gp->rend) gp->rend->drain_extras();   // ... and every generated frame (extras/framegen.h) it queued
         wait_serial_blocking(gp->submitted);   // (flushes the batch and waits for the worker to submit it)
         retire();
         replay_shutdown();
@@ -1951,6 +1953,7 @@ void tear_down() {
         gp->deferred.clear();
         gp->present.shutdown();
         gp->output.shutdown();
+        extras::framegen::shutdown(*gp->dev);
     });
     {
         std::lock_guard<std::mutex> ql(gp->qmu);

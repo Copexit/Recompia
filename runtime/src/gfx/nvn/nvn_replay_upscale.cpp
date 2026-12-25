@@ -5,6 +5,7 @@
 #include "extras/fsr1_spatial.h"
 #include "extras/smaa_scene.h"
 #include "extras/sgsr_spatial.h"
+#include "extras/framegen.h"
 
 #include "nxrt/game.h"
 #include "nxrt/game_render.h"
@@ -331,6 +332,32 @@ static VkImageView tsr_count_result(VkImageView v) {
     return v;
 }
 
+// No temporal upscaler, frame generation on (extras/framegen.h): at the tone map the frame's G-buffer depth and camera are complete; the
+// camera motion over that depth goes to frame generation (temporal_camera_only). The camera is never jittered here (g_tsr_live stays
+// false). The scene covers scene_fraction of the depth target, as for the jitter (tsr_jitter).
+static void framegen_camera_run() {
+    if (g_tsr_from_prepass) extras::temporal_drop_camera();   // no G-buffer draw confirmed the prepass camera (as temporal_run)
+    g_tsr_from_prepass = false;
+    if (!extras::temporal_camera_ready()) return;
+    Texture* depth = g_tsr_depth.get();
+    if (!depth || !tex_gpu(depth)) {
+        extras::temporal_camera_only(nullptr, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED, {}, false);   // the camera is used up
+        return;
+    }
+    const VkExtent3D de = tex_image_extent(depth, 0);
+    float fx = 1.0f, fy = 1.0f;
+    extras::scene_fraction(&fx, &fy);
+    const VkExtent2D render{std::max<uint32_t>(1, static_cast<uint32_t>(std::lround(de.width * fx))), std::max<uint32_t>(1, static_cast<uint32_t>(std::lround(de.height * fy)))};
+    end_pass();                                                           // compute work cannot run inside a render pass
+    tex_transition(depth, *F, tex_sampled_layout(depth));
+    ViewRequest dr;
+    dr.depth_aspect = true;
+    const VkImageView dv = tex_sampled_view(depth, dr);
+    extras::temporal_camera_only(&device(), F->cb, dv, tex_sampled_layout(depth), render, S.depth_mode == NVN_DEPTH_MODE_NEAR_IS_MINUS_W);
+    g_cmd.dirty = kAllDirty;                                              // the splat bound its own compute state
+    shadow_invalidate();
+}
+
 // Where the frame's temporal pass runs: at the draw that enlarges the scene, so the result is upscaled once, straight to the size it is
 // shown at (#232: at the tone map, a scene part was upscaled, then drawn back into the part by the tone map and stretched bilinearly by
 // the game's own stretch: every temporal mode looked like Off). That draw is the game's scene stretch (scene_stretch_for_draw: the copy of
@@ -456,6 +483,7 @@ void tonemap_for_draw(const ProgLayout& pl) {
         return;
     }
     g_tsr_live = false;
+    if (extras::framegen::wanted()) framegen_camera_run();
     const extras::AaMode aa = extras::aa_mode();
     // SMAA runs when the scene is shown at its own size (an upscaled scene part keeps its upscaler; SMAA does not read a part of an image)
     if (aa != extras::AaMode::Off && (!extras::scene_upscale_wanted() || extras::upscale_scene_scale() >= 100)) {

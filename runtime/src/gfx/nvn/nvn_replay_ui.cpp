@@ -4,6 +4,7 @@
 #include "nvn_replay_internal.h"
 #include "nxrt/ui_layer.h"
 #include "extras/dlssg.h"
+#include "extras/framegen.h"
 
 namespace nxrt::nvn::be::gpu {
 
@@ -37,12 +38,14 @@ static bool into_presented() {
 }
 
 void capture_before_ui(const ShaderInfo* vs) {
-    if (!extras::dlssg::needs_capture() || !vs || vs->refl.vertex_inputs().empty() || g_xfb.active || !into_presented()) return;
+    const bool dl = extras::dlssg::needs_capture(), fg = extras::framegen::needs_capture();
+    if (!(dl || fg) || !vs || vs->refl.vertex_inputs().empty() || g_xfb.active || !into_presented()) return;
     auto* t = S.color_tex[0].get();
     end_pass_full_barrier();
     const auto old = tex_layout(t);
     tex_transition(t, *F, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-    extras::dlssg::capture(device(), F->cb, tex_image(t), tex_present_format(t), tex_image_extent(t));
+    if (dl) extras::dlssg::capture(device(), F->cb, tex_image(t), tex_present_format(t), tex_image_extent(t));
+    if (fg) extras::framegen::capture(device(), F->cb, tex_image(t), tex_present_format(t), tex_image_extent(t));
     tex_transition(t, *F, old);
 }
 
