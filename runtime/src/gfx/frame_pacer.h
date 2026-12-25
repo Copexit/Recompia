@@ -64,9 +64,12 @@ public:
     bool begin(VkFormat format, VkExtent2D extent, Begun* out);   // false: no slot free, no image of its own, or no copies possible
     void finish(const Begun& b);                                 // the picture recorded: ready for the copy
     // submit thread
-    // value: the real frame's real_timeline value. Not presented (its swapchain is made again, its submit failed): the picture's commands
-    // still run, unshown, so the slot's fence is signalled (a slot begun and never submitted stayed busy for good)
+    // value: the real frame's real_timeline value. Not presented (its swapchain is made again): the picture's commands still run,
+    // unshown, so the slot's fence is signalled (a slot begun and never submitted stayed busy for good)
     void push(uint32_t slot, VkSwapchainKHR sc, uint64_t value, bool presented);
+    // instead of push when the real frame's submit failed: its early_timeline value is never signalled, so the generated frame is not
+    // queued (its GPU wait would never be met and a device wait idle would hang); the slot's fence is signalled by an empty submit
+    void abandon(uint32_t slot, uint64_t value);
     // acquires on the swapchain are externally synchronized (Vulkan): the render thread holds this around its own acquire while frame
     // generation runs; the pacer polls with timeout 0 under it and never blocks holding it
     std::mutex& acquire_mutex() { return acquire_mu_; }

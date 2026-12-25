@@ -1234,7 +1234,9 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
             if (ok && !s.headless && !hold_until && !xwait) queue_present();
         }
         const bool x_first = x_interp && xit.value;   // queued before this present waits for it
-        if (x_first) s.pacer.push(xit.slot, xit.sc, xit.value, ok);
+        // the submit failed: the early value the generated frame waits for is never signalled (FramePacer::abandon)
+        if (xit.value && !ok) s.pacer.abandon(xit.slot, xit.value);
+        else if (x_first) s.pacer.push(xit.slot, xit.sc, xit.value, true);
         if (ok && !s.headless && (hold_until || xwait)) {
             const uint64_t h0 = FrameLimiter::now_ns();
             if (hold_until) {
@@ -1246,7 +1248,7 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
             std::lock_guard<std::mutex> lk(s.dev->queue_mutex());
             queue_present();
         }
-        if (xit.value && !x_first) s.pacer.push(xit.slot, xit.sc, xit.value, presented);
+        if (xit.value && ok && !x_first) s.pacer.push(xit.slot, xit.sc, xit.value, presented);
         if (presented && pt_frame) {
             extras::present_timing_queue_present(pt_frame, held, q0, q1);
             if (pw_wait) s.pw_push(swapchain, present_id, pt_frame);

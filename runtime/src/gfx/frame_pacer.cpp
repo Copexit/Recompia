@@ -145,6 +145,25 @@ void FramePacer::push(uint32_t slot, VkSwapchainKHR sc, uint64_t value, bool pre
     cv_.notify_all();
 }
 
+void FramePacer::abandon(uint32_t slot, uint64_t value) {
+    Slot& x = slots_[slot];
+    const bool own = dev_->frame_queue() != VK_NULL_HANDLE;
+    VkSubmitInfo2 si = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};   // nothing but the fence
+    VkResult r;
+    {
+        std::lock_guard<std::mutex> lk(own ? dev_->frame_queue_mutex() : dev_->queue_mutex());
+        r = vkQueueSubmit2(own ? dev_->frame_queue() : dev_->queue(), 1, &si, x.fence);
+    }
+    x.submitted = r == VK_SUCCESS;
+    NXLOG_W(kTag, "frame generation: the real frame's submit failed: its generated frame dropped (value %llu, fence submit %d)",
+            static_cast<unsigned long long>(value), static_cast<int>(r));
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        done_.store(std::max(done_.load(), value));
+    }
+    cv_.notify_all();
+}
+
 void FramePacer::wait(uint64_t v) {
     if (!v || done_.load() >= v) return;
     const uint64_t t0 = FrameLimiter::now_ns();
@@ -305,10 +324,24 @@ void FramePacer::run(const Item& it) {
     {
         std::lock_guard<std::mutex> lk(own ? dev_->frame_queue_mutex() : dev_->queue_mutex());
         r = vkQueueSubmit2(q, 1, &si, xs.fence);
+        if (r != VK_SUCCESS) {
+            // the same waits and signals with no command buffers: the acquire is consumed, the acquired image goes back to the display
+            // (its old picture shown once) instead of staying acquired for good, gen_tl_ and the slot's fence still move on
+            if (fail_++ < 4) NXLOG_E(kTag, "frame generation: vkQueueSubmit2 failed (%d): the generated picture is dropped", static_cast<int>(r));
+            si.commandBufferInfoCount = 0;
+            si.pCommandBufferInfos = nullptr;
+            r = vkQueueSubmit2(q, 1, &si, xs.fence);
+        }
     }
-    if (r != VK_SUCCESS) slots_[it.slot].submitted = false;
     if (r != VK_SUCCESS) {
-        if (fail_++ < 4) NXLOG_E(kTag, "frame generation: vkQueueSubmit2 failed (%d)", static_cast<int>(r));
+        slots_[it.slot].submitted = false;
+        // nothing signals this value now: moved on from the host, so nothing waits for it (signals only rise: this is the newest)
+        VkSemaphoreSignalInfo ss = {VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO};
+        ss.semaphore = gen_tl_;
+        ss.value = it.value;
+        uint64_t cur = 0;
+        if (vkGetSemaphoreCounterValue(d, gen_tl_, &cur) == VK_SUCCESS && cur < it.value) vkSignalSemaphore(d, &ss);
+        if (fail_++ < 4) NXLOG_E(kTag, "frame generation: the empty submit failed too (%d)", static_cast<int>(r));
         return;
     }
     if (!img) return;
