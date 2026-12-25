@@ -384,6 +384,10 @@ public:
     bool begin_extra(FrameInfo* out);
     bool extra_frames() const;   // frame generation is on: two more swapchain images and the pacer
     void drain_extras();         // every begun generated frame shown and done on the GPU: before images its commands read are freed
+    // Render thread. The pacer's GPU guard paused frame generation: the caller records none of its per-frame work and calls
+    // note_paused_frame instead of begin_extra, so the guard keeps judging the real frames (interval, GPU busy) and can step back up.
+    bool extras_paused() const;
+    void note_paused_frame();
 
     // Present mode. The request is remembered; the mode in use is the closest the surface supports (Mailbox -> Immediate ->
     // Fifo, Immediate -> Mailbox -> Fifo, FifoRelaxed -> Fifo). Recreates the swapchain when the mode differs from the request in use

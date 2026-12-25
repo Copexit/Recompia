@@ -71,10 +71,10 @@ void log_maybe() {
     if (now - s.last_log < std::chrono::seconds(10)) return;
     const double secs = std::chrono::duration<double>(now - s.last_log).count();
     NXLOG_I(kTag, "%llu generated of %llu real frames in %.0f s (%.1f per s), %llu with the still-pixel test; none: no 3D scene %llu, not begun %llu, "
-            "picture shown again %llu",
+            "picture shown again %llu, paused by the GPU guard %llu",
             static_cast<unsigned long long>(s.generated), static_cast<unsigned long long>(s.total), secs, static_cast<double>(s.generated) / secs,
             static_cast<unsigned long long>(s.with_prev), static_cast<unsigned long long>(s.no_scene), static_cast<unsigned long long>(s.no_image),
-            static_cast<unsigned long long>(s.repeats));
+            static_cast<unsigned long long>(s.repeats), static_cast<unsigned long long>(s.paused));
     if (s.ts_n || s.ts_nc) {
         NXLOG_I(kTag, "GPU per generated picture: mask %.2f ms, resolve %.2f ms, output %.2f ms (%llu read back); per real frame: scene copy %.2f ms, "
                 "picture copy %.2f ms (%llu)", s.ts_n ? s.ts_ms[0] / s.ts_n : 0.0, s.ts_n ? s.ts_ms[1] / s.ts_n : 0.0, s.ts_n ? s.ts_ms[2] / s.ts_n : 0.0,
@@ -100,7 +100,7 @@ void log_maybe() {
     for (double& x : s.ts_ms) x = 0;
     for (double& x : s.ts_min) x = 1e30;
     s.ts_n = s.ts_nc = 0;
-    s.generated = s.total = s.no_scene = s.no_image = s.repeats = s.with_prev = 0;
+    s.generated = s.total = s.no_scene = s.no_image = s.repeats = s.with_prev = s.paused = 0;
     s.last_log = now;
 }
 
@@ -152,7 +152,18 @@ bool interpolated() {
     return wanted() && i;
 }
 
-bool needs_capture() { return wanted() && !st().sets[st().cur].have_capture; }
+bool paused() {
+    const State& s = st();
+    return s.rend && s.rend->extras_paused();
+}
+
+bool scene_skipped() {
+    if (!wanted()) return true;
+    st().scene_seen = true;
+    return paused();
+}
+
+bool needs_capture() { return wanted() && !paused() && !st().sets[st().cur].have_capture; }
 
 void capture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent) {
     State& s = st();
@@ -176,7 +187,7 @@ void capture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat forma
 
 void scene(gfx::Device& dev, VkCommandBuffer cb, VkImageView depth, VkImageLayout depth_layout, VkExtent2D render, const float reproj[16],
            const float jitter[2], const float zmap[2], bool reversed, bool reset) {
-    if (!wanted() || !init_gpu(dev) || !depth || !render.width || !render.height) return;
+    if (scene_skipped() || !init_gpu(dev) || !depth || !render.width || !render.height) return;
     State& s = st();
     Set& set = s.sets[s.cur];
     set.have_scene = false;
@@ -272,6 +283,7 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
         ~Next() {
             s.prev_ok = set.have_capture && set.have_scene;   // a cut (no splat: reset) leaves no previous frame to compare with
             set.have_scene = set.have_capture = set.have_picture = false;
+            s.scene_seen = false;
             s.cur = (s.cur + 1) % kSets;
             log_maybe();
         }
@@ -370,6 +382,18 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
                 x.extent.height, static_cast<int>(x.format), drawn_direct ? "drawn straight into it" : "through the output pass",
                 interpolated() ? "Smooth (halfway between the last two real frames, shown before the newer one)" : "Fast (the newest real frame moved ahead)");
     }
+}
+
+void paused_frame(gfx::Renderer& rend, bool again) {
+    State& s = st();
+    s.rend = &rend;
+    if (s.scene_seen && !again) rend.note_paused_frame();   // the frames begin_extra would have judged
+    // nothing of this frame was recorded (needs_capture, scene and the present skip it): the first frame after the pause has no previous
+    // one (no still-pixel test, no backward splat, no Fast damping from a motion seen before the pause)
+    s.prev_ok = s.cam_prev_ok = s.scene_seen = false;
+    ++s.total;
+    ++s.paused;
+    log_maybe();
 }
 
 void shutdown(gfx::Device& dev) {

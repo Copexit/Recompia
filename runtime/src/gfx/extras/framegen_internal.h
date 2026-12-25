@@ -99,7 +99,8 @@ struct State {
     double ts_min[5] = {1e30, 1e30, 1e30, 1e30, 1e30};
     uint64_t ts_n = 0, ts_nc = 0;
     // log: counts since the last line (every 10 s)
-    uint64_t generated = 0, no_scene = 0, no_image = 0, repeats = 0, total = 0, with_prev = 0;
+    uint64_t generated = 0, no_scene = 0, no_image = 0, repeats = 0, total = 0, with_prev = 0, paused = 0;
+    bool scene_seen = false;   // scene() was called in this frame (a 3D scene): paused_frame() lets the guard judge it
     std::chrono::steady_clock::time_point last_log{};
     bool told_first = false;
 };

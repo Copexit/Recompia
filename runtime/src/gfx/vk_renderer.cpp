@@ -1337,6 +1337,8 @@ void Renderer::set_overlay_hook(std::function<void(const FrameInfo&)> hook) { im
 void Renderer::set_overlay_again_hook(std::function<void(const FrameInfo&)> hook) { impl_->overlay_again = std::move(hook); }
 bool Renderer::extra_frames() const { return impl_->x_on; }
 void Renderer::drain_extras() { impl_->pacer.drain_gpu(); }
+bool Renderer::extras_paused() const { return impl_->x_on && impl_->pacer.paused(); }
+void Renderer::note_paused_frame() { if (impl_->x_on) impl_->pacer.note_paused_frame(); }
 
 VkCommandBuffer Renderer::early_cmd() {
     Impl& s = *impl_;

@@ -62,6 +62,8 @@ public:
 
     // render thread
     bool begin(VkFormat format, VkExtent2D extent, Begun* out);   // false: no slot free, no image of its own, or no copies possible
+    bool paused() const { return interp_ && guard_.step == kPaused; }   // the GPU guard's paused step (Renderer::extras_paused)
+    void note_paused_frame() { if (paused()) guard_lets(); }           // a frame while paused: judged as begin() would (no picture)
     void finish(const Begun& b);                                 // the picture recorded: ready for the copy
     // submit thread
     // value: the real frame's real_timeline value. Not presented (its swapchain is made again): the picture's commands still run,
@@ -108,8 +110,9 @@ private:
     // the GPU guard (Smooth, capped, frame_pacer_guard.cpp): frame generation steps down while the GPU is saturated and real frames miss the cap, instead
     // of queueing up latency (Snapdragon 8 Gen 3 / Adreno 750 cap 30 heat-soaked, kgsl ceiling 422 -> 231 MHz at 92-97 % busy: submit
     // to done 32-50 ms, 20.9-27 fps, input lag 51-113 ms; frame generation off held 30 fps at 9-14 ms). Full: a generated picture per real
-    // frame. Half: one per two real frames. Paused: none (the renderer presents the real frames untimed, as with frame generation off).
-    // Render thread, every begin(): false skips this frame's generated picture (begin_extra fails, framegen counts it as not begun).
+    // frame. Half: one per two real frames. Paused: none, and frame generation's per-frame work is skipped too (Renderer::extras_paused):
+    // real frames, presented untimed, as with frame generation off. Render thread, every begin() (and note_paused_frame while paused):
+    // false skips this frame's generated picture (begin_extra fails, framegen counts it as not begun).
     bool guard_lets();
     enum GuardStep : uint8_t { kFull, kHalf, kPaused };
     struct Guard {                               // render thread only (begin)

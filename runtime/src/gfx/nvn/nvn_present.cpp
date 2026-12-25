@@ -117,7 +117,11 @@ void present_on_render_thread(Window* w, int index, bool again) {
     // frame generation: the picture's transitions and framegen::picture() go into the early command buffer (submitted ahead
     // of fi.cmd, its end is what the generated frame waits for); the output pass after them stays in fi.cmd. Null: all in fi.cmd
     const bool fg = extras::framegen::wanted();
-    const VkCommandBuffer early = fg && !again ? rend->early_cmd() : VK_NULL_HANDLE;
+    // paused by its GPU guard (frame_pacer.h): none of frame generation's per-frame work (picture copy, early command buffer, the output
+    // pass it needs, the generated picture), real frames as with it off. FIFO and the panel at twice the cap stay: switching the panel
+    // mode at every guard step would make the display rate flicker
+    const bool fg_live = fg && !extras::framegen::paused();
+    const VkCommandBuffer early = fg_live && !again ? rend->early_cmd() : VK_NULL_HANDLE;
     if (early) f.cb = early;
     {
         NXFT("present.transition");
@@ -159,14 +163,14 @@ void present_on_render_thread(Window* w, int index, bool again) {
     const bool fsr1_out = extras::upscale_mode() == extras::UpscaleMode::Fsr1 ||
                           (extras::upscale_temporal() && (fi.extent.width > e.width || fi.extent.height > e.height));
     // frame generation (extras/framegen.h): its own copy of the real picture, HUD and all, before the output pass reads it
-    if (fg && !again) {
+    if (fg_live && !again) {
         tex_transition(t, f, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
         extras::framegen::picture(device(), f.cb, tex_image(t), tex_present_format(t), e);
         tex_transition(t, f, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
     f.cb = fi.cmd;
     extras::OutputParams prm;
-    if (op && (fg || extras::dlssg::ready() || hs.scene_hdr || hs.output != extras::OutputKind::Sdr8 || fsr1_out ||
+    if (op && (fg_live || extras::dlssg::ready() || hs.scene_hdr || hs.output != extras::OutputKind::Sdr8 || fsr1_out ||
                extras::upscale_mode() == extras::UpscaleMode::Nis || pic.active || cm_on)) {
         prm.src = src;
         prm.src_extent = VkExtent2D{e.width, e.height};
@@ -190,10 +194,11 @@ void present_on_render_thread(Window* w, int index, bool again) {
         if (cm_on) std::copy(std::begin(cm), std::end(cm), prm.cm);
         if (extras::dlssg::ready()) extras::dlssg::prepare(device(), fi.cmd, tex_image(t), rend->format(), fi.extent, prm, again);
         op->record(fi.cmd, fi.view, rend->format(), fi.extent, prm);
-        if (fg) extras::framegen::generate(device(), *rend, prm, again);   // the same output pass on the generated picture
+        if (fg_live) extras::framegen::generate(device(), *rend, prm, again);   // the same output pass on the generated picture
     } else {
         pp->record(fi.cmd, fi.view, fi.extent, src, VkExtent2D{e.width, e.height}, crop, keep_aspect());
     }
+    if (fg && !fg_live) extras::framegen::paused_frame(*rend, again);   // the guard still judges the frame
     // the frame's own submissions go first: in the present's submission ([nvn] submit_batch = frame), or on their own before it
     static thread_local std::vector<VkCommandBuffer> cmds;
     gfx::Renderer::SubmitPrefix pre;

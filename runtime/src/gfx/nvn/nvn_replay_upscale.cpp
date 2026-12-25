@@ -340,7 +340,8 @@ static void framegen_camera_run() {
     g_tsr_from_prepass = false;
     if (!extras::temporal_camera_ready()) return;
     Texture* depth = g_tsr_depth.get();
-    if (!depth || !tex_gpu(depth)) {
+    // paused by the GPU guard (extras/framegen.h): no pass break, no depth transition; the camera is used up
+    if (!depth || !tex_gpu(depth) || extras::framegen::scene_skipped()) {
         extras::temporal_camera_only(nullptr, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED, {}, false);   // the camera is used up
         return;
     }

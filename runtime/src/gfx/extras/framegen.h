@@ -15,6 +15,7 @@
 //              residual motion of it, then each pixel takes the HUD-less picture where its surface was; pixels where the real picture
 //              differs from the HUD-less copy (the HUD) stay as they are; then the same output pass as the real frame.
 // The Renderer submits it on its own queue (Device::frame_queue) and FramePacer (frame_pacer.h) presents it between the real frames.
+// While the pacer's GPU guard pauses frame generation (paused()), none of this runs: paused_frame() replaces generate().
 // Images rotate over four sets, so a frame never writes what a queued generation reads.
 #pragma once
 #include <volk.h>
@@ -32,6 +33,10 @@ bool wanted();
 // frame_generation_smooth); else it moves the newest one ahead. Decided once.
 bool interpolated();
 bool needs_capture();
+// the GPU guard paused frame generation (Renderer::extras_paused; known from the first generate() on): this frame records nothing of it
+bool paused();
+// this frame has a 3D scene (the guard judges it, paused_frame); true: paused(), scene() would record nothing
+bool scene_skipped();
 void capture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent);   // image in TRANSFER_SRC_OPTIMAL
 // reproj / jitter / zmap: as the temporal input pass (current jittered NDC -> previous unjittered clip; NDC z = depth * zmap[0] + zmap[1]).
 // reset: a camera cut or no history: nothing is generated after this frame.
@@ -40,6 +45,9 @@ void scene(gfx::Device& dev, VkCommandBuffer cb, VkImageView depth, VkImageLayou
 void picture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent);   // image in TRANSFER_SRC_OPTIMAL
 // After the real frame's picture is recorded and before Renderer::end_frame. again: the game showed the same picture again (nothing new).
 void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bool again);
+// Instead of generate() while paused(): the guard judges the frame (a frame with a 3D scene, not shown again) and the next frame after
+// the pause starts with no previous one.
+void paused_frame(gfx::Renderer& rend, bool again);
 void shutdown(gfx::Device& dev);
 }  // namespace framegen
 }  // namespace nxrt::extras
