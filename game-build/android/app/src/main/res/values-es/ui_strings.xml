@@ -234,6 +234,10 @@
     <string name="ui_set_upscale_note">SGSR da nitidez a la imagen 3D ampliada; los menús y el texto se mantienen nítidos.</string>
     <string name="ui_set_skip_fxaa">Imagen más nítida (sin FXAA del juego)</string>
     <string name="ui_set_skip_fxaa_note">Automático omite el FXAA del juego solo con SGSR 2 y FSR 3, que suavizan los bordes por sí mismos. Activado lo omite con cualquier escalador: más detalle fino, pero con SGSR o Desactivado los bordes se ven más dentados. Desactivado conserva el aspecto del juego.</string>
+    <string name="ui_set_framegen">Generación de fotogramas (experimental)</string>
+    <string name="ui_set_framegen_fast">Rápida</string>
+    <string name="ui_set_framegen_smooth">Suave</string>
+    <string name="ui_set_framegen_note">Añade una imagen entre cada dos fotogramas: unas dos veces más fotogramas en pantalla, con la entrada a la velocidad real. Rápida no añade retraso, pero los bordes pueden verse irregulares al girar la cámara. Suave mantiene los bordes limpios, añade medio fotograma de retraso y baja de nivel por sí sola cuando el teléfono se calienta demasiado para mantener el límite. Usa más GPU y batería. Funciona mejor con un límite de 30 o 24.</string>
     <string name="ui_set_game">Juego</string>
     <string name="ui_set_language">Idioma</string>
     <string name="ui_set_vibration">Vibración</string>

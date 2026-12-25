@@ -640,7 +640,8 @@ The play-mode settings file `controls.ini` (key `[play] controls`) holds the key
 | `hdr` | `highlight_boost` | pc | `1` | `0` to `2` | `[hdr] highlight_boost`, `NXRT_HDR_HIGHLIGHT_BOOST` | 0 = the game's SDR look up to its own white, 1 = highlights reach the peak. |
 | `upscale` | `mode` | pc | `off` | `off` `fsr1` `fsr3` `dlss` `xess` `nis` `dlaa` `nearest` `sgsr2` | `[upscale] mode`, `NXRT_UPSCALE_MODE` | Upscaler; spatial is read as fsr1, and a mode this build does not have reads as off. |
 | `upscale` | `aa` | pc | `off` | `off` `smaa_low` `smaa_medium` `smaa_high` `smaa_ultra` | `[upscale] aa`, `NXRT_UPSCALE_AA` | Anti-aliasing of the 3D scene: SMAA on the HDR scene before the tone map (the HUD and the menus are not filtered). |
-| `upscale` | `frame_generation` | pc | `off` | `off` `2x` `3x` |  | NVIDIA DLSS Frame Generation with DLSS or DLAA (restart). 3x falls back to 2x on GPUs without multi-frame support. |
+| `upscale` | `frame_generation` | pc | `off` | `off` `2x` `3x` |  | NVIDIA DLSS Frame Generation with DLSS or DLAA (restart). 3x falls back to 2x on GPUs without multi-frame support. On a phone (Experimental, restart): our frame generation, one picture between every two real frames, moved along the camera motion over the scene depth, with the HUD kept still (3x counts as 2x). Vsync (FIFO) is used while on and the panel is asked for twice the frame limit. See Frame generation on phones below. |
+| `upscale` | `frame_generation_smooth` | pc | `0` | `1` `0` |  | Phones, with frame_generation on (restart): 1 (Smooth) makes the picture halfway between the last two real frames and shows it before the newer one: cleaner edges, each real frame shown about half a frame later. 0 (Fast) moves the newest real frame ahead: no added delay. |
 | `upscale` | `quality` | pc | `quality` | `native` `quality` `balanced` `performance` `ultra_performance` `custom` | `[upscale] quality`, `NXRT_UPSCALE_QUALITY` | The temporal modes' render scale preset. |
 | `upscale` | `sharpness` | pc | `0.8` | `0` to `1` | `[upscale] sharpness`, `NXRT_UPSCALE_SHARPNESS` | Sharpening (1 = sharpest). |
 | `upscale` | `skip_game_fxaa` | pc | `auto` | `off` `auto` `on` | `[upscale] skip_game_fxaa`, `NXRT_UPSCALE_SKIP_GAME_FXAA` | The game's own FXAA before the upscale: auto skips it under a temporal upscaler (FSR 3, DLSS, DLAA, SGSR 2), on skips it in every mode (a sharper picture; without a temporal upscaler edges look more jagged), off keeps it. |
@@ -745,6 +746,33 @@ On a Steam Deck (`[display] fps_snap = auto`, the default) or with `fps_snap = t
 The frame rate counter (`[fps] corner`) defaults to `top_left`. The bottom corners overlap the menu prompts and the title screen's copyright line.
 
 New self-test steps (`NXRT_PLAY_SELFTEST`, see `play_selftest.h`). `gate:NAME` holds the script until the file `selftest_NAME` exists in the working folder. The file is then deleted and the script goes on. `report[:label]` logs the window mode, pixel size, focus and frame count.
+
+## Frame generation on phones (`controls.ini`, `[upscale]`)
+
+Experimental, phones only, off by default. In the game: Settings > Performance > **Frame Generation (Experimental)**: Off, Fast or Smooth; in the Android launcher: Settings > Display, the same row. It writes `[upscale] frame_generation` (`off` or `2x`) and `[upscale] frame_generation_smooth` (`0` Fast, `1` Smooth), and takes effect after a restart. On a PC the same `frame_generation` key is NVIDIA DLSS Frame Generation; our frame generation never runs there.
+
+How it works: for every real frame the game draws, one more picture is made and shown between it and its neighbour, so the screen shows about twice the frames (30 real frames a second become 60 on the screen). The picture is not drawn by the game: the runtime takes the real frame's depth and the camera's motion, moves each pixel to where the camera motion puts it at the halfway instant, and fills what that motion uncovers. The HUD and the menus are taken from the real frame unmoved, so text stays sharp. What stays put on the screen while the camera moves (the character the camera follows) is found by comparing the last two real frames and is not moved with the world. Input still runs at the real frame rate: frame generation makes motion look smoother, it does not make the game answer faster. The frame rate counter shows both rates, `60 FPS  30 real`.
+
+The two modes:
+
+- **Fast** (extrapolation) moves the newest real frame half a frame ahead. Nothing is held back, so it adds no input delay. Its weak spot is what the motion uncovers: the background behind an edge was never seen and is guessed from the pixels around it, so edges can look rough or torn while the camera turns quickly.
+- **Smooth** (interpolation) makes the picture halfway between the last two real frames and shows it before the newer one. What one frame does not show is taken from the other, so edges stay clean while panning, and the character's own motion (running, turning) is followed with motion found between the two frames. Each real frame waits about half a real frame to be shown: on Snapdragon 8 Gen 3 / Adreno 750 at a frame limit of 30, input lag is about 31-34 ms against 7-14 ms with frame generation off; on Tensor G2 / Mali-G710 at a limit of 20, about 55 ms against 31 ms.
+
+Pick Fast when the delay matters most (quick camera work, action), Smooth when the picture matters most (looking around, building, exploring). Both work best at a fixed frame limit the phone holds steadily, such as 30 or 24: the generated pictures then land exactly halfway between the real ones.
+
+Pacing: while it is on, vsync (FIFO) is used and the screen is asked for the lowest refresh rate that shows twice the frame limit evenly (30 -> 60 Hz, 24 -> 48 Hz; uncapped or no such rate: the screen's top rate), one picture per refresh. On Android 13 and newer the present times follow the display's vsync timeline (Choreographer frame timelines), so the generated and the real picture of a pair are shown one refresh apart each; older Android estimates the timing from the measured delay to the screen.
+
+Heat and the GPU guard (Smooth, with a frame limit): a generated picture costs GPU time (about 7 ms each on Snapdragon 8 Gen 3 / Adreno 750 at the screen size). When the phone gets hot and lowers its GPU clock, real frames start to miss the frame limit and input lag grows. The guard watches each second: when real frames miss the limit by more than 4 % while the GPU is saturated (90 % busy or more where the kernel says, or the measured GPU time over the frame budget) for about 3 seconds, it steps down to one generated picture per two real frames, then pauses frame generation (real frames only, as with it off). After 5 seconds with room again it steps back up (the wait doubles, up to 8 times, when a step up falls back within 15 seconds). It needs a frame limit and runs in Smooth only; where the kernel gives no GPU numbers (Mali) it judges by the measured GPU time alone. The log shows every step (`frame generation guard: full -> half ...`).
+
+Caveats:
+
+- A generated picture is a reconstruction, not a real frame: fast limbs and thin objects can smear slightly, and very thin edges look a little softer than in the real frames.
+- More GPU work: the phone gets warmer and the battery drains faster than with frame generation off.
+- The HUD and the menus are drawn from the real frame on both pictures, so an animated HUD element moves at the real frame rate.
+- Uncapped, or at a limit the phone cannot hold, the real frames arrive unevenly and so do the generated ones; a steady limit looks much better.
+- A camera cut, a menu or a loading screen generates nothing for a frame (there is no previous frame to move).
+
+The play log has lines every 10 s: `framegen: N generated of M real frames` with the GPU time of each pass, the pacer's `frame generation: N presented ...` with dropped and late pictures and the queue depth, the guard's state, and the GPU clock ceiling when it moves (`thermal: GPU clock ceiling ...`).
 
 ## Environment variables read directly
 
