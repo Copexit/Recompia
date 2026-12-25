@@ -187,15 +187,48 @@ VkPipeline resolve_pipeline(gfx::Device& dev, VkFormat fmt) {
     return p;
 }
 
+namespace {
+template <typename F>
+void each_image(F&& f) {
+    State& s = st();
+    for (Set& set : s.sets) {
+        f(set.key, set.key_ready);
+        f(set.scene, set.scene_ready);
+        f(set.final, set.final_ready);
+        f(set.dep, set.dep_ready);
+        f(set.key2, set.key2_ready);
+        f(set.keyp, set.keyp_ready);
+    }
+    bool gen_ready = false;   // (the picture out is moved into COLOR_ATTACHMENT every use)
+    f(s.gen, gen_ready);
+    f(s.still, s.still_ready);
+    f(s.rf_lum_img, s.rf_lum_ready);
+    f(s.rf_raw, s.rf_raw_ready);
+}
+}  // namespace
+
+VkDeviceSize free_images(gfx::Device& dev) {
+    VkDeviceSize bytes = 0;
+    each_image([&](gfx::Image& img, bool& ready) {
+        bytes += dev.memory_size(img);
+        if (img) dev.destroy_image(img);
+        ready = false;
+    });
+    for (Set& set : st().sets) set.have_scene = set.have_capture = set.have_picture = set.ts_armed = false;
+    return bytes;
+}
+
+VkDeviceSize image_bytes(gfx::Device& dev) {
+    VkDeviceSize bytes = 0;
+    each_image([&](gfx::Image& img, bool&) { bytes += dev.memory_size(img); });
+    return bytes;
+}
+
 void destroy_gpu(gfx::Device& dev) {
     State& s = st();
     VkDevice d = dev.device();
     s.op.shutdown();
-    for (Set& set : s.sets)
-        for (gfx::Image* i : {&set.key, &set.scene, &set.final, &set.dep, &set.key2, &set.keyp})
-            if (*i) dev.destroy_image(*i);
-    for (gfx::Image* i : {&s.gen, &s.still, &s.rf_lum_img, &s.rf_raw})
-        if (*i) dev.destroy_image(*i);
+    free_images(dev);
     for (gfx::Buffer& b : s.stats)
         if (b) dev.destroy_buffer(b);
     if (s.ts) vkDestroyQueryPool(d, s.ts, nullptr);

@@ -362,6 +362,7 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
     s.with_prev += use_prev ? 1 : 0;
     // what this generated frame reads (record_generation reads before only with use_prev): not written again before it is done
     set.read_by = x.frame_number + 1;   // its gen timeline value (Renderer::begin_extra: the real frame's value)
+    s.last_gen = set.read_by;
     if (use_prev) before.read_by = set.read_by;
     Generation g = {};
     g.set = &set;
@@ -391,6 +392,11 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
     }
     ts_write(cb, tq + 3);
     ++s.generated;
+    if (s.tell_made) {
+        s.tell_made = false;
+        NXLOG_I(kTag, "images made again after the pause: %llu MB in use (the sets fill up over the next real frames)",
+                static_cast<unsigned long long>(image_bytes(dev) >> 20));
+    }
     if (!s.told_first) {
         s.told_first = true;
         NXLOG_I(kTag, "output pass on generated pictures: out %d, linear %d, picture %d, matrix %d, flip %d, crop %d,%d %dx%d, target format %d (renderer %d)",
@@ -403,7 +409,7 @@ void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bo
     }
 }
 
-void paused_frame(gfx::Renderer& rend, bool again) {
+void paused_frame(gfx::Device& dev, gfx::Renderer& rend, uint64_t value, bool again) {
     State& s = st();
     s.rend = &rend;
     if (s.scene_seen && !again) rend.note_paused_frame();   // the frames begin_extra would have judged
@@ -412,6 +418,25 @@ void paused_frame(gfx::Renderer& rend, bool again) {
     s.prev_ok = s.cam_prev_ok = s.scene_seen = false;
     ++s.total;
     ++s.paused;
+    // Paused, the images are freed: 324 MB (Fast) to 357 MB (Smooth) at a 2160x1856 screen, that a phone short of memory needs back
+    // (Android's low-memory killer closed the game in the foreground with frame generation paused and all of it still held). Freed once the
+    // GPU is done with them, polled here every paused frame and never waited for: the real frames up to the first one of this run of
+    // paused frames (it may have recorded a splat or copy before the pause began mid-frame; the game's batches before a frame's submit
+    // are on the same queue, so its timeline value covers them) and the newest generated frame. The first generated frame after the pause
+    // makes them again (ensure) and starts with no previous frame (prev_ok above).
+    if (value != s.last_paused + 1) {   // a new run (a frame that was not paused in between)
+        s.pause_from = value;
+        s.released = false;
+    }
+    s.last_paused = value;
+    if (!s.released && rend.frame_done(s.pause_from) && rend.extra_done(s.last_gen)) {
+        s.released = true;
+        if (const VkDeviceSize b = free_images(dev)) {
+            s.tell_made = true;
+            NXLOG_I(kTag, "paused: images freed (%llu MB), made again when frame generation steps back up", static_cast<unsigned long long>(b >> 20));
+        }
+    }
+    rend.release_extras();   // the pacer's pictures, each once its generated frame is done
     log_maybe();
 }
 

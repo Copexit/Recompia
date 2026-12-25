@@ -74,6 +74,12 @@ struct State {
     uint32_t cur = 0;
     gfx::Renderer* rend = nullptr;   // the renderer generate() records into (drain_extras before an image is freed)
     bool prev_ok = false;   // the set before cur holds the last real frame's HUD-less picture at the picture's size (the still-pixel test)
+    // while paused (framegen.cpp release_when_idle): the images are freed once the GPU is done with them
+    uint64_t last_gen = 0;      // the gen timeline value of the newest generated frame begun (0: none)
+    uint64_t pause_from = 0;    // the real timeline value of the first frame of this run of paused frames
+    uint64_t last_paused = 0;   // the value of the last paused frame (a gap starts a new run)
+    bool released = false;      // freed in this run
+    bool tell_made = false;     // freed: the next generated frame logs the memory made again
     gfx::Image gen;
     gfx::Image still;   // the still mask (render size, rgba8 storage): written by the mask pass, read by the resolve; same queue, in order
     bool still_ready = false;
@@ -112,6 +118,10 @@ State& st();
 bool init_gpu(gfx::Device& dev);                       // once; false: frame generation off (logged)
 VkPipeline resolve_pipeline(gfx::Device& dev, VkFormat fmt);   // made on first use per format; VK_NULL_HANDLE: failed (logged once)
 void destroy_gpu(gfx::Device& dev);                    // every object init_gpu and the passes made (device idle)
+// the images (sets, picture out, still mask, residual), not the pipelines: the bytes freed. No GPU work may still use them; ensure()
+// makes each again on its next use
+VkDeviceSize free_images(gfx::Device& dev);
+VkDeviceSize image_bytes(gfx::Device& dev);   // what those images hold now
 
 // framegen_passes.cpp
 void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImageLayout to);

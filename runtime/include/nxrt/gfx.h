@@ -241,6 +241,7 @@ public:
     VkResult create_buffer(VkDeviceSize size, VkBufferUsageFlags usage, MemoryUse use, Buffer* out, const char* name = nullptr);
     void destroy_buffer(Buffer& b);
     VkMemoryPropertyFlags memory_flags(const Buffer& b) const;   // the property flags of the memory the buffer got (0: none)
+    VkDeviceSize memory_size(const Image& img) const;            // the bytes of memory the image holds (0: none)
     void flush_buffer(const Buffer& b);         // after the CPU wrote an Upload buffer (non-coherent memory)
     void invalidate_buffer(const Buffer& b);    // before the CPU reads a Readback buffer the GPU wrote
 
@@ -388,8 +389,14 @@ public:
     // note_paused_frame instead of begin_extra, so the guard keeps judging the real frames (interval, GPU busy) and can step back up.
     bool extras_paused() const;
     void note_paused_frame();
+    // While paused (by the guard or by frame generation itself), every paused frame: frees the pacer's generated frame pictures whose
+    // last generated frame is done (polled, never waits); begin_extra makes them again
+    void release_extras();
     // the generated frame begun in the real frame of FrameInfo::frame_number value - 1 is done on the GPU (true without frame generation)
     bool extra_done(uint64_t value) const;
+    // the real frame of FrameInfo::frame_number value - 1 is done on the GPU, with everything submitted before it on its queue (false
+    // without frame generation's pacer: its timeline tells it)
+    bool frame_done(uint64_t value) const;
 
     // Present mode. The request is remembered; the mode in use is the closest the surface supports (Mailbox -> Immediate ->
     // Fifo, Immediate -> Mailbox -> Fifo, FifoRelaxed -> Fifo). Recreates the swapchain when the mode differs from the request in use

@@ -198,7 +198,7 @@ void present_on_render_thread(Window* w, int index, bool again) {
     } else {
         pp->record(fi.cmd, fi.view, fi.extent, src, VkExtent2D{e.width, e.height}, crop, keep_aspect());
     }
-    if (fg && !fg_live) extras::framegen::paused_frame(*rend, again);   // the guard still judges the frame
+    if (fg && !fg_live) extras::framegen::paused_frame(device(), *rend, fi.frame_number + 1, again);   // the guard still judges the frame
     // the frame's own submissions go first: in the present's submission ([nvn] submit_batch = frame), or on their own before it
     static thread_local std::vector<VkCommandBuffer> cmds;
     gfx::Renderer::SubmitPrefix pre;

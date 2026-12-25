@@ -64,7 +64,12 @@ public:
     bool begin(VkFormat format, VkExtent2D extent, Begun* out);   // false: no slot free, no image of its own, or no copies possible
     bool paused() const { return interp_ && guard_.step == kPaused; }   // the GPU guard's paused step (Renderer::extras_paused)
     void note_paused_frame() { if (paused()) guard_lets(); }           // a frame while paused: judged as begin() would (no picture)
+    // frame generation paused (any frame, also without a 3D scene): each slot's picture is freed once its fence shows its last generated
+    // frame done (polled, never waited for); begin() makes it again. The swapchain's extra images stay: changing them while paused would
+    // make the swapchain again and change the pacing
+    void release_pictures();
     bool gen_done(uint64_t value) const;   // the generated frame of value (push) is done on the GPU (its gen timeline value reached)
+    bool real_done(uint64_t value) const;  // real_timeline reached value: that real frame and all submitted before it on its queue are done
     void finish(const Begun& b);                                 // the picture recorded: ready for the copy
     // submit thread
     // value: the real frame's real_timeline value. Not presented (its swapchain is made again): the picture's commands still run,
@@ -143,6 +148,7 @@ private:
     std::vector<Slot> slots_;
     uint32_t next_ = 0;
     bool copy_ok_ = false;
+    bool pics_freed_ = false;   // render thread: release_pictures freed some; begin() logs when it makes them again
     VkSemaphore real_tl_ = VK_NULL_HANDLE;   // value n + 1 = real frame n finished on the GPU
     VkSemaphore early_tl_ = VK_NULL_HANDLE;  // early_timeline()
     VkSemaphore gen_tl_ = VK_NULL_HANDLE;    // value v = the generated frame after real value v finished on the GPU

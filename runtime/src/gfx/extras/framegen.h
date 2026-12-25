@@ -15,7 +15,7 @@
 //              residual motion of it, then each pixel takes the HUD-less picture where its surface was; pixels where the real picture
 //              differs from the HUD-less copy (the HUD) stay as they are; then the same output pass as the real frame.
 // The Renderer submits it on its own queue (Device::frame_queue) and FramePacer (frame_pacer.h) presents it between the real frames.
-// While the pacer's GPU guard pauses frame generation (paused()), none of this runs: paused_frame() replaces generate().
+// While the pacer's GPU guard pauses frame generation (paused()), none of this runs: paused_frame() replaces generate() and frees the images.
 // Images rotate over four sets, so a frame never writes what a queued generation reads.
 #pragma once
 #include <volk.h>
@@ -45,9 +45,10 @@ void scene(gfx::Device& dev, VkCommandBuffer cb, VkImageView depth, VkImageLayou
 void picture(gfx::Device& dev, VkCommandBuffer cb, VkImage image, VkFormat format, VkExtent3D extent);   // image in TRANSFER_SRC_OPTIMAL
 // After the real frame's picture is recorded and before Renderer::end_frame. again: the game showed the same picture again (nothing new).
 void generate(gfx::Device& dev, gfx::Renderer& rend, const OutputParams& prm, bool again);
-// Instead of generate() while paused(): the guard judges the frame (a frame with a 3D scene, not shown again) and the next frame after
-// the pause starts with no previous one.
-void paused_frame(gfx::Renderer& rend, bool again);
+// Instead of generate() while paused(): the guard judges the frame (a frame with a 3D scene, not shown again), the next frame after
+// the pause starts with no previous one, and the images are freed once the GPU is done with them. value: this frame's real timeline
+// value (FrameInfo::frame_number + 1).
+void paused_frame(gfx::Device& dev, gfx::Renderer& rend, uint64_t value, bool again);
 void shutdown(gfx::Device& dev);
 }  // namespace framegen
 }  // namespace nxrt::extras

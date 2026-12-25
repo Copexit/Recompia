@@ -118,6 +118,11 @@ bool FramePacer::begin(VkFormat format, VkExtent2D extent, Begun* out) {
             ++miss_pic_;
             return false;
         }
+        if (pics_freed_) {
+            pics_freed_ = false;
+            NXLOG_I(kTag, "frame generation: generated frame pictures made again after the pause (%llu MB each, one per slot as it is used)",
+                    static_cast<unsigned long long>(dev_->memory_size(x.pic) >> 20));
+        }
     }
     vkResetFences(d, 1, &x.fence);
     x.submitted = false;
@@ -135,6 +140,29 @@ bool FramePacer::begin(VkFormat format, VkExtent2D extent, Begun* out) {
 bool FramePacer::gen_done(uint64_t value) const {
     uint64_t cur = 0;
     return !gen_tl_ || (vkGetSemaphoreCounterValue(dev_->device(), gen_tl_, &cur) == VK_SUCCESS && cur >= value);
+}
+
+bool FramePacer::real_done(uint64_t value) const {
+    uint64_t cur = 0;
+    return !real_tl_ || (vkGetSemaphoreCounterValue(dev_->device(), real_tl_, &cur) == VK_SUCCESS && cur >= value);
+}
+
+void FramePacer::release_pictures() {
+    if (!running()) return;
+    VkDeviceSize bytes = 0;
+    uint32_t n = 0;
+    for (Slot& x : slots_) {
+        // fence signalled: the slot's last generated frame is done and not queued (begin resets it, its submit signals it); the pacer
+        // thread touches pic only for a queued item, before that submit
+        if (!x.pic || vkGetFenceStatus(dev_->device(), x.fence) != VK_SUCCESS) continue;
+        bytes += dev_->memory_size(x.pic);
+        ++n;
+        dev_->destroy_image(x.pic);
+    }
+    if (!n) return;
+    pics_freed_ = true;
+    NXLOG_I(kTag, "frame generation paused: %u generated frame pictures freed (%llu MB); the swapchain keeps its extra images", n,
+            static_cast<unsigned long long>(bytes >> 20));
 }
 
 void FramePacer::finish(const Begun& b) {

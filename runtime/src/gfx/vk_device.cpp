@@ -1450,6 +1450,13 @@ VkMemoryPropertyFlags Device::memory_flags(const Buffer& b) const {
     return mp;
 }
 
+VkDeviceSize Device::memory_size(const Image& img) const {
+    if (!img.allocation) return 0;
+    VmaAllocationInfo inf{};
+    vmaGetAllocationInfo(vma_, img.allocation, &inf);
+    return inf.size;
+}
+
 void Device::destroy_buffer(Buffer& b) {
     if (b.buffer) { vmaDestroyBuffer(vma_, b.buffer, b.allocation); vk_gauge_buffers().sub(1); }
     b = Buffer{};

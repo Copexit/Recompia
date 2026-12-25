@@ -1339,7 +1339,9 @@ bool Renderer::extra_frames() const { return impl_->x_on; }
 void Renderer::drain_extras() { impl_->pacer.drain_gpu(); }
 bool Renderer::extras_paused() const { return impl_->x_on && impl_->pacer.paused(); }
 void Renderer::note_paused_frame() { if (impl_->x_on) impl_->pacer.note_paused_frame(); }
+void Renderer::release_extras() { if (impl_->x_on) impl_->pacer.release_pictures(); }
 bool Renderer::extra_done(uint64_t value) const { return !impl_->x_on || impl_->pacer.gen_done(value); }
+bool Renderer::frame_done(uint64_t value) const { return impl_->x_on && impl_->pacer.real_done(value); }
 
 VkCommandBuffer Renderer::early_cmd() {
     Impl& s = *impl_;
