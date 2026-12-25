@@ -182,8 +182,8 @@ void main() {
 # while it orbits; the camera motion would move it as world), or where the camera motion does not explain it at all; 0 where the camera
 # motion explains it. A texel is still when its HUD-less colour matches the previous real frame's at the same place clearly better than
 # where the camera motion says it was. Voted over the texels 2 and 4 away in the same pass (shared-memory tile), so the thin rim of the
-# translucent head bubble (between its still inside and the moving world) counts as still too; a per-pixel test left a stair-stepped
-# copy of the rim beside the bubble.
+# a translucent part of the followed character (between its still inside and the moving world) counts as still too; a per-pixel test
+# left a stair-stepped copy of the rim beside it.
 MASK = r"""
 #version 450
 layout(local_size_x = 16, local_size_y = 16) in;
@@ -263,15 +263,15 @@ void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(q, ivec2(pc.rsize)))) return;
     ivec2 l = ivec2(gl_LocalInvocationID.xy) + 4;
-    // the vote: its own texel, 3 of the 8 texels 2 away or 4 of the 8 texels 4 away (the head bubble's rim band, 2..4 texels between its
-    // caught inside and the moving world, stayed unmoved-or-not by chance and left an arc beside the bubble)
+    // the vote: its own texel, 3 of the 8 texels 2 away or 4 of the 8 texels 4 away (the rim band of a translucent part of the followed
+    // character, 2..4 texels between its caught inside and the moving world, stayed unmoved-or-not by chance and left an arc beside it)
     bool vote = ring(l, 2) >= 2.5 || ring(l, 4) >= 3.5;
     imageStore(u_mask, q, vec4(tile[l.y][l.x] > 0.5 || vote ? 1.0 : 0.0, 0.0, 0.0, 0.0));
 }
 """
 
 # Smooth: the residual motion of what the still mask holds (the character the follow camera keeps in place, which still turns, runs and
-# jumps between the two real frames: without a vector it was a cross-fade of two poses, a ghost head and a doubled head bubble).
+# jumps between the two real frames: without a vector it was a cross-fade of two poses with doubled translucent edges).
 # Screen-still already, so no camera compensation: the search is between the two pictures as they are. FSR 3's optical flow cut down:
 # 8 x 8 render-pixel blocks, only where the mask is (dilated by 8 render pixels), luma, SAD, a 1/8 level +-4 full search then 1/4 level
 # refinement in steps of 1, 1/2, 1/4, zero motion when it matches as well; then RF_REF refines it per 4 x 4 sub-block.
@@ -553,7 +553,7 @@ uint sec_key(ivec2 q) {
 }
 // the still region moved along its own residual motion f (render px, the full vector between the real frames: this frame shows the
 // pixel at uv - f / 2, the previous one at uv + f / 2). Agreeing samples blend; disagreeing ones (one frame's sample is covered, or f is
-// wrong for it) take one frame whole, never a 50/50 mix of two poses (the ghost head, the doubled head bubble). That frame is the one
+// wrong for it) take one frame whole, never a 50/50 mix of two poses (a doubled translucent edge). That frame is the one
 // whose source block matched best: its own vector close to f (it lies on the same motion) and a low block cost.
 MP vec4 resid(vec2 uv, vec2 lo, vec2 hi) {
     vec2 f = texture(u_rflow, uv).xy, h = f / pc.rsize;
@@ -627,7 +627,7 @@ void interp(ivec2 o, vec2 uv, ivec2 q, uint k, float w, MP vec4 cs, vec2 half_px
         // a hole the motion uncovered (not the character) is behind this frame's edge: the previous frame shows it
         c = okp ? (okc && b != 0u && texelFetch(u_key, q, 0).r != 0u ? mix(cc, cp, 0.5) : cp) : cc;
         // the frame that shows background there (the farther surface at its landing spot); the previous frame alone painted the
-        // character's old pose into the strip its new pose uncovered (a second head)
+        // character's old pose into the strip its new pose uncovered (a second copy of its edge)
         if (b != 0u) {
             float npv = texture(u_dprev, dp_uv(clamp(uv + m, lo, hi))).r, ncu = texture(u_dcur, dc_uv(clamp(uv - m, lo, hi))).r;
             if (okc && ncu + 0.002 < npv) c = cc;
@@ -654,7 +654,7 @@ void resolve_main() {
     ivec2 q = clamp(ivec2(uv * pc.rsize), ivec2(0), rs - 1);
     uint k = texelFetch(u_key, q, 0).r;
     // how still this pixel is: the mask filtered between its render texels. Inside the character 1 (this frame's colour, unmoved),
-    // across its edge a blend: a hard switch at the render size showed as a stair-stepped, doubled rim beside the head bubble
+    // across its edge a blend: a hard switch at the render size showed as a stair-stepped, doubled rim beside a translucent edge
     float w = k != 0u ? still_w(uv) : 0.0;
     // Smooth: the still mask is overruled where the depth (camera) motion explains this pixel clearly better than the residual motion.
     // The mask's "unexplained" test fires on any high-contrast texture misregistered by a few px (and its vote spreads it 2-4 texels),
