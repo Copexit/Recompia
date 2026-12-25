@@ -237,7 +237,7 @@
     <string name="ui_set_framegen">Pembuatan frame (Eksperimental)</string>
     <string name="ui_set_framegen_fast">Cepat</string>
     <string name="ui_set_framegen_smooth">Halus</string>
-    <string name="ui_set_framegen_note">Menambahkan satu gambar di antara setiap dua frame: sekitar dua kali lebih banyak frame di layar, input tetap pada laju asli. Cepat tidak menambah jeda, tetapi tepi bisa tampak kasar saat kamera berputar. Halus menjaga tepi tetap bersih, menambah jeda sekitar setengah frame, dan turun sendiri saat ponsel terlalu panas untuk menjaga batas frame. Memakai lebih banyak GPU dan baterai. Paling baik dengan batas frame 30 atau 24.</string>
+    <string name="ui_set_framegen_note">Hanya untuk ponsel bertenaga tinggi: membutuhkan memori grafis tambahan. Menambahkan satu gambar di antara setiap dua frame: sekitar dua kali lebih banyak frame di layar, input tetap pada laju asli. Cepat tidak menambah jeda, tetapi tepi bisa tampak kasar saat kamera berputar. Halus menjaga tepi tetap bersih, menambah jeda sekitar setengah frame, dan turun sendiri saat ponsel terlalu panas untuk menjaga batas frame. Memakai lebih banyak GPU dan baterai. Paling baik dengan batas frame 30 atau 24.</string>
     <string name="ui_set_game">Game</string>
     <string name="ui_set_language">Bahasa</string>
     <string name="ui_set_vibration">Getaran</string>

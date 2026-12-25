@@ -308,7 +308,7 @@ constexpr Row kPerformance[] = {
                          20, "%.2f", 0, 0.05, ROW_STEP(extras.upscale.sharpness, 0.0, 0.05))), nxrt::host_is_phone),
     // [upscale] frame_generation on a phone: our frame generation (one picture between two real frames; 3x counts as 2x there), Smooth =
     // [upscale] frame_generation_smooth (runtime/docs/CONFIG.md, Frame generation on phones)
-    when(choice("Frame Generation (Experimental)", "Adds a picture between every two frames: about twice the frames on screen. Fast adds no delay, but "
+    when(choice("Frame Generation (Experimental)", "Only for powerful phones: it needs extra graphics memory. Adds a picture between every two frames: about twice the frames on screen. Fast adds no delay, but "
                 "edges can look rough while the camera turns. Smooth keeps edges clean, adds about half a frame of delay and steps down when the "
                 "phone runs too hot. Uses more battery. Restart to apply.",
                 {"Off", "Fast", "Smooth"}, 3,

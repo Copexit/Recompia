@@ -237,7 +237,7 @@
     <string name="ui_set_framegen">幀生成（實驗性）</string>
     <string name="ui_set_framegen_fast">快速</string>
     <string name="ui_set_framegen_smooth">流暢</string>
-    <string name="ui_set_framegen_note">在每兩幀之間加入一張畫面：螢幕上的幀數約為兩倍，操作仍依真實幀率回應。快速不增加延遲，但轉動鏡頭時邊緣可能顯得粗糙。流暢保持邊緣乾淨，增加約半幀延遲，並在手機過熱無法維持幀率上限時自動降級。會使用更多 GPU 與電量。幀率上限為 30 或 24 時效果最佳。</string>
+    <string name="ui_set_framegen_note">僅適用於高效能手機：需要額外的顯示記憶體。在每兩幀之間加入一張畫面：螢幕上的幀數約為兩倍，操作仍依真實幀率回應。快速不增加延遲，但轉動鏡頭時邊緣可能顯得粗糙。流暢保持邊緣乾淨，增加約半幀延遲，並在手機過熱無法維持幀率上限時自動降級。會使用更多 GPU 與電量。幀率上限為 30 或 24 時效果最佳。</string>
     <string name="ui_set_game">遊戲</string>
     <string name="ui_set_language">語言</string>
     <string name="ui_set_vibration">震動</string>

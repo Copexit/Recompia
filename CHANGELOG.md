@@ -4,7 +4,7 @@
 
 ### Graphics
 - Android: the Low Latency row is hidden in Settings on phones, where it did nothing (no phone graphics chip has Reflex or Anti-Lag 2). Frames Ahead stays: it is the setting that lowers input delay on a phone, and 0 is the most responsive.
-- Added **Frame Generation (Experimental)** for phones, off by default: in Settings > Performance in the game and in the launcher's Settings. It shows an extra picture between every two frames the game draws, so about twice the frames reach the screen (30 become 60); the game itself and your input still run at the real rate. Restart the game after changing it.
+- Added **Frame Generation (Experimental)** for powerful phones only, off by default: in Settings > Performance in the game and in the launcher's Settings. It shows an extra picture between every two frames the game draws, so about twice the frames reach the screen (30 become 60); the game itself and your input still run at the real rate. Restart the game after changing it.
   - **Fast** moves the newest frame half a frame ahead: no added input delay, but edges can look rough while the camera turns quickly.
   - **Smooth** builds the picture halfway between the last two frames: clean edges while panning, and the character's own movement is followed, but each frame is shown about half a frame later (on a Snapdragon 8 Gen 3 at a 30 fps limit, about 31-34 ms of input delay instead of 7-14 ms).
   - The screen runs at twice the frame limit while it is on. Works best with a steady frame limit such as 30 or 24.

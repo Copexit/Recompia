@@ -237,7 +237,7 @@
     <string name="ui_set_framegen">Bildgenerierung (experimentell)</string>
     <string name="ui_set_framegen_fast">Schnell</string>
     <string name="ui_set_framegen_smooth">Flüssig</string>
-    <string name="ui_set_framegen_note">Fügt zwischen je zwei Bildern ein weiteres ein: etwa doppelt so viele Bilder auf dem Bildschirm, die Eingabe bleibt bei der echten Rate. Schnell fügt keine Verzögerung hinzu, aber Kanten können beim Drehen der Kamera unruhig wirken. Flüssig hält Kanten sauber, fügt etwa ein halbes Bild Verzögerung hinzu und schaltet selbst herunter, wenn das Handy zu heiß wird, um das Bildlimit zu halten. Braucht mehr GPU und Akku. Am besten mit einem Bildlimit von 30 oder 24.</string>
+    <string name="ui_set_framegen_note">Nur für leistungsstarke Handys: braucht zusätzlichen Grafikspeicher. Fügt zwischen je zwei Bildern ein weiteres ein: etwa doppelt so viele Bilder auf dem Bildschirm, die Eingabe bleibt bei der echten Rate. Schnell fügt keine Verzögerung hinzu, aber Kanten können beim Drehen der Kamera unruhig wirken. Flüssig hält Kanten sauber, fügt etwa ein halbes Bild Verzögerung hinzu und schaltet selbst herunter, wenn das Handy zu heiß wird, um das Bildlimit zu halten. Braucht mehr GPU und Akku. Am besten mit einem Bildlimit von 30 oder 24.</string>
     <string name="ui_set_game">Spiel</string>
     <string name="ui_set_language">Sprache</string>
     <string name="ui_set_vibration">Vibration</string>

@@ -237,7 +237,7 @@
     <string name="ui_set_framegen">帧生成（实验性）</string>
     <string name="ui_set_framegen_fast">快速</string>
     <string name="ui_set_framegen_smooth">流畅</string>
-    <string name="ui_set_framegen_note">在每两帧之间添加一张画面：屏幕上的帧数约为两倍，操作仍按真实帧率响应。快速不增加延迟，但转动镜头时边缘可能显得粗糙。流畅保持边缘干净，增加约半帧延迟，并在手机过热无法保持帧率上限时自动降级。会占用更多 GPU 和电量。帧率上限为 30 或 24 时效果最佳。</string>
+    <string name="ui_set_framegen_note">仅适用于高性能手机：需要额外的显存。在每两帧之间添加一张画面：屏幕上的帧数约为两倍，操作仍按真实帧率响应。快速不增加延迟，但转动镜头时边缘可能显得粗糙。流畅保持边缘干净，增加约半帧延迟，并在手机过热无法保持帧率上限时自动降级。会占用更多 GPU 和电量。帧率上限为 30 或 24 时效果最佳。</string>
     <string name="ui_set_game">游戏</string>
     <string name="ui_set_language">语言</string>
     <string name="ui_set_vibration">振动</string>
