@@ -69,6 +69,17 @@
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
 
+        <!-- The running game, kept alive while the player switches apps (in the game's process: lmkd killed it in the background) -->
+        <service
+            android:name=".GameService"
+            android:process=":game"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the user's running game session alive while they briefly switch to another app" />
+        </service>
+
         <!-- On-device build -->
         <service
             android:name=".build.BuildService"

@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">O nome deve ter no máximo %1$d caracteres.</string>
     <string name="ui_profiles_err_control">O nome contém caracteres inválidos.</string>
     <string name="ui_profiles_err_duplicate">Já existe um jogador com esse nome.</string>
+    <string name="ui_notify_game_channel">Jogo em execução</string>
+    <string name="ui_notify_game">O Recompia está em execução</string>
+    <string name="ui_notify_game_text">Mantém seu jogo aberto enquanto você usa outros apps. Toque para voltar.</string>
 </resources>

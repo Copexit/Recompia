@@ -253,7 +253,10 @@ int cut_server_writer(::Ctx*, uint64_t, void*) { return 1; }
 int cut_outside_owner(::Ctx*, uint64_t, void*) { return g_owner_depth == 0 ? 1 : 0; }
 
 int on_scene_queued(::Ctx* c, uint64_t, void*) {
-    if (g_owner_depth > 0) return 0;
+    if (g_owner_depth > 0) {
+        story_notices::in_grant("scene", static_cast<uint32_t>(c->x[1]) & 0xffff);
+        return 0;
+    }
     story_notices::scene(c, st().base);
     return 1;
 }
@@ -273,10 +276,13 @@ int on_habitat_countdown_tick(::Ctx*, uint64_t, void*) {
 // The contents notifier owns every notice post and its matcher 0x133020 stores a record's queued bit in the save (the starter wagon
 // abort wrote through its notice path). The client schedules no contents: the server's own run posts every notice that counts and the
 // result reaches this client through apply. Outside OwnerScope answer as the game's own closed story gate does, 0 with nothing queued.
-// What only this game knows of is sent to the server first (pkp_terminal_story_notices.h).
+// What only this game knows of is sent to the server first (pkp_terminal_story_notices.h), also a use that runs within the server's answer.
 // One line per notice kind, then every 100th, names the poster so the next log shows which native path reached it.
 int on_contents_notice(::Ctx* c, uint64_t, void*) {
-    if (g_owner_depth > 0) return 0;
+    if (g_owner_depth > 0) {
+        story_notices::in_grant(c, st().base);
+        return 0;
+    }
     story_notices::forward(c, st().base);
     static std::atomic<uint32_t> seen[64];
     uint32_t kind = 0;
@@ -296,7 +302,10 @@ int on_cell_hit(::Ctx* c, uint64_t, void*) {
 
 // "Object placed" has a cut of its own, before the notifier.
 int on_placed_notice(::Ctx* c, uint64_t, void*) {
-    if (g_owner_depth > 0) return 0;
+    if (g_owner_depth > 0) {
+        story_notices::in_grant("placed object", static_cast<uint16_t>(c->x[1]));
+        return 0;
+    }
     story_notices::placed(c);
     return 1;
 }
