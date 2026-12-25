@@ -2,6 +2,7 @@
 // Play mode: present mode choice, the fps snap and the frame cap policy.
 #include "play_state.h"
 #include "extras/dlssg.h"
+#include "extras/framegen.h"
 
 namespace nxrt::play {
 using namespace detail;
@@ -120,7 +121,12 @@ void apply_frame_cap(const Settings& s) {
     st.limiter.set_target_fps(cap);
     // The panel's rate follows the game's: the cap the limiter keeps (snapped or not), else the panel's top rate (uncapped, auto, at the
     // refresh rate). A phone then runs its panel at the lowest mode the rate divides (30 fps: 60 Hz, 24 or 40 fps: 120 Hz).
-    if (st.window) platform::set_frame_rate(cap > 0 && (panel_hz <= 0 || cap < panel_hz * 0.99) ? static_cast<float>(cap) : panel_hz);
+    // Our frame generation shows a picture between every two real frames: the lowest mode that shows twice the cap evenly (30 -> 60 Hz,
+    // 24 -> 48 Hz), one picture per refresh; uncapped or no such mode: the top mode. Voting the cap paced the window to it, so a FIFO
+    // swapchain let only that many presents through; the top mode (120 Hz at cap 30 on Snapdragon 8 Gen 3 / Adreno 750) showed the
+    // two pictures of a pair 8 and 25 ms apart instead of 17 and 17
+    if (st.window && extras::framegen::wanted()) platform::set_frame_rate(platform::refresh_rate_for(cap > 0 ? cap * 2.0 : 0.0));
+    else if (st.window) platform::set_frame_rate(cap > 0 && (panel_hz <= 0 || cap < panel_hz * 0.99) ? static_cast<float>(cap) : panel_hz);
     // Reflex / Anti-Lag pace to the same cap (remembered for a renderer that is created later), the game's ceiling included (set_max_fps)
     extras::lowlat_note_cap(st.limiter.effective_fps());
 }

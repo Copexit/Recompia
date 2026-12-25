@@ -72,6 +72,7 @@ struct Overlay::Impl {
     bool restore_relative = false;
     std::chrono::steady_clock::time_point last_frame = std::chrono::steady_clock::now();
     uint64_t drawn = 0;
+    bool again_ok = false;            // this frame's draw left draw data that draw_again can record once more (a generated frame)
 
     struct Panel { std::string title; std::function<void()> fn; };
     std::vector<Panel> panels;
@@ -91,6 +92,7 @@ struct Overlay::Impl {
     VkFormat color_format = VK_FORMAT_UNDEFINED;   // what ImGui's pipeline draws into: the swapchain's format, or RGBA8 while hdr is set
     bool hdr = false;                 // HDR swapchain: the overlay is drawn into an RGBA8 target and composited (draw)
     extras::OverlayComposite composite;
+    extras::OverlayComposite composite_again;   // draw_again on an HDR swapchain: its own target (a generated frame runs on another queue)
 
     // Corner frame-rate counter. set_counter() stores the settings from any thread; the rest is used by the presenting thread only.
     std::atomic<bool> ptr_show{false}, ptr_in_shots{true};
@@ -127,6 +129,9 @@ struct Overlay::Impl {
     double thermal_s = -1e9;              // time of the last thermal reading (detail Full), at most one a second
     std::string thermal_lines[2];         // its lines ("" = none) and the first one's colour
     ImU32 thermal_color = 0;
+    double gen_s = -1e9;                  // frame generation: the last reading of generated_shown_total (frame_pacer.h), once a second
+    uint64_t gen_n = 0;
+    double gen_fps = 0;                   // generated frames shown per second over the last reading (0: none, no "shown" rate)
     double avail_s = -1e9;                // time of the last system reading (detail Full: available memory, swap, refresh rate), at most one a second
     uint64_t avail_bytes = 0;             // that reading (0: none)
     uint64_t swap_bytes = 0;              // this process's memory in swap (0: none or unknown)

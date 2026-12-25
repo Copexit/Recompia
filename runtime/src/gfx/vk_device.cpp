@@ -20,6 +20,7 @@
 
 #include "nxrt/config.h"
 #include "nxrt/gauge.h"
+#include "nxrt/host_device.h"
 #include "nxrt/memguard.h"
 #include "nxrt/gfx.h"
 #include "nxrt/log.h"
@@ -762,6 +763,9 @@ bool Device::init(const DeviceDesc& desc, std::string* error) {
     const bool pw_exposed = has_dext(VK_KHR_PRESENT_WAIT_EXTENSION_NAME), pid_exposed = has_dext(VK_KHR_PRESENT_ID_EXTENSION_NAME);   // offered by the device (log line only)
     // the other presentation-timing extensions, for the log line: which of them this driver stack offers
     const bool pw2_exposed = has_dext("VK_KHR_present_wait2"), ptim_exposed = has_dext("VK_EXT_present_timing"), gdt_exposed = has_dext("VK_GOOGLE_display_timing");
+    // display timing: Smooth frame generation spaces the real present half a frame after the generated one (frame_pacer.h)
+    features_.display_timing = gdt_exposed;
+    if (gdt_exposed) dev_exts.push_back("VK_GOOGLE_display_timing");
     // A portability driver (MoltenVK) must have VK_KHR_portability_subset enabled when it offers it: the spec requires it, and
     // MoltenVK refuses vkCreateDevice (VK_ERROR_EXTENSION_NOT_PRESENT) otherwise. The name is spelled out: its macros live in
     // vulkan_beta.h, behind VK_ENABLE_BETA_EXTENSIONS, and enabling the extension needs none of its structs.
@@ -911,11 +915,22 @@ bool Device::init(const DeviceDesc& desc, std::string* error) {
         limits_.max_memory_allocation_count = props_.limits.maxMemoryAllocationCount;
     }
     if (!headless) dev_exts.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-    float prio = 1.0f;
+    const float prio[2] = {1.0f, 1.0f};
     VkDeviceQueueCreateInfo qci[2] = {{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}, {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}};
     qci[0].queueFamilyIndex = queue_family_;
     qci[0].queueCount = 1;
-    qci[0].pQueuePriorities = &prio;
+    qci[0].pQueuePriorities = prio;
+    // [upscale] frame_generation without DLSS-G (extras/framegen.h): a second queue of the main family for the generated frames, so the
+    // GPU can run one between the scene's own work (Mali-G710: about 3 ms from submit to done while the scene keeps the GPU busy).
+    if (!headless && extras::settings().upscale.frame_generation && host_is_phone() && !extras::temporal_dlss_started()) {
+        uint32_t nqf = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(physical_, &nqf, nullptr);
+        std::vector<VkQueueFamilyProperties> qfp(nqf);
+        vkGetPhysicalDeviceQueueFamilyProperties(physical_, &nqf, qfp.data());
+        if (queue_family_ < nqf && qfp[queue_family_].queueCount >= 2) qci[0].queueCount = 2;
+        NXLOG_I(kTag, "frame generation: %s (the main queue family has %u)", qci[0].queueCount == 2 ? "a second queue for the generated frames" : "no second queue, generated frames go on the main queue",
+                queue_family_ < nqf ? qfp[queue_family_].queueCount : 0u);
+    }
     // [gfx] gpu_keepalive (extras/gpu_keepalive.h): one more queue, on a compute-only family, so the keep-alive's work runs beside the
     // frame's instead of between its commands. Without the key the device is created exactly as before (one queue).
     uint32_t aux_family = UINT32_MAX;
@@ -942,6 +957,7 @@ bool Device::init(const DeviceDesc& desc, std::string* error) {
     if (r != VK_SUCCESS) return fail("vkCreateDevice failed (" + std::to_string(r) + ")");
     volkLoadDevice(device_); install_work_track();   // vk_work_track.h
     vkGetDeviceQueue(device_, queue_family_, 0, &queue_);
+    if (qci[0].queueCount == 2) vkGetDeviceQueue(device_, queue_family_, 1, &frame_queue_);
     if (aux_family != UINT32_MAX) {
         vkGetDeviceQueue(device_, aux_family, 0, &aux_queue_);
         aux_family_ = aux_family;
@@ -1494,6 +1510,8 @@ bool Device::submit_once(const std::function<void(VkCommandBuffer)>& fn) {
 void Device::wait_idle() {
     if (device_lost()) return;
     std::lock_guard<std::mutex> ql(queue_mutex_);
+    std::unique_lock<std::mutex> fl(frame_queue_mutex_, std::defer_lock);   // vkDeviceWaitIdle: every queue externally synchronized
+    if (frame_queue_) fl.lock();
     const VkResult result = vkDeviceWaitIdle(device_);
     note_result(result, "vkDeviceWaitIdle");
 }

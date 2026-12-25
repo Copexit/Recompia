@@ -2,6 +2,7 @@
 // Dear ImGui overlay: the frame rate counter, the pointer arrow, the "Preparing shaders" note, the save-failure notice and the short
 // messages of nxrt/notices.h.
 #include "overlay_impl.h"
+#include "frame_pacer.h"   // generated_shown_total
 
 #include <cstring>
 
@@ -83,7 +84,15 @@ void Overlay::Impl::refresh_counter_text(double now_s) {
     char buf[64];
     counter_n = 0;
     std::fill(std::begin(counter_colors), std::end(counter_colors), IM_COL32(255, 255, 255, 255));
-    if (snap.valid) std::snprintf(buf, sizeof buf, "%.0f FPS", snap.fps);
+    if (now_s - gen_s >= 1.0) {   // frame generation's pictures reach the screen beside the real frames: the shown rate first (what the eye
+                                  // gets), then the real rate (what input and the frame time below follow)
+        const uint64_t n = generated_shown_total();
+        gen_fps = gen_s > 0 ? static_cast<double>(n - gen_n) / (now_s - gen_s) : 0.0;
+        gen_n = n;
+        gen_s = now_s;
+    }
+    if (snap.valid && gen_fps >= 1.0) std::snprintf(buf, sizeof buf, "%.0f FPS  %.0f real", snap.fps + gen_fps, snap.fps);
+    else if (snap.valid) std::snprintf(buf, sizeof buf, "%.0f FPS", snap.fps);
     else std::snprintf(buf, sizeof buf, "-- FPS");
     counter_lines[counter_n++] = buf;
     if (detail >= 1) {

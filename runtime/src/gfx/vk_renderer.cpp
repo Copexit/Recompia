@@ -16,6 +16,7 @@
 
 #include "nxrt/config.h"
 #include "extras/dlssg.h"
+#include "extras/framegen.h"
 #include "nxrt/extras.h"
 #include "nxrt/frame_limiter.h"
 #include "nxrt/ftrace.h"
@@ -30,41 +31,13 @@
 #include "nxrt/platform_facts.h"
 #include "extras/hdr_math.h"
 #include "extras/win_display.h"
+#include "vk_barrier.h"
+#include "frame_pacer.h"
 #include "vk_gauges.h"
 
 namespace nxrt::gfx {
 namespace {
 constexpr const char* kTag = "gfx";
-
-struct ImageState {   // a barrier helper description
-    VkImageLayout layout;
-    VkPipelineStageFlags2 stage;
-    VkAccessFlags2 access;
-};
-
-void barrier(VkCommandBuffer cmd, VkImage img, const ImageState& from, const ImageState& to) {
-    VkImageMemoryBarrier2 b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
-    b.srcStageMask = from.stage;
-    b.srcAccessMask = from.access;
-    b.dstStageMask = to.stage;
-    b.dstAccessMask = to.access;
-    b.oldLayout = from.layout;
-    b.newLayout = to.layout;
-    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    b.image = img;
-    b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    VkDependencyInfo di = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
-    di.imageMemoryBarrierCount = 1;
-    di.pImageMemoryBarriers = &b;
-    vkCmdPipelineBarrier2(cmd, &di);
-}
-
-const ImageState kUndefined = {VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0};   // the acquire semaphore is waited at this stage: the layout change comes after it
-const ImageState kColorAtt = {VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                              VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT};
-const ImageState kTransferSrc = {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT};
-const ImageState kPresent = {VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_NONE, 0};
-
 }  // namespace
 
 // ---- names ------------------------------------------------------------------------------------------------------------
@@ -221,6 +194,9 @@ struct Renderer::Impl {
     struct Slot {
         VkCommandPool pool = VK_NULL_HANDLE;
         VkCommandBuffer cmd = VK_NULL_HANDLE;
+        VkCommandBuffer early = VK_NULL_HANDLE;   // Renderer::early_cmd, from pool on first use; reset with it in begin_frame
+        bool early_open = false;                  // early begun and not yet ended
+        bool early_recorded = false;              // early begun in this frame: end_frame submits it
         VkFence fence = VK_NULL_HANDLE;
         VkSemaphore acquire = VK_NULL_HANDLE;
         VkQueryPool queries = VK_NULL_HANDLE;
@@ -290,6 +266,21 @@ struct Renderer::Impl {
         if (probe_th.joinable()) { probe_stop.store(true); probe_th.join(); }
         if (probe_sem) { vkDestroySemaphore(vk(), probe_sem, nullptr); vk_gauge_semaphores().sub(1); probe_sem = VK_NULL_HANDLE; }
     }
+
+    // Our frame generation (begin_extra, extras/framegen.h; frame_pacer.h shows the generated frames)
+    struct XItem {
+        uint32_t slot = 0;
+        VkSwapchainKHR sc = VK_NULL_HANDLE;
+        uint64_t value = 0;                   // the real frame's FramePacer::real_timeline value (0: none)
+    };
+    bool x_on = false;
+    FramePacer pacer;
+    bool x_open = false;                      // render thread: an extra was begun in this frame
+    FramePacer::Begun x_begun;
+    XItem x_item;
+    FrameInfo x_info;
+    uint64_t x_prev = 0;                      // render thread: the value whose generated frame the next real present waits for (0: none)
+    std::function<void(const FrameInfo&)> overlay_again;
 
     // Present waiter (present_timing.h, with VK_KHR_present_wait): every present of a recorded frame carries a present id; this thread waits
     // for each in turn and reports when it reached the screen (f). It waits in steps of 8 ms holding pw_wait_mu, which recreate() and
@@ -527,6 +518,7 @@ struct Renderer::Impl {
     }
 
     bool recreate(uint32_t want_w, uint32_t want_h, const char* why) {
+        pacer.drain();
         dev->wait_idle();
         if (dev->device_lost()) return false;
         if (headless) {
@@ -574,7 +566,9 @@ struct Renderer::Impl {
         vkGetPhysicalDeviceSurfacePresentModesKHR(pd, surf, &n, nullptr);
         supported_modes.assign(n, VK_PRESENT_MODE_FIFO_KHR);
         vkGetPhysicalDeviceSurfacePresentModesKHR(pd, surf, &n, supported_modes.data());
-        active = resolve(extras::dlssg::ready() ? PresentMode::Immediate : requested);
+        // our frame generation needs FIFO: in mailbox (Android: an async buffer queue) the real frame queued right after a generated one
+        // replaces it before it is shown
+        active = resolve(extras::dlssg::ready() ? PresentMode::Immediate : x_on ? PresentMode::Fifo : requested);
 
         vkGetPhysicalDeviceSurfaceFormatsKHR(pd, surf, &n, nullptr);
         std::vector<VkSurfaceFormatKHR> fmts(n);
@@ -603,6 +597,10 @@ struct Renderer::Impl {
         VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         capture_supported = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
         if (capture_supported) usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        const bool x_copy_ok = x_on && (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);   // frame generation copies its picture in
+        pacer.set_copy_ok(x_copy_ok);
+        if (x_copy_ok) usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        else if (x_on) NXLOG_W(kTag, "frame generation: the swapchain images cannot be copied into: no generated frames");
         {   // the swapchain format goes through the same check as every image
             ImageDesc id;
             id.format = chosen.format;
@@ -655,6 +653,8 @@ struct Renderer::Impl {
         }
 
         uint32_t images = std::max(caps.minImageCount + (active == PresentMode::Mailbox ? 1u : 0u), desc.frames_in_flight + 1);
+        if (x_on) images += 3;   // frame generation (FIFO): generated frames queued for the display and one being filled, beside the real frames'
+
         if (caps.maxImageCount) images = std::min(images, caps.maxImageCount);
 
         VkSwapchainKHR old = swapchain;
@@ -786,6 +786,7 @@ struct Renderer::Impl {
     // The window got a new native surface (Android, back from the background): the swapchain belongs to the abandoned one, so it goes
     // first, then the device makes a surface for the new window and the next recreate builds a swapchain there.
     void replace_surface() {
+        pacer.drain();
         surface_gen = platform::surface_generation();
         dev->wait_idle();
         pw_set_live(VK_NULL_HANDLE);
@@ -803,7 +804,9 @@ struct Renderer::Impl {
     }
 
     void destroy_all() {
+        pacer.drain();
         dev->wait_idle();
+        pacer.stop();
         pw_stop_join();
         probe_stop_join();
         for (auto& s : slots) {
@@ -814,6 +817,7 @@ struct Renderer::Impl {
                 vkDestroyCommandPool(vk(), s.pool, nullptr);
                 vk_gauge_command_pools().sub(1);
                 if (s.cmd) vk_gauge_command_buffers().sub(1);
+                if (s.early) vk_gauge_command_buffers().sub(1);
             }
         }
         slots.clear();
@@ -845,6 +849,13 @@ std::unique_ptr<Renderer> Renderer::create(Device& dev, const RendererDesc& desc
     if (!s.create_slots()) {
         if (error) *error = "could not create the frame slots";
         return nullptr;
+    }
+    s.x_on = !s.headless && extras::framegen::wanted();
+    if (s.x_on && !s.pacer.start(*s.dev, [&s](uint32_t idx) { return FramePacer::Shown{s.targets[idx].image, s.targets[idx].render_done}; },
+                                         extras::framegen::interpolated())) {
+        NXLOG_E(kTag, "frame generation: its frame slots could not be made: off");
+        s.pacer.stop();
+        s.x_on = false;
     }
     int pw = static_cast<int>(s.headless_w), ph = static_cast<int>(s.headless_h);
     if (!s.headless) platform::pixel_size(&pw, &ph);
@@ -914,7 +925,11 @@ bool Renderer::begin_frame(FrameInfo* out) {
     if (s.headless) {
         idx = static_cast<uint32_t>(s.frame_number % s.targets.size());
     } else {
-        r = vkAcquireNextImageKHR(s.vk(), s.swapchain, UINT64_MAX, slot.acquire, VK_NULL_HANDLE, &idx);
+        {   // frame generation's pacer acquires on the same swapchain (FramePacer::acquire_mutex)
+            std::unique_lock<std::mutex> al(s.pacer.acquire_mutex(), std::defer_lock);
+            if (s.x_on) al.lock();
+            r = vkAcquireNextImageKHR(s.vk(), s.swapchain, UINT64_MAX, slot.acquire, VK_NULL_HANDLE, &idx);
+        }
         s.dev->note_result(r, "vkAcquireNextImageKHR");
         if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) {
             s.mark_dirty(r == VK_ERROR_SURFACE_LOST_KHR ? "acquire: surface lost" : "acquire: out of date");
@@ -936,6 +951,7 @@ bool Renderer::begin_frame(FrameInfo* out) {
     }
     vkResetFences(s.vk(), 1, &slot.fence);
     vkResetCommandPool(s.vk(), slot.pool, 0);
+    slot.early_open = slot.early_recorded = false;   // (a frame cut short by a lost device left them set)
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(slot.cmd, &bi);
@@ -964,6 +980,12 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
     Impl::Slot& slot = s.slots[s.cur_slot];
     Impl::Target& t = s.targets[s.cur_image];
     if (s.overlay) s.overlay(s.info);
+    const bool x_here = s.x_open;
+    s.x_open = false;
+    if (x_here) {   // the generated frame begun in this frame (begin_extra): the overlay on it too, then ready to present
+        if (s.overlay_again) s.overlay_again(s.x_info);
+        s.pacer.finish(s.x_begun);
+    }
 
     const bool capturing = s.cap_pending.load(std::memory_order_acquire) && (s.headless || s.capture_supported);
     Buffer cap;
@@ -1012,6 +1034,17 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
         slot.ts_pending = true;
     }
     vkEndCommandBuffer(slot.cmd);
+    // frame generation (Renderer::early_cmd): early_n command buffers ahead of the frame's own, in a VkSubmitInfo2 of their own that waits for
+    // nothing and signals the pacer's early timeline: the prefix (unless split: then in pre, ahead of it) and the early command buffer.
+    // Same queue, same vkQueueSubmit2: the frame's command buffer still follows them in submission order (its barriers see their work),
+    // and the slot's fence covers every batch of the call. No frame generation: early_n = 0.
+    const VkSemaphore early_tl = s.headless ? VK_NULL_HANDLE : s.pacer.early_timeline();
+    if (slot.early_open) {
+        vkEndCommandBuffer(slot.early);
+        slot.early_open = false;
+    }
+    const bool early_cb = slot.early_recorded;   // (the pacer stopped since: still submitted, in the frame's batch, ahead of its command buffer)
+    slot.early_recorded = false;
 
     VkSemaphoreSubmitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
     wait.semaphore = slot.acquire;
@@ -1019,13 +1052,14 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
     VkSemaphoreSubmitInfo signal = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
     signal.semaphore = t.render_done;
     signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    std::vector<VkCommandBufferSubmitInfo> cbs(prefix ? prefix->count + 1 : 1, VkCommandBufferSubmitInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO});
+    std::vector<VkCommandBufferSubmitInfo> cbs((prefix ? prefix->count + 1 : 1) + (early_cb ? 1 : 0), VkCommandBufferSubmitInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO});
     for (uint32_t i = 0; prefix && i < prefix->count; i++) cbs[i].commandBuffer = prefix->cmds[i];
+    if (early_cb) cbs[cbs.size() - 2].commandBuffer = slot.early;
     cbs.back().commandBuffer = slot.cmd;
     VkSubmitInfo2 si = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
     si.commandBufferInfoCount = static_cast<uint32_t>(cbs.size());
     si.pCommandBufferInfos = cbs.data();
-    VkSemaphoreSubmitInfo signals[3] = {};
+    VkSemaphoreSubmitInfo signals[5] = {};   // render_done, prefix timeline, probe, real_timeline, early_timeline
     if (!s.headless) {
         si.waitSemaphoreInfoCount = 1;
         si.pWaitSemaphoreInfos = &wait;
@@ -1034,6 +1068,16 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
     // split prefix ([nvn] one_submit = split): its command buffers get a VkSubmitInfo2 of their own, first in the same call, which signals
     // the timeline and does not wait for the swapchain image; the frame's own command buffer keeps the acquire wait and render_done.
     const uint32_t split_n = prefix && prefix->split ? prefix->count : 0;
+    // frame generation: everything between the split prefix and the frame's command buffer (no early command buffer this frame and no prefix
+    // left: the early value is signalled with the frame's end instead, see below)
+    const uint32_t early_n = early_tl ? static_cast<uint32_t>(cbs.size()) - 1 - split_n : 0;
+    VkSemaphoreSubmitInfo early_sig = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
+    if (early_tl) {
+        early_sig.semaphore = early_tl;
+        early_sig.value = s.frame_number + 1;   // the real_timeline value of this frame (FramePacer::Item::value)
+        early_sig.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        if (!early_n) signals[si.signalSemaphoreInfoCount++] = early_sig;   // every value is signalled: a generated frame may wait for it
+    }
     VkSemaphoreSubmitInfo pre_sig = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
     if (prefix && prefix->timeline) {
         VkSemaphoreSubmitInfo& tl = split_n ? pre_sig : signals[si.signalSemaphoreInfoCount++];
@@ -1073,11 +1117,24 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
     // thread after this function has returned (the caller drains the queue before the next begin_frame, so the frame slot, its fence and
     // the swapchain are not touched by both threads at once). A screenshot frame drains the queue at once: its copy is read back below.
     // Off (no queue): the job runs right here, as before.
+    if (!s.headless && s.pacer.real_timeline()) {   // frame generation: the pacer waits for this frame's end, and the generated frame after it on the GPU
+        VkSemaphoreSubmitInfo& xs = signals[si.signalSemaphoreInfoCount++];
+        xs = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
+        xs.semaphore = s.pacer.real_timeline();
+        xs.value = s.frame_number + 1;
+        xs.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+    }
+    const Impl::XItem xit = x_here ? s.x_item : Impl::XItem{};
+    // the generated frame after the previous real frame goes out before this one; interpolated: the one recorded with this frame (halfway
+    // between the previous real frame and this one) goes out first, this present right behind it
+    static const bool x_interp = extras::framegen::interpolated();
+    const uint64_t xwait = x_interp ? (x_here ? s.x_item.value : 0) : s.x_prev;
+    s.x_prev = x_here ? s.x_item.value : 0;
     const uint32_t generation_id = s.latency ? s.latency->present_sim_id() : 0;
     auto job = [&s, generation_id, cbs = std::move(cbs), si, wait, sigs = std::vector<VkSemaphoreSubmitInfo>(signals, signals + si.signalSemaphoreInfoCount),
-                fence = slot.fence, render_done = t.render_done, swapchain = s.swapchain, image = s.cur_image, present_id, probe_value, split_n, pre_sig,
-                pt_frame, pw_wait, pw2_sc = s.pw2, fifo = s.active == PresentMode::Fifo, after = prefix ? prefix->after_submit : std::function<void(bool)>{}, prefix_sync = s.submit_queue ? nullptr : prefix]() mutable {
-        VkSubmitInfo2 subs[2] = {};
+                fence = slot.fence, render_done = t.render_done, swapchain = s.swapchain, image = s.cur_image, present_id, probe_value, split_n, pre_sig, early_n, early_sig,
+                pt_frame, pw_wait, pw2_sc = s.pw2, xit, xwait, fifo = s.active == PresentMode::Fifo, after = prefix ? prefix->after_submit : std::function<void(bool)>{}, prefix_sync = s.submit_queue ? nullptr : prefix]() mutable {
+        VkSubmitInfo2 subs[3] = {};
         uint32_t nsub = 0;
         if (split_n) {
             VkSubmitInfo2& pre = subs[nsub++];
@@ -1087,10 +1144,18 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
             pre.signalSemaphoreInfoCount = pre_sig.semaphore ? 1u : 0u;
             pre.pSignalSemaphoreInfos = pre_sig.semaphore ? &pre_sig : nullptr;
         }
+        if (early_n) {
+            VkSubmitInfo2& ea = subs[nsub++];
+            ea = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+            ea.commandBufferInfoCount = early_n;
+            ea.pCommandBufferInfos = cbs.data() + split_n;
+            ea.signalSemaphoreInfoCount = 1;
+            ea.pSignalSemaphoreInfos = &early_sig;
+        }
         VkSubmitInfo2& sub = subs[nsub++];
         sub = si;
-        sub.commandBufferInfoCount = static_cast<uint32_t>(cbs.size()) - split_n;
-        sub.pCommandBufferInfos = cbs.data() + split_n;
+        sub.commandBufferInfoCount = static_cast<uint32_t>(cbs.size()) - split_n - early_n;
+        sub.pCommandBufferInfos = cbs.data() + split_n + early_n;
         sub.pWaitSemaphoreInfos = sub.waitSemaphoreInfoCount ? &wait : nullptr;
         sub.pSignalSemaphoreInfos = sigs.data();
         bool ok = false;
@@ -1117,6 +1182,18 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
                 pid.swapchainCount = 1;
                 pid.pPresentIds = &present_id;
                 pi.pNext = &pid;
+            }
+            // frame generation: the real present's id (its value: the pacer reads when it was shown) and, in Smooth, its display time
+            // half a real interval after the generated frame (FramePacer::real_present_at)
+            VkPresentTimeGOOGLE ptime = {};
+            VkPresentTimesInfoGOOGLE ptimes = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE};
+            if (const uint64_t id = !s.dev->features().display_timing ? 0 : x_interp ? xwait : xit.value) {
+                ptime.presentID = static_cast<uint32_t>(id) & 0x7fffffffu;
+                ptime.desiredPresentTime = x_interp ? s.pacer.real_present_at(xwait) : 0;
+                ptimes.swapchainCount = 1;
+                ptimes.pTimes = &ptime;
+                ptimes.pNext = pi.pNext;
+                pi.pNext = &ptimes;
             }
             const uint64_t ft0 = ft::on() ? ft::now_ns() : 0;
             if (pt_frame) q0 = FrameLimiter::now_ns();
@@ -1154,18 +1231,22 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
             ok = r == VK_SUCCESS;
             if (prefix_sync) prefix_sync->submitted = ok;
             if (after) after(ok);
-            if (ok && !s.headless && !hold_until) queue_present();
+            if (ok && !s.headless && !hold_until && !xwait) queue_present();
         }
-        if (ok && !s.headless && hold_until) {
+        const bool x_first = x_interp && xit.value;   // queued before this present waits for it
+        if (x_first) s.pacer.push(xit.slot, xit.sc, xit.value, ok);
+        if (ok && !s.headless && (hold_until || xwait)) {
             const uint64_t h0 = FrameLimiter::now_ns();
-            {
+            if (hold_until) {
                 NXFT("present.hold");
                 FrameLimiter::sleep_until(hold_until);
             }
+            s.pacer.wait(xwait);
             held = FrameLimiter::now_ns() - h0;
             std::lock_guard<std::mutex> lk(s.dev->queue_mutex());
             queue_present();
         }
+        if (xit.value && !x_first) s.pacer.push(xit.slot, xit.sc, xit.value, presented);
         if (presented && pt_frame) {
             extras::present_timing_queue_present(pt_frame, held, q0, q1);
             if (pw_wait) s.pw_push(swapchain, present_id, pt_frame);
@@ -1251,6 +1332,44 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
 }
 
 void Renderer::set_overlay_hook(std::function<void(const FrameInfo&)> hook) { impl_->overlay = std::move(hook); }
+void Renderer::set_overlay_again_hook(std::function<void(const FrameInfo&)> hook) { impl_->overlay_again = std::move(hook); }
+bool Renderer::extra_frames() const { return impl_->x_on; }
+void Renderer::drain_extras() { impl_->pacer.drain_gpu(); }
+
+VkCommandBuffer Renderer::early_cmd() {
+    Impl& s = *impl_;
+    if (!s.in_frame || s.headless || !s.pacer.early_timeline()) return VK_NULL_HANDLE;
+    Impl::Slot& slot = s.slots[s.cur_slot];
+    if (slot.early_open) return slot.early;
+    if (!slot.early) {   // from the slot's pool: freed with it, reset with it in begin_frame (after the slot's fence)
+        VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        ai.commandPool = slot.pool;
+        ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        ai.commandBufferCount = 1;
+        if (vkAllocateCommandBuffers(s.vk(), &ai, &slot.early) != VK_SUCCESS) {
+            slot.early = VK_NULL_HANDLE;
+            return VK_NULL_HANDLE;
+        }
+        vk_gauge_command_buffers().add(1);
+    }
+    VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if (vkBeginCommandBuffer(slot.early, &bi) != VK_SUCCESS) return VK_NULL_HANDLE;
+    slot.early_open = slot.early_recorded = true;
+    return slot.early;
+}
+
+bool Renderer::begin_extra(FrameInfo* out) {
+    Impl& s = *impl_;
+    if (!s.x_on || !s.in_frame || s.x_open || s.headless || s.dev->device_lost() || !s.swapchain || s.dirty) return false;
+    if (!s.pacer.begin(s.format, s.extent, &s.x_begun)) return false;
+    const FramePacer::Begun& b = s.x_begun;
+    s.x_item = Impl::XItem{b.slot, s.swapchain, s.frame_number + 1};
+    s.x_info = FrameInfo{b.cmd, b.image, b.view, s.format, s.extent, s.desc.frames_in_flight + b.slot, 0, s.frame_number, s.kind != extras::OutputKind::Sdr8};
+    s.x_open = true;
+    if (out) *out = s.x_info;
+    return true;
+}
 void Renderer::set_submit_queue(std::function<void(std::function<void()>)> q, std::function<void()> drain) {
     impl_->submit_queue = std::move(q);
     impl_->submit_drain = std::move(drain);
