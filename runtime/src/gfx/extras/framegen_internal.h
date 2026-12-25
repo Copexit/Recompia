@@ -17,6 +17,9 @@ constexpr const char* kTag = "framegen";
 // a frame's images: written by frame n, read by its generated frame and (its HUD-less copy and nearness) by the next one's; n + 4
 // writes them again. The generated frames run on another queue, so a set is written only once the generated frame that last read it is
 // done on the GPU (Set::read_by, checked when the write is recorded); with 4 sets that one finished two real frames earlier in normal play.
+// Not 3: set n's last reader is generated frame n + 1 (through `before`), and with 3 frames in flight the CPU records frame n + 3 while
+// the GPU can still draw real frame n + 1; Fast submits generated frame n + 1 only half a frame after that one ends. The write would be
+// skipped (no generated frame) in most frames of GPU-bound play; a fourth set (72-80 MB at a 2160x1856 screen) keeps it skip-free.
 constexpr uint32_t kSets = 4;
 constexpr uint32_t kRing = 8;   // descriptor sets per pass (frames in flight <= 3)
 
