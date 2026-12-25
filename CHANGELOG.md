@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.7 (build D: Drake Hotfix a7)
+
+**Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.26.5 or 0.26.6, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds and finished shaders are kept, and no shader is translated again.
+
+**Co-op:** everybody in a co-op world needs 0.26.7, servers too: it cannot play together with older versions. If **Recompia: Co-op** shows **Update co-op**, press it once (always the case if you skipped 0.26.6).
+
+### Co-op
+- Fixed the main story stopping at "sit on the chair" in co-op (#1526). Sitting down now counts, whoever does it, and Professor Tangrowth goes on. If your world is stuck there, stand up and sit on the chair once more.
+
 ## 0.26.6 (build D: Domovoi Hotfix a6)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.26.5 and only play single player, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds and finished shaders are kept, and no shader is translated again.

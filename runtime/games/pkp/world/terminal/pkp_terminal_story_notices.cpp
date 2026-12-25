@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 
 #include "core/pkp_guest.h"
 #include "core/pkp_layout.h"
@@ -53,6 +54,7 @@ bool told_just_now(uint32_t move, uint32_t what, uint32_t id) {
 }
 
 Use g_use;
+thread_local std::optional<uint32_t> g_grant;   // the cell of the object whose Grant this thread is in
 thread_local uint16_t g_hitter = 0;   // the actor id of who hit the cell this thread is at (cell_hit); hits come on several threads
 
 // The actor behind an attacker, the player for a player's hit.
@@ -140,6 +142,25 @@ void forward(::Ctx* c, uint64_t base) {
     } else if (kind == static_cast<uint32_t>(StoryNoticeKind::AbilityHit)) {
         touched(c, base, story);
     }
+}
+
+Grant::Grant(uint32_t cell) { g_grant = cell; }
+Grant::~Grant() { g_grant.reset(); }
+
+void in_grant(::Ctx* c, uint64_t base) {
+    if (!g_grant) return;
+    const uint64_t story = c->x[0];
+    uint32_t kind = 0;
+    const bool used = guest::read(story + L::kContentsNoticeKind, kind) && kind == static_cast<uint32_t>(StoryNoticeKind::Used) &&
+                      guest::ok(story + L::kUsedNoticeObject, 8);
+    NXLOG_I(proto::kTag, "story notice: kind %u (object %u of group %u) within the answer that gave the object at %08x: %s", kind,
+            used ? unsigned(guest::rd<uint16_t>(story + L::kUsedNoticeObject)) : 0u, used ? unsigned(guest::rd<uint16_t>(story + L::kUsedNoticeGroup)) : 0u,
+            *g_grant, used ? "this player's use, sent on" : "not sent");
+    if (used) forward(c, base);
+}
+
+void in_grant(const char* what, uint32_t id) {
+    if (g_grant) NXLOG_I(proto::kTag, "story notice: %s %u within the answer that gave the object at %08x: not sent", what, id, *g_grant);
 }
 
 void placed(const ::Ctx* c) {

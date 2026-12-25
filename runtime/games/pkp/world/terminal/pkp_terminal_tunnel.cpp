@@ -31,6 +31,7 @@
 #include "world/terminal/pkp_terminal_item_requests.h"
 #include "world/terminal/pkp_terminal_reply_wait.h"
 #include "world/terminal/pkp_terminal_story_drop.h"
+#include "world/terminal/pkp_terminal_story_notices.h"
 #include "world/terminal/pkp_terminal_tunnel_session.h"
 #include "world/terminal/pkp_terminal_ui_stores.h"
 #include "world/terminal/pkp_terminal_wall.h"
@@ -520,6 +521,7 @@ bool dispatch_one(::Ctx* c, const proto::NativeTunnel& pkt) {
     std::optional<bool> accepted;
     const bool item_reply = net_codec::is_item_reply(pkt.type_hash);
     std::optional<wall::OwnerScope> owner;
+    std::optional<story_notices::Grant> grant;   // the object this player asked for: the receiver may run its use
     std::optional<cells::ReceiveGate> gate;   // as in the game's own receive pump: what a receiver applies is not sent back
     auto before_recv = [&](uint64_t msg, std::string* why) -> bool {
         accepted = net_codec::reply_accepted(pkt.type_hash, msg);
@@ -527,6 +529,7 @@ bool dispatch_one(::Ctx* c, const proto::NativeTunnel& pkt) {
             const net_codec::ObjectRef object = *net_codec::object_of(pkt.type_hash, msg);
             item_requests::note_granted(object);
             story_drop::granted(object);
+            grant.emplace(object.cell);
         }
         if (pkt.type_hash == L::kStrengthResponse) {
             std::lock_guard lock(s.mu);
@@ -564,6 +567,7 @@ bool dispatch_one(::Ctx* c, const proto::NativeTunnel& pkt) {
         wall::TunnelResponseScope resp_scope;
         ok = net_codec::dispatch(c, s.base, pkt.type_hash, pkt.payload, before_recv, &res, &why);
         if (ok && item_reply) guest::call(c, s.base + L::kItemBarRefresh, 0, 0, 0, 0, 0, guest::scratch(c, 0x200));
+        grant.reset();
         gate.reset();
         owner.reset();
     }

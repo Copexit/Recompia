@@ -11,6 +11,19 @@ namespace nxrt::games::pkp::world::terminal::story_notices {
 
 // The notice the wall is about to cut: x0 the story, x1 the list of those who wait for it.
 void forward(::Ctx* c, uint64_t base);
+// The server gave this player the object they asked for, and the game's receiver runs. For a seat and some others the use itself runs in
+// there, among the server's answers the wall lets pass, so the wall asks in_grant for every notice and scene of that time.
+class Grant {
+public:
+    explicit Grant(uint32_t cell);
+    ~Grant();
+    Grant(const Grant&) = delete;
+    Grant& operator=(const Grant&) = delete;
+};
+// A notice the wall lets pass (arguments as for forward): within a Grant the player's own use is sent on. Nothing at any other time.
+void in_grant(::Ctx* c, uint64_t base);
+// The same for a scene and for "object placed", which no receiver is known to queue there: only logged.
+void in_grant(const char* what, uint32_t id);
 // This player's last use of an object that was sent on: when, 0 for never, and the number of the last message window at that moment.
 struct Use {
     uint64_t ns = 0;
