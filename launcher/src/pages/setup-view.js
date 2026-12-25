@@ -58,6 +58,7 @@ import {
   setFlowFlags,
   subscribeFlow,
   takePath,
+  takePaths,
 } from './setup-flow.js';
 
 /**
@@ -739,7 +740,7 @@ export function mountSetupView(host, ctx, opts = {}) {
 
   const offFlow = subscribeFlow(() => draw());
   const offStore = store.subscribe((s, why) => {
-    if (why === 'drop' && s.dropped?.length) takePath(s.dropped[0]);
+    if (why === 'drop' && s.dropped?.length) takePaths(s.dropped);
     if (why === 'app' && SETUP_KINDS.has(s.app?.readiness?.kind)) refreshPreflight(false);
     draw();
   });

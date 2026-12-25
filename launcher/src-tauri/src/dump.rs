@@ -2,7 +2,8 @@
 //! Validates a decrypted game dump folder. Read-only: nothing here writes to the dump.
 //!
 //! Expected layout: `<dump>/base/{exefs,romfs}` and `<dump>/updates/<version>/{exefs,romfs}`.
-//! The highest valid update is used; with none, the base. A folder that holds `exefs/` and `romfs/` directly
+//! The newest game version this release supports is used, whichever folder holds it (a 3.0.0 base beside an old 2.0.1 update: 3.0.0);
+//! of two folders with the same version, the highest update, then the base. A folder that holds `exefs/` and `romfs/` directly
 //! (an `updates/<version>` picked by hand, or a flattened dump) works too, and so does picking `exefs/` itself.
 //! Text-mode FTP copies (CRLF-mangled NSOs) and older game versions get their own message.
 //! The romfs must hold at least the files and bytes of the supported version (`dump_hashes.json` "romfs"): an update dumped without
@@ -73,6 +74,8 @@ pub struct DumpReport {
     pub aoc: Vec<String>,
     /// The id of the supported build `chosen` is ("300", "201", the `dump_hashes.json` ids); empty without a chosen candidate or without that file.
     pub build: String,
+    /// The game packages (.nup, .nx) in a folder that has no usable game files itself: the page unpacks the best of them.
+    pub packages: Vec<String>,
 }
 
 /// The add-ons in an add-on folder: its subfolders named by a 16-digit hex id that hold a `romfs/` folder (upper case, sorted).
@@ -156,6 +159,25 @@ pub(crate) fn supported() -> Option<Vec<Build>> {
     parse_builds(&fs::read_to_string(p).ok()?)
 }
 
+/// Where a main build ID stands among the supported builds (`ids`, the main one first): the lowest is the one to use. A build that is not
+/// one of them ranks last.
+pub(crate) fn build_rank(bid: Option<&str>, ids: &[String]) -> usize {
+    ids.iter().position(|id| Some(id.as_str()) == bid).unwrap_or(ids.len())
+}
+
+/// The game packages (.nup, .nx) directly in a folder, by name.
+pub(crate) fn packages_in(dir: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(dir)
+        .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| is_package(p) && p.is_file()).map(|p| fwd(&p)).collect())
+        .unwrap_or_default();
+    found.sort();
+    found
+}
+
+pub(crate) fn is_package(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("nup") || e.eq_ignore_ascii_case("nx"))
+}
+
 /// The romfs size of each supported build; empty without the file (no check).
 pub(crate) fn supported_romfs() -> Vec<RomfsNeed> {
     supported().map(|b| b.into_iter().map(|x| x.romfs).collect()).unwrap_or_default()
@@ -195,12 +217,20 @@ fn gb(b: u64) -> f64 {
 
 /// Build ID of a decrypted NSO (20 bytes at 0x40), lower-case hex; None if the file is missing, short or not an NSO.
 pub(crate) fn main_build_id(main: &Path) -> Option<String> {
-    let mut h = [0u8; 0x54];
+    let mut h = [0u8; NSO_ID_END];
     fs::File::open(main).ok()?.read_exact(&mut h).ok()?;
-    if &h[..4] != b"NSO0" {
+    build_id_in(&h)
+}
+
+/// Where the build ID ends in an NSO header.
+pub(crate) const NSO_ID_END: usize = 0x54;
+
+/// The build ID in the first bytes of an NSO.
+pub(crate) fn build_id_in(head: &[u8]) -> Option<String> {
+    if head.len() < NSO_ID_END || &head[..4] != b"NSO0" {
         return None;
     }
-    Some(h[0x40..0x54].iter().map(|b| format!("{:02x}", b)).collect())
+    Some(head[0x40..NSO_ID_END].iter().map(|b| format!("{:02x}", b)).collect())
 }
 
 /// How many bytes an NSO lacks against the segments its header lists (0 = complete); None if the header cannot be read.
@@ -387,6 +417,7 @@ fn scan_need(path: &str, want: Option<Vec<Build>>) -> DumpReport {
         aoc_dir: String::new(),
         aoc: Vec::new(),
         build: String::new(),
+        packages: Vec::new(),
     };
     if path.trim().is_empty() {
         report.errors.push("No folder chosen yet.".to_string());
@@ -407,6 +438,7 @@ fn scan_need(path: &str, want: Option<Vec<Build>>) -> DumpReport {
         None
     };
     if !base.is_dir() && !updates.is_dir() && direct.is_none() {
+        report.packages = packages_in(&root);
         report.errors.push(
             "This folder has no base/ or updates/ subfolder, and no exefs/ and romfs/ either. Pick the folder that contains them (for example Game_v3.0.0).".to_string(),
         );
@@ -438,10 +470,14 @@ fn scan_need(path: &str, want: Option<Vec<Build>>) -> DumpReport {
         report.candidates.push(check_candidate("base", "", &base, want, None));
     }
 
-    report.chosen = report.candidates.iter().find(|c| c.ok).cloned();
+    // the newest supported version; min_by_key keeps the first of equals, so the list's order decides between two of one version
+    let ids: Vec<String> = want.unwrap_or_default().iter().map(|b| b.main_build_id.clone()).collect();
+    let rank = |c: &&Candidate| build_rank(main_build_id(&Path::new(&c.exefs).join("main")).as_deref(), &ids);
+    report.chosen = report.candidates.iter().filter(|c| c.ok).min_by_key(rank).cloned();
     report.build = report.chosen.as_ref().map(|c| build_id_of(&c.exefs, want)).unwrap_or_default();
     (report.aoc_dir, report.aoc) = add_ons_near(&root);
     if report.chosen.is_none() {
+        report.packages = packages_in(&root);
         let failed = |pat: &str| report.candidates.iter().any(|c| c.checks.iter().any(|k| k.label.contains(pat) && !k.ok));
         let mut msg = String::new();
         let bad = |c: &Candidate, pat: &str| c.checks.iter().any(|k| k.label.starts_with(pat) && !k.ok);
@@ -531,6 +567,53 @@ mod build_tests {
         for d in [old, twin, new, game] {
             let _ = fs::remove_dir_all(d);
         }
+    }
+
+    /// A dump folder of several games: each is put below `root` at its relative path.
+    fn mixed(name: &str, parts: &[(&str, u8, usize)]) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("pkp-builds-mixed-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("updates")).unwrap();
+        for (i, (rel, id, files)) in parts.iter().enumerate() {
+            fs::rename(dump(&format!("{name}-{i}"), *id, *files), root.join(rel)).unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn the_newest_game_version_is_used_whichever_folder_holds_it() {
+        let pick = |root: &Path| scan_need(root.to_str().unwrap(), parse_builds(JSON));
+        // a 3.0.0 base with the update of the old version still beside it
+        let old_update = mixed("base300", &[("base", 0xaa, 2), ("updates/655360", 0xbb, 1)]);
+        let r = pick(&old_update);
+        assert_eq!((r.build.as_str(), r.chosen.unwrap().kind.as_str()), ("300", "base"));
+        // two updates, the older version under the higher number
+        let two = mixed("two", &[("updates/9", 0xbb, 1), ("updates/8", 0xaa, 2)]);
+        assert_eq!(pick(&two).chosen.unwrap().version, "8");
+        // an incomplete 3.0.0 never beats a complete 2.0.1
+        let short = mixed("short300", &[("base", 0xaa, 0), ("updates/655360", 0xbb, 1)]);
+        assert_eq!(pick(&short).build, "201");
+        // the same version twice: the update, as always
+        let same = mixed("same", &[("base", 0xaa, 2), ("updates/7", 0xaa, 2)]);
+        assert_eq!(pick(&same).chosen.unwrap().kind, "update");
+        for d in [old_update, two, short, same] {
+            let _ = fs::remove_dir_all(d);
+        }
+    }
+
+    #[test]
+    fn a_folder_of_packages_names_them() {
+        let root = std::env::temp_dir().join(format!("pkp-builds-packages-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("folder.nup")).unwrap();
+        for f in ["b.NUP", "a.nx", "dlc.nsp"] {
+            fs::write(root.join(f), "x").unwrap();
+        }
+        let r = scan_need(root.to_str().unwrap(), parse_builds(JSON));
+        let names: Vec<&str> = r.packages.iter().filter_map(|p| p.rsplit('/').next()).collect();
+        assert_eq!(names, ["a.nx", "b.NUP"]);
+        assert!(r.chosen.is_none());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

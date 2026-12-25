@@ -189,6 +189,12 @@ async function checkPath(path) {
   try {
     const report = await api.validateDump({ path });
     if (id !== flow.checkId) return;
+    // a folder with .nup/.nx files and no unpacked game: the newest game in them is unpacked
+    if (!report.chosen && report.packages?.length) {
+      clearTimeout(slow);
+      flow.checking = null;
+      return await takePackages(report.packages);
+    }
     flow.report = report;
     if (report.chosen) {
       if (isSetupRunning(store.state)) throw SETUP_BUSY();
@@ -229,6 +235,26 @@ async function unpackPackage(path) {
   if (dir) await checkPath(dir);
 }
 
+const nameOf = (path) => String(path).replace(/\\/g, '/').split('/').pop();
+
+/** Unpacks the package with the newest supported game version, and says which one when there were several. */
+async function takePackages(paths) {
+  if (paths.length < 2) return unpackPackage(paths[0]);
+  flow.error = null;
+  flow.checking = true;
+  notify();
+  let best;
+  try {
+    best = await api.bestPackage({ paths });
+  } catch (e) {
+    Object.assign(flow, { checking: null, error: errText(e), report: null, changing: false });
+    notify();
+    return;
+  }
+  toast(t('Using {name}: it has the newest game version of the {count} files.', { name: nameOf(best), count: paths.length }));
+  return unpackPackage(best);
+}
+
 /** Unpacks DLC from a decrypted .nsp next to the game and re-validates the current dump if any. */
 async function addDlc(path) {
   try {
@@ -257,6 +283,22 @@ export function takePath(path) {
   if (s.unpack) return toast(t('Game files are being unpacked.'), 'error');
   if (/\.nsp$/i.test(p)) return addDlc(p);
   return /\.(nup|nx)$/i.test(p) ? unpackPackage(p) : checkPath(p);
+}
+
+/** Several dropped files at once: the newest game among the packages, and every DLC file after it. */
+export async function takePaths(paths) {
+  const all = (paths ?? []).map((p) => String(p ?? '').trim()).filter(Boolean);
+  if (all.length < 2) return takePath(all[0]);
+  const s = store.state;
+  if (isSetupRunning(s)) return toast(SETUP_BUSY(), 'error');
+  if (s.update) return toast(t('The launcher is updating.'), 'error');
+  if (s.unpack) return toast(t('Game files are being unpacked.'), 'error');
+  const dlc = all.filter((p) => /\.nsp$/i.test(p));
+  const packages = all.filter((p) => /\.(nup|nx)$/i.test(p));
+  const folder = all.find((p) => !dlc.includes(p) && !packages.includes(p));
+  if (packages.length) await takePackages(packages);
+  else if (folder) await checkPath(folder);
+  for (const p of dlc) await addDlc(p);
 }
 
 async function pickWith(command, args) {

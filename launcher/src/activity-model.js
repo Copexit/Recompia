@@ -3,7 +3,7 @@
 // No DOM and no Tauri imports, so Node can run it directly (scripts/test-activity-model.mjs).
 import { language, num, t } from './i18n.js';
 import { fromBackend } from './backend-text.js';
-import { canCancelUpdate, gamePhase, needsFinish, setupStepOf, setupStepText } from './action.js';
+import { canCancelUpdate, gamePhase, memoryText, needsFinish, setupStepOf, setupStepText } from './action.js';
 import { busy as zonithBusy, playable as zonithPlayable, updateAction as zonithUpdateAction } from './zonith-model.js';
 import { crestTask, playable as crestPlayable, preparing as crestPreparing } from './crest-model.js';
 
@@ -145,6 +145,24 @@ export function deriveRunningTasks(s, games = []) {
       short: ct.pct == null ? '' : `${ct.pct}%`,
       cancel: { id: 'cancel-crest', label: t('Cancel'), icon: 'x' },
       open: { gameId: 'crest', tab: 'overview' },
+    });
+  }
+
+  const world = s.coop?.status;
+  if (world?.running) {
+    const stopping = !!(world.stopping || s.coop.stopPending);
+    tasks.push({
+      id: 'recompia:world',
+      kind: 'server',
+      gameId: 'recompia',
+      gameName: recompiaName,
+      label: stopping ? t('Stopping...') : world.ready ? t('Your world is open') : t('Server starting'),
+      detail: world.saveFails ? t('The world is not being saved.') : worldNameFor(s.coop, world.worldDir),
+      pct: null,
+      short: '',
+      steady: world.ready && !stopping,   // open until it is stopped: no progress to show
+      cancel: stopping ? null : { id: 'stop-world', label: t('Stop server'), icon: 'x' },
+      open: { gameId: 'recompia', tab: 'overview', mode: 'coop' },
     });
   }
 
@@ -564,8 +582,8 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
           gameId: 'recompia',
           gameName: gName('recompia', 'Recompia'),
           tone: 'error',
-          title: t('The game stopped unexpectedly'),
-          detail: fromBackend(s.game.message) || '',
+          title: s.game.cause === 'memory' ? t('Not enough memory to start the game') : t('The game stopped unexpectedly'),
+          detail: s.game.cause === 'memory' ? memoryText() : fromBackend(s.game.message) || '',
           action: logFile
             ? { id: 'show-game-log', label: t('Show log'), icon: 'file-text', payload: { file: logFile } }
             : { id: 'open-game', label: t('Open'), icon: 'chevron-right', payload: { gameId: 'recompia' } },
@@ -584,7 +602,7 @@ export function createActivityTracker({ now = () => Date.now(), games = () => []
         tone: 'error',
         title: t('Could not start the game'),
         detail: s.playError,
-        action: { id: 'play-recompia', label: t('Try again'), icon: 'play' },
+        action: { id: 'play-recompia', label: t('Try again'), icon: 'play', payload: { solo: true } },
       });
     }
     prev.playError = s.playError ?? null;

@@ -25,7 +25,17 @@ function defaultMinimize() {
 }
 
 /** Builds the close-confirmation dialog copy for the active Rust reasons. */
-export function closePrompt(reasons = []) {
+export function closePrompt(reasons = [], { finishing = false } = {}) {
+  // the game has ended and only its backup and shaders are left: seconds, after which Rust closes the window without an answer
+  if (finishing && reasons.length === 1 && reasons[0] === 'game') {
+    return {
+      title: t('Finishing up'),
+      lines: [t('Your save is being backed up. Dittobyte closes by itself when that is done.')],
+      ok: t('Close anyway'),
+      cancel: t('Keep open'),
+      minimise: '',
+    };
+  }
   const seen = new Set();
   const lines = [];
   for (const r of reasons) {
@@ -46,9 +56,10 @@ export function closePrompt(reasons = []) {
 
 /**
  * Listens for Rust's "close-requested" event, immediately acknowledges it so Rust knows the page is responsive,
- * asks once with "Keep open" as the default, and replies with "close-answer".
+ * asks once with "Keep open" as the default, and replies with "close-answer". Rust closes the window by itself when the work the
+ * question is about ends before it is answered.
  */
-export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confirm = uiConfirm, minimize = defaultMinimize } = {}) {
+export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confirm = uiConfirm, minimize = defaultMinimize, finishing = () => false } = {}) {
   let asking = false;
   let currentId = 0;
 
@@ -70,7 +81,7 @@ export function startCloseGuard({ listen = tauriListen, emit = tauriEmit, confir
     let shouldClose = false;
     let shouldMinimize = false;
     try {
-      const p = closePrompt(reasons);
+      const p = closePrompt(reasons, { finishing: finishing() });
       shouldClose = await confirm({
         title: p.title,
         body: p.lines.length === 1 ? p.lines[0] : '',

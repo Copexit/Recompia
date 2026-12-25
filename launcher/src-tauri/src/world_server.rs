@@ -115,6 +115,8 @@ pub struct ServerStatus {
     pub log_tail: Vec<String>,
     /// Per profile: its last game client, when that ended abnormally or right after launch. Oldest first.
     pub client_exits: Vec<ClientExit>,
+    /// The profiles whose game client runs now.
+    pub running_clients: Vec<String>,
     /// Outcome of bringing an already-imported world's photo album to this PC on server start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub album: Option<&'static str>,
@@ -148,6 +150,9 @@ fn client_exit_is_failure(code: Option<i32>, run_secs: u64) -> bool {
 fn client_end_reason(lines: &[String]) -> &'static str {
     if lines.iter().any(|l| l.contains("graphics device lost")) {
         return "device_lost";
+    }
+    if lines.iter().any(|l| crate::play_run::says_out_of_memory(l)) {
+        return "memory";
     }
     let Some(end) = lines.iter().rposition(|l| l.contains("terminal: session ended (")) else {
         return "";
@@ -264,6 +269,11 @@ impl WorldServerState {
         if inner.running_clients.get(profile_id).copied() == Some(seq) {
             inner.running_clients.remove(profile_id);
         }
+    }
+
+    /// A co-op game runs, on any profile.
+    pub fn any_client_running(&self) -> bool {
+        !self.0.lock().unwrap().running_clients.is_empty()
     }
 
     pub fn is_client_running(&self, profile_id: &str) -> bool {
@@ -1065,6 +1075,8 @@ fn read_tail(path: &Path, max_lines: usize) -> Vec<String> {
 
 fn build_status(inner: &mut Inner, tail_lines: usize) -> ServerStatus {
     let n = if tail_lines == 0 { DEFAULT_TAIL_LINES } else { tail_lines.min(500) };
+    let mut clients: Vec<String> = inner.running_clients.keys().cloned().collect();
+    clients.sort();
     if let Some(srv) = inner.running.as_mut() {
         let tail = read_tail(&srv.log_path, n);
         if !srv.ready && (scan_log_for_ready(&srv.log_path, &mut srv.log_scan_pos) || log_has_ready_line(&tail)) {
@@ -1086,6 +1098,7 @@ fn build_status(inner: &mut Inner, tail_lines: usize) -> ServerStatus {
             relay_state: shown_relay_state(srv.relay_state, srv.started.elapsed().as_secs()),
             log_tail: tail,
             client_exits: inner.client_exits.clone(),
+            running_clients: clients.clone(),
             album: None,
         }
     } else {
@@ -1106,6 +1119,7 @@ fn build_status(inner: &mut Inner, tail_lines: usize) -> ServerStatus {
             relay_state: "",
             log_tail: tail,
             client_exits: inner.client_exits.clone(),
+            running_clients: clients.clone(),
             album: None,
         }
     }
@@ -1614,6 +1628,7 @@ mod tests {
         let why = |lines: &[&str]| client_end_reason(&lines.iter().map(|l| l.to_string()).collect::<Vec<_>>());
         assert_eq!(why(&["play: ending the process (pass): window closed"]), "");
         assert_eq!(why(&["gfx: graphics device lost in vkQueueSubmit2", "[1 I] world: something"]), "device_lost");
+        assert_eq!(why(&["[1 E] mem: Recompia could not reserve 10.4 GB of memory for the game: Windows' memory limit"]), "memory");
         assert_eq!(
             why(&[
                 "terminal: refused: refused (code 0x101 runtime build): this server runs another build",

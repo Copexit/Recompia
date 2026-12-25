@@ -91,7 +91,7 @@ export function detailsHtml(flow) {
       ${aoc.length ? `<p>${esc(t('Add-on content: {count} found', { count: aoc.length }))} (<span class="selectable">${aoc.map(esc).join(', ')}</span>)</p>` : ''}
       <p>${esc(t('Pick the folder that contains base/ or updates/ (or exefs/ and romfs/), for example Game_v3.0.0 — or choose a .nup or .nx file.'))}</p>
       <pre class="setup-tree selectable">${esc(LAYOUT)}</pre>
-      <p>${esc(t('The files must already be decrypted. The highest valid update is used, otherwise the base game.'))}</p>
+      <p>${esc(t('The files must already be decrypted. With several game versions in it, the newest one Recompia supports is used.'))}</p>
       <p>${esc(t('A .nup or .nx is unpacked once into nup_dump next to the game and needs the free space of the full game. Add-ons (DLC) in it are unpacked to nup_dump/aoc and found on their own.'))}</p>
       <p>${esc(t('The launcher only reads this folder and never writes to it (a .nup or .nx is unpacked into its own copy).'))}</p>
       <p>${esc(t("DLC comes as a decrypted .nsp: press Add DLC (or drop the file here) and its add-on is unpacked into the folder pkp.ini's aoc_dir names, aoc next to the game when it names none."))}</p>

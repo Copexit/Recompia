@@ -126,6 +126,7 @@ export function planRecovery({
   canSafeGraphics = false,
   prevBuild = null,
   needsCpuSetup = false,
+  cause = '',
 } = {}) {
   const cur = entry && typeof entry === 'object'
     ? { crashes: Math.max(0, Number(entry.crashes) || 0), tried: Array.isArray(entry.tried) ? entry.tried : [] }
@@ -176,7 +177,10 @@ export function planRecovery({
     }
   }
 
-  const main = steps.find((st) => !triedSet.has(st.id)) ?? null;
+  // out of memory: neither the mods nor the graphics settings are at fault, so starting again stays the first choice
+  const main = cause === 'memory'
+    ? steps[0]
+    : steps.find((st) => !triedSet.has(st.id)) ?? null;
   const others = main ? steps.filter((st) => st.id !== main.id) : steps;
   const streakNote = crashes >= 2
     ? t('Stopped {count} times in a row.', { count: crashes })

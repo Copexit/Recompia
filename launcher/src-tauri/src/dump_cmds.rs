@@ -65,6 +65,13 @@ pub async fn import_package(app: AppHandle, state: SetupArg<'_>, path: String) -
     Ok(dump::fwd(&res))
 }
 
+/// Of several game packages, the one to unpack: the newest game version this release runs (unpack.rs best_package).
+#[tauri::command]
+pub async fn best_package(paths: Vec<String>) -> Result<String, String> {
+    let paths: Vec<PathBuf> = paths.iter().map(|p| PathBuf::from(p.trim())).collect();
+    tauri::async_runtime::spawn_blocking(move || unpack::best_package(&paths)).await.map_err(|e| e.to_string())?.map(|p| dump::fwd(&p))
+}
+
 /// Unpacks the add-on (DLC) in a decrypted .nsp into the folder `[fs] aoc_dir` names (`<game folder>/aoc` when pkp.ini names none,
 /// which is then written there) and returns the add-on ids. The game lists them at its next start.
 #[tauri::command]

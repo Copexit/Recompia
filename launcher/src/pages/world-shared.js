@@ -1,6 +1,6 @@
 // Shared UI helpers, error/warning text formatters, banners and common event bindings for Co-op Worlds screens.
 import { api } from '../api.js';
-import { setupStepOf, setupStepText } from '../action.js';
+import { memoryText, setupStepOf, setupStepText } from '../action.js';
 import { fromBackend } from '../backend-text.js';
 import { t } from '../i18n.js';
 import { saveLogs } from '../log-bundle.js';
@@ -75,6 +75,7 @@ export function exitReasonText(reason) {
     case 'starting': return t('The server is still starting. Wait a moment, then join again.');
     case 'server_stopped': return t('The host stopped the server.');
     case 'lost': return t('The connection to the world was lost. Check your internet connection and ask whether the server still runs, then join again.');
+    case 'memory': return memoryText();
     case 'kicked': return t('The host removed you from the world.');
     case 'device_lost': return t('The graphics card stopped responding, so the game had to close. Join again. You come back where you were.');
     case 'house_not_loaded': return t('A house did not finish loading, so the game had to close. Join again.');

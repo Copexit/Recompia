@@ -15,6 +15,7 @@ import {
 } from './world-shared.js';
 
 const POLL_MS = 1500;
+const CLIENT_START_MS = 5000;
 const READY_WAIT_MS = 180000;
 const LAST_WORLD_KEY = 'recompia.coop.lastWorld';
 const NO_FILES = new Set(['no_files', 'bad_files', 'no_exe', 'no_runtime', 'mixed_release']);
@@ -31,6 +32,7 @@ const EMPTY_STATUS = () => ({
   relayState: '',
   logTail: [],
   clientExits: [],
+  runningClients: [],
 });
 
 function readLastWorld() {
@@ -56,6 +58,7 @@ const lastClientExitSeq = (st) => Math.max(0, ...(st?.clientExits ?? []).map((e)
 let loadPromise = null;
 let pollCount = 0;
 let pollTimer = null;
+let clientSeenAt = 0;       // a game client was just started: its status may not say so yet
 let stopRequested = false;
 let shownClientExit = 0;
 let setupWatcherBound = false;
@@ -102,6 +105,21 @@ function patch(partial) {
   const next = { ...current(), ...partial };
   store.patch({ coop: next }, 'coop');
   return next;
+}
+
+/** The co-op status matters while a co-op page is open, and on any page while a world is hosted or a co-op game runs. */
+function pollWanted() {
+  const c = current();
+  return pollCount > 0 || !!c.status?.running || !!c.status?.runningClients?.length || !!c.joiningWhenReady || Date.now() - clientSeenAt < CLIENT_START_MS;
+}
+
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    if (pollWanted()) return coopStore.refreshStatus();
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }, POLL_MS);
 }
 
 function bindSetupWatcher() {
@@ -175,6 +193,18 @@ export function lastPlayTarget(coop = current()) {
   if (first) return { kind: 'own', world: first };
   if (servers.length) return { kind: 'friend', entry: servers[0] };
   return null;
+}
+
+function clientStarted() {
+  clientSeenAt = Date.now();
+  startPolling();
+}
+
+/** The co-op game runs for the player who would join now. Another player's game on this PC does not stop them from joining. */
+export function coopGameRunning(coop) {
+  const running = coop?.status?.runningClients ?? [];
+  if (!running.length) return false;
+  return (coop.profiles?.length ?? 0) > 1 ? running.includes(coop.joinProfileId) : true;
 }
 
 export const coopStore = {
@@ -267,20 +297,8 @@ export const coopStore = {
 
   acquirePoll() {
     pollCount += 1;
-    if (!pollTimer) {
-      pollTimer = setInterval(() => {
-        if (pollCount > 0 || current().status?.running || current().joiningWhenReady) {
-          coopStore.refreshStatus();
-        }
-      }, POLL_MS);
-    }
-    return () => {
-      pollCount = Math.max(0, pollCount - 1);
-      if (pollCount === 0 && !current().status?.running && !current().joiningWhenReady && pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    };
+    startPolling();
+    return () => { pollCount = Math.max(0, pollCount - 1); };   // the timer ends itself once nothing needs it
   },
 
   rememberLastWorld(val) {
@@ -404,6 +422,7 @@ export const coopStore = {
         })),
       };
       patch({ status });
+      startPolling();
       toast(t('World server started'), 'ok');
       showAlbumOutcome(status.album, false);
 
@@ -437,6 +456,7 @@ export const coopStore = {
               profileId: cur.profiles.length > 1 ? cur.joinProfileId : null,
             });
             patch({ joiningWhenReady: false });
+            clientStarted();
             toast(t('Joining local world server'), 'ok');
             return true;
           }
@@ -481,10 +501,6 @@ export const coopStore = {
       return false;
     } finally {
       patch({ stopPending: false, busy: false });
-      if (pollCount === 0 && pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
     }
   },
 
@@ -502,6 +518,7 @@ export const coopStore = {
         serverId: null,
         profileId: c.profiles.length > 1 ? c.joinProfileId : null,
       });
+      clientStarted();
       if (c.status.worldDir) coopStore.rememberLastWorld({ kind: 'own', path: c.status.worldDir });
       toast(t('Joining local world server'), 'ok');
       return true;
@@ -530,6 +547,7 @@ export const coopStore = {
         serverId: usesRelay ? (entry.server_id || null) : null,
         profileId: c.profiles.length > 1 ? c.joinProfileId : null,
       });
+      clientStarted();
       coopStore.rememberLastWorld({ kind: 'friend', id: entry.id });
       toast(t('Joining {name}', { name: entry.name }), 'ok');
       return true;

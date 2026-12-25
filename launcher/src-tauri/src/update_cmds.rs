@@ -142,6 +142,7 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
             .or_else(|| crate::zonith_cmds::busy_reason().map(String::from))
             .or_else(|| crate::crest_cmds::busy_reason().map(String::from))
             .or_else(|| crate::world_server::is_running(app.world_server().inner()).then(|| "A co-op world server is running.".into()))
+            .or_else(|| app.world_server().any_client_running().then(|| "The game is running. Close it first, then update.".into()))
     };
     let version = update_version(app).ok_or("This build does not update itself.")?;
     // the newest newer build, or the one the player picked

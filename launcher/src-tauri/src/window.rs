@@ -16,6 +16,8 @@ use crate::states::States;
 /// How long Rust waits for the page to acknowledge `"close-requested"` before assuming the webview is dead/unloaded
 /// and closing anyway so the window can never be locked open.
 const CLOSE_ACK_TIMEOUT: Duration = Duration::from_secs(3);
+/// How often an open close question looks whether its work has ended.
+const CLOSE_RECHECK: Duration = Duration::from_millis(400);
 
 /// Whether we requested user attention and should clear it once the window regains focus (Linux WMs may not clear it automatically).
 static ATTENTION_REQUESTED: AtomicBool = AtomicBool::new(false);
@@ -206,6 +208,21 @@ impl CloseGate {
             self.pending = None;
             CloseDecision::KeepOpen
         }
+    }
+
+    /// Whether the question `id` is on screen and not answered.
+    fn asking(&self, id: u64) -> bool {
+        !self.closing && matches!(self.pending, Some((pid, _)) if pid == id)
+    }
+
+    /// The work the question `id` was about has ended by itself: the window closes as the player asked. False: answered meanwhile.
+    fn work_ended(&mut self, id: u64) -> bool {
+        if !self.asking(id) {
+            return false;
+        }
+        self.pending = None;
+        self.closing = true;
+        true
     }
 
     fn abort_closing(&mut self) {
@@ -406,6 +423,18 @@ pub fn on_event(window: &tauri::Window, event: &WindowEvent) {
                 drop(g);
                 if expired {
                     perform_close(win);
+                    return;
+                }
+                // the question is open: once nothing needs it any more (the save's backup is made, the download is in) it answers itself
+                loop {
+                    std::thread::sleep(CLOSE_RECHECK);
+                    if !CLOSE.gate.lock().unwrap_or_else(|e| e.into_inner()).asking(id) {
+                        return;
+                    }
+                    if active_close_reasons(&win).is_empty() && CLOSE.gate.lock().unwrap_or_else(|e| e.into_inner()).work_ended(id) {
+                        perform_close(win);
+                        return;
+                    }
                 }
             });
         }
@@ -650,6 +679,24 @@ mod tests {
         assert!(g.waiting_ack(id2), "if the page froze while the dialog was open, id2 can time out and close");
         assert!(g.ack(id2));
         assert_eq!(g.answer(id2, true, false), CloseDecision::CloseNow);
+    }
+
+    #[test]
+    fn close_gate_closes_by_itself_when_the_work_ends_unless_answered() {
+        let mut g = CloseGate::default();
+        let id = g.request().unwrap();
+        g.ack(id);
+        assert!(g.asking(id));
+        assert!(g.work_ended(id) && g.is_closing());
+
+        let mut g = CloseGate::default();
+        let id = g.request().unwrap();
+        g.ack(id);
+        assert_eq!(g.answer(id, false, false), CloseDecision::KeepOpen);
+        assert!(!g.work_ended(id) && !g.is_closing(), "Keep open stays open when the work ends later");
+        let (a, b) = (g.request().unwrap(), g.request().unwrap());
+        assert!(!g.work_ended(a), "only the newest question");
+        assert!(g.work_ended(b));
     }
 
     #[test]

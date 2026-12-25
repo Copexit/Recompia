@@ -234,9 +234,12 @@ fn set_up(options: InstallArgs, out: &Output) -> Result<String, String> {
     let cancelled = || CANCEL.load(Ordering::SeqCst);
     if let Some(path) = options.dump {
         let path = absolute(&path)?;
+        // a folder of packages: the one with the newest game
+        let packages: Vec<_> = if path.is_dir() { dump::scan(&dump::fwd(&path)).packages.into_iter().map(PathBuf::from).collect() } else { Vec::new() };
+        let path = if packages.is_empty() { path } else { unpack::best_package(&packages)? };
         let dump_dir = if path.is_dir() {
             path
-        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("nup") || ext.eq_ignore_ascii_case("nx")) {
+        } else if dump::is_package(&path) {
             out.report("import", 0, 0, "Unpacking your game files...");
             unpack::import_package(&dir, &path, &mut |done, total, _| {
                 out.report("import", done, total, "Unpacking your game files...");

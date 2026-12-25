@@ -36,13 +36,16 @@ pub struct Status {
     pub crashed: bool,
     pub files: Vec<ReportFile>,
     pub message: String,
+    /// Why it stopped, when its log says so: "memory" (Windows had not enough of it left at the start).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backup_error: Option<String>,
 }
 
 impl Default for Status {
     fn default() -> Self {
-        Status { state: GameState::Idle, code: None, crashed: false, files: vec![], message: String::new(), backup_error: None }
+        Status { state: GameState::Idle, code: None, crashed: false, files: vec![], message: String::new(), cause: None, backup_error: None }
     }
 }
 
@@ -83,6 +86,25 @@ fn report_files(dir: &Path, started: SystemTime) -> Vec<ReportFile> {
             Some(ReportFile { name: n.to_string(), fresh })
         })
         .collect()
+}
+
+/// The runtime's line for a heap Windows would not commit (runtime svc_memory.cpp out_of_commit): RAM plus page file used up.
+pub fn says_out_of_memory(line: &str) -> bool {
+    line.contains(" could not reserve ") && line.contains(" of memory for the game")
+}
+
+/// Why this run stopped, from the end of its log; None when the log does not say.
+fn stop_cause(dir: &Path, files: &[ReportFile]) -> Option<&'static str> {
+    use std::io::{Read, Seek, SeekFrom};
+    if !files.iter().any(|f| f.fresh && f.name == "pkp.log") {
+        return None;
+    }
+    let mut log = std::fs::File::open(dir.join("pkp.log")).ok()?;
+    let len = log.metadata().ok()?.len();
+    log.seek(SeekFrom::Start(len.saturating_sub(64 << 10))).ok()?;
+    let mut tail = Vec::new();
+    log.read_to_end(&mut tail).ok()?;
+    String::from_utf8_lossy(&tail).lines().any(says_out_of_memory).then_some("memory")
 }
 
 /// One start of the game, from the shaders before it to the shaders it built while it ran. The window (play.rs) and `--play`
@@ -218,6 +240,7 @@ impl Run {
         let files = report_files(&dir, started);
         let crash_file = files.iter().any(|f| f.fresh && !matches!(f.name.as_str(), "pkp.log" | game_stderr::FILE));
         let crashed = crash_file || code.map_or(true, |c| c != 0);
+        let cause = if crashed { stop_cause(&dir, &files) } else { None };
         let message = match (&wait_err, code) {
             (Some(e), _) => format!("Lost track of {name}: {e}"),
             (None, Some(0)) => format!("{name} exited normally."),
@@ -232,7 +255,7 @@ impl Run {
             }
             _ => String::new(),
         };
-        Ok(Status { state: GameState::Exited, code, crashed, files, message: message + &prep + &shaders + &player_note, backup_error })
+        Ok(Status { state: GameState::Exited, code, crashed, files, message: message + &prep + &shaders + &player_note, cause, backup_error })
     }
 }
 
@@ -365,6 +388,20 @@ fn wait_with_memory_guard(child: &mut std::process::Child, stderr: Option<&GameS
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_memory_is_named_as_the_cause() {
+        let dir = std::env::temp_dir().join(format!("pkp-stop-cause-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = |fresh| vec![ReportFile { name: "pkp.log".into(), fresh }];
+        std::fs::write(dir.join("pkp.log"), "[0 I] boot\n[1 E] mem: Recompia could not reserve 10.4 GB of memory for the game: Windows' memory limit (RAM plus page file) is used up.\n").unwrap();
+        assert_eq!(stop_cause(&dir, &log(true)), Some("memory"));
+        assert_eq!(stop_cause(&dir, &log(false)), None, "a log of an earlier run says nothing about this one");
+        std::fs::write(dir.join("pkp.log"), "[0 I] boot\n[9 E] access violation\n").unwrap();
+        assert_eq!(stop_cause(&dir, &log(true)), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn without_mods_sets_the_runtime_switch() {

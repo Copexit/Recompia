@@ -32,7 +32,7 @@ import * as world from '../pages/recompia-world.js';
 import * as worldFriend from '../pages/world-friend.js';
 import * as worldNew from '../pages/world-new.js';
 import * as worldJoin from '../pages/world-join.js';
-import { coopStore, isStopping, lastPlayTarget } from '../pages/world-state.js';
+import { coopGameRunning, coopStore, isStopping, lastPlayTarget } from '../pages/world-state.js';
 import { allOwnWorlds, coopSetupText, folderName } from '../pages/world-shared.js';
 import { validateHostSettings, validateServerEntry, worldFit } from '../world-server-model.js';
 
@@ -178,6 +178,7 @@ export const recompia = {
     if (kind === 'ready') {
       if (mode === 'coop') {
         if (!s.coop?.loaded) coopStore.ensureLoaded();
+        if (coopGameRunning(s.coop)) return { text: t('Running'), tone: 'running' };
         const world = coopTargetName(s.coop);
         return { text: world ? t('Co-op: {world}', { world }) : t('Co-op'), tone: 'normal' };
       }
@@ -288,6 +289,17 @@ export const recompia = {
           disabled: true,
           busy: true,
           reason: t('One moment'),
+          play: false,
+          action: () => {},
+        };
+      }
+      if (coopGameRunning(c)) {
+        return {
+          label: t('Running'),
+          icon: 'gamepad-2',
+          disabled: true,
+          busy: false,
+          reason: t('The game is running.'),
           play: false,
           action: () => {},
         };

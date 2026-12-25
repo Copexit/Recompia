@@ -6,6 +6,7 @@ import { t } from '../i18n.js';
 import { getGames } from '../games/index.js';
 import { store } from '../store.js';
 import { crestStore } from '../crest-store.js';
+import { coopStore } from '../pages/world-state.js';
 import { createActivityTracker, deriveRunningTasks, formatActivityTime } from '../activity-model.js';
 import { button, errText, esc, icon, metaJoin, patchHtml, progress, toast } from '../ui/index.js';
 
@@ -56,14 +57,14 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
         : '';
       return `<div class="act-task" data-task-id="${esc(tk.id)}">
         <div class="act-task-top">
-          <button type="button" class="act-task-go" data-focus-key="act-open:${esc(tk.id)}" data-act-open-game="${esc(tk.open.gameId)}" data-act-open-tab="${esc(tk.open.tab || 'overview')}" data-act-open-row="${esc(tk.open.params?.row || '')}">
+          <button type="button" class="act-task-go" data-focus-key="act-open:${esc(tk.id)}" data-act-open-game="${esc(tk.open.gameId)}" data-act-open-tab="${esc(tk.open.tab || 'overview')}" data-act-open-row="${esc(tk.open.params?.row || '')}" data-act-open-mode="${esc(tk.open.mode || '')}">
             <span class="act-task-title">${esc(tk.label)}</span>
             <span class="act-task-meta">${metaJoin([tk.gameName, tk.short])}</span>
           </button>
           ${cancelBtn}
         </div>
         ${tk.detail ? `<p class="act-detail cut" title="${esc(tk.detail)}">${esc(tk.detail)}</p>` : ''}
-        ${progress(tk.pct, { label: `${tk.gameName}: ${tk.label}` })}
+        ${tk.steady ? '' : progress(tk.pct, { label: `${tk.gameName}: ${tk.label}` })}
       </div>`;
     }).join('');
     return `<section class="act-sec">
@@ -130,8 +131,15 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
   tracker.observe(store.state);
   syncBadge();
 
+  const playCtx = {
+    openGame: (id, opts = {}) => router.openGame(id, opts),
+    openTab: (tabId, params = {}) => router.openTab(tabId, params),
+    openSubpage: (subId, params = {}) => router.openSubpage(subId, params),
+  };
+
   function runCancel(id) {
     switch (id) {
+      case 'stop-world': return coopStore.stopServer();
       case 'pause-setup': return store.pauseSetup();
       case 'cancel-update': return store.cancelUpdate();
       case 'cancel-unpack': return store.cancelUnpack().catch((e) => toast(errText(e), 'error'));
@@ -152,7 +160,14 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
     };
     switch (act.id) {
       case 'play-recompia':
-        return closeAndGo(() => store.play());
+        return closeAndGo(async () => {
+          // as the Play button does it: unsaved edits are asked about first, and Co-op mode joins its world
+          if (!(await router.runBeforePlay())) return;
+          if (p.solo) return store.play();
+          const play = getGames().find((g) => g.id === 'recompia')?.primary?.(store.state, router.modeOf('recompia'));
+          if (play?.play && !play.disabled) play.action?.(playCtx);
+          else router.openGame('recompia', { tab: 'overview' });
+        });
       case 'play-zonith':
         return closeAndGo(() => store.zonithPlay());
       case 'play-crest':
@@ -262,7 +277,7 @@ export function mountActivity(router, { onBadge, onBeforeOpen } = {}) {
       restoreFocusOnClose = false;
       close();
       const params = openGameBtn.dataset.actOpenRow ? { row: openGameBtn.dataset.actOpenRow } : {};
-      router.openGame(openGameBtn.dataset.actOpenGame, { tab: openGameBtn.dataset.actOpenTab || 'overview', params });
+      router.openGame(openGameBtn.dataset.actOpenGame, { tab: openGameBtn.dataset.actOpenTab || 'overview', params, mode: openGameBtn.dataset.actOpenMode || null });
       return;
     }
     const runBtn = e.target.closest('[data-act-run]');

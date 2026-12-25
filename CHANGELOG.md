@@ -2,9 +2,18 @@
 
 ## Unreleased
 
-**Update:** switch the launcher to **Experimental**, pick this build, and it installs like any update. Saves, co-op worlds, settings and finished shaders are kept. This build has a completely new launcher; the game itself is the same as in 0.26.6.
+**Update:** switch the launcher to **Experimental**, pick this build, and it installs like any update. Saves, co-op worlds, settings and finished shaders are kept. This build has a completely new launcher; the game itself is the same as in 0.26.7. In co-op, everybody in a world needs this same build, servers too.
+
+### New since beta 1
+- **Mixed game files:** if your folder holds a 3.0.0 game next to an old 2.0.1 update, the launcher now uses 3.0.0. Before, it set up 2.0.1. If this was the case for you, the launcher asks for **Set up again** once.
+- **Several .nup files:** drop them together, or pick the folder they are in. The launcher takes the one with the newest game version and tells you which.
+- If Windows has no memory left for the game, the launcher now says so and what helps, instead of only "stopped unexpectedly".
+- The game starts faster the second time: the one-minute shader collection no longer repeats when there is nothing to collect.
+- Closing the launcher right after the game: it finishes your save's backup and then closes by itself.
+- Co-op: a running co-op game shows as **Running**, an open world is listed in **Activity** with a **Stop server** button, a warning that a world is not being saved shows on every page, and updates wait until your co-op game is closed.
 
 ### What to test
+- **Your game files:** if you have more than one version or .nup file, set up from them and check that the game shows the right version.
 - **Press Play as you always do**, solo and in co-op. Tell us if anything takes more clicks than before, or if you can't find something.
 - **Updates:** leave the launcher open for a few hours. When a new build comes out, **Update** should appear by itself, without a restart. Install it and check that the launcher comes back and your game still starts.
 - **Your saves:** make a backup under **Saves**, restore it, and check your profiles.

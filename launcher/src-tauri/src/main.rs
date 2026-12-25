@@ -252,6 +252,7 @@ fn main() {
             dialogs::pick_nsp,
             dump_cmds::import_dlc,
             dump_cmds::import_package,
+            dump_cmds::best_package,
             dump_cmds::cancel_unpack,
             dump_cmds::save_dump,
             dump_cmds::saved_game_build,

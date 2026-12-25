@@ -103,6 +103,7 @@ const SCENARIOS = {
   'mixed-release': { readiness: { kind: 'mixed_release', detail: 'pkp_rt.dll next to the launcher is from another release than the build tools in the tools folder (API 2 and an API before 2), so Set up would build a pkp.exe that does not run with it. Only part of an update is in place: extract the whole release zip over this folder, every file, then press Set up again.' }, setup: sstatus({ complete: false }) },
   running: { game: { ...idle, state: 'running', message: 'pkp.exe started (process 18244)' } },
   crash: { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] } },
+  'crash-memory': { game: { state: 'exited', code: 6, crashed: true, cause: 'memory', message: 'pkp.exe exited with code 6 (0x00000006).', files: [{ name: 'pkp.log', fresh: true }] } },
   'crash-2': { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] }, crashStreak: { crashes: 2, tried: ['retry'] } },
   'crash-3': { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] }, crashStreak: { crashes: 3, tried: ['retry', 'without-mods'] } },
   'crash-4': { game: { state: 'exited', code: -1073741819, crashed: true, message: 'pkp.exe exited with code -1073741819 (0xC0000005).', files: [{ name: 'pkp_crash.txt', fresh: true }, { name: 'pkp.log', fresh: true }] }, crashStreak: { crashes: 4, tried: ['retry', 'without-mods', 'safe-graphics'] } },
@@ -789,6 +790,7 @@ function handle(cmd, args) {
       readiness = { kind: 'setup', detail: 'Press Set up to build the game and prepare its shaders.' };
       return null;
     case 'saved_game_build': return params.get('build') || '';
+    case 'best_package': return args.paths[args.paths.length - 1];
     case 'import_package':
       unpackStop = false;
       return runTicks('unpack-progress', (i, n) => {
@@ -1031,7 +1033,9 @@ function handle(cmd, args) {
       mockWorldServer.logTail.push(`> ${args?.command || ''}`);
       return null;
     }
-    case 'world_server_join': return null;
+    case 'world_server_join':
+      mockWorldServer.runningClients = [args?.profileId || 'default'];
+      return null;
     case 'world_server_open_dir': return null;
     case 'world_server_backups': return structuredClone(mockWorldBackups.get(args?.worldDir) || []);
     case 'world_server_backup_now': {

@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { t, num } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
-import { canCancelUpdate, canUpdate, gamePhase, updatePlayable } from '../action.js';
+import { canCancelUpdate, canUpdate, gamePhase, memoryText, updatePlayable } from '../action.js';
 import { formatDate, highlights, parseReleaseName } from '../markdown.js';
 import { onlineOn, setOnline } from '../online.js';
 import { playTimeText } from '../play-time-model.js';
@@ -88,10 +88,12 @@ function crashBlock(game, s, meta) {
     hasMods,
     canSafeGraphics: true,
     prevBuild,
+    cause: game.cause,
   });
 
-  const lead = t('The game closed on its own. Your save stays as it was at your last in-game save.');
-  const extra = [backupLine, plan.streakNote].filter(Boolean).join(' ');
+  const noMemory = game.cause === 'memory';
+  const lead = noMemory ? memoryText() : t('The game closed on its own. Your save stays as it was at your last in-game save.');
+  const extra = [noMemory ? '' : backupLine, plan.streakNote].filter(Boolean).join(' ');
   const hintHtml = plan.main?.detail ? `<p class="recover-hint">${esc(plan.main.detail)}</p>` : '';
   const actionsHtml = `<div class="acts recover-acts">${[
     plan.main ? recoveryStepButton(plan.main, { canPlay, isMain: true }) : '',
@@ -109,7 +111,7 @@ function crashBlock(game, s, meta) {
 
   return problem({
     tone: 'danger',
-    title: t('The game stopped unexpectedly'),
+    title: noMemory ? t('Not enough memory to start the game') : t('The game stopped unexpectedly'),
     bodyHtml,
     details: fromBackend(game.message),
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-crash' } },

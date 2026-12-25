@@ -24,6 +24,9 @@ export function gamePhase(game) {
   return 'starting';
 }
 
+/** Why the game could not start on a PC whose memory is used up (play_run.rs stop_cause), and what helps. */
+export const memoryText = () => t('Windows had no memory left for the game. Close other programs, then start again. If it keeps happening, turn on the page file in Windows (Performance Settings > Advanced > Virtual memory) and restart the PC.');
+
 /** Full-window onboarding instead of the shell. */
 export function isFirstRun(s) {
   const kind = s.app?.readiness?.kind;
