@@ -30,8 +30,12 @@ inline const char* warning_name(int level) {
 #if defined(__ANDROID__)
 // The worst warning since the last call (0: none, or no host app), cleared. One JNI round trip: poll it a few times a second at most.
 int take_warning();
+// MemAvailable of /proc/meminfo in bytes (0 if it cannot be read): the memory the system can give without swapping or closing apps.
+// Android 14 and later send apps no RUNNING_ levels, so this is the warning that still arrives before the low-memory killer acts.
+unsigned long long available();
 #else
 inline int take_warning() { return 0; }
+inline unsigned long long available() { return 0; }
 #endif
 
 }  // namespace nxrt::os::memory

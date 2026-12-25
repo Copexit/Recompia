@@ -84,7 +84,7 @@ struct State {
     bool released = false;      // freed in this run
     bool tell_made = false;     // freed: the next generated frame logs the memory made again
     // Android's memory warnings (framegen.cpp memory_poll): held paused until mem_until
-    std::chrono::steady_clock::time_point mem_poll{}, mem_until{};
+    std::chrono::steady_clock::time_point mem_poll{}, mem_until{}, avail_poll{};
     bool mem_held = false;
     gfx::Image gen;
     gfx::Image still;   // the still mask (render size, rgba8 storage): written by the mask pass, read by the resolve; same queue, in order

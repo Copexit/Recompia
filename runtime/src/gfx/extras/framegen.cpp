@@ -161,6 +161,20 @@ void memory_poll() {
             s.mem_until = now + 60s;
         }
     }
+    // Android 14+ sends no RUNNING_ levels: the system's own free memory, read once a second, holds it the same way below 768 MB
+    // (normal play on a 12 GB Snapdragon 8 Gen 3 / Adreno 750 phone leaves about 1 GB; the low-memory killer was closing other apps first)
+    if (now - s.avail_poll >= 1s) {
+        s.avail_poll = now;
+        constexpr unsigned long long kLowAvail = 768ull << 20;
+        const unsigned long long avail = os::memory::available();
+        if (avail && avail < kLowAvail) {
+            if (!s.mem_held || now + 59s > s.mem_until)
+                NXLOG_I(kTag, "system memory low: %llu MB available (under %llu MB): %s", avail >> 20, kLowAvail >> 20,
+                        s.mem_held ? "kept paused 60 s more" : "paused for 60 s, its images freed once the GPU is done with them");
+            s.mem_held = true;
+            s.mem_until = now + 60s;
+        }
+    }
     if (s.mem_held && now >= s.mem_until) {
         s.mem_held = false;
         NXLOG_I(kTag, "no memory warning for 60 s: the hold ends, images made again on the next generated frame");

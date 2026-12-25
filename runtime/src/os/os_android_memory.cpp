@@ -8,6 +8,8 @@
 #include <SDL3/SDL_system.h>   // SDL_GetAndroidJNIEnv, SDL_GetAndroidActivity: SDL owns the JVM attachment of each thread
 #include <jni.h>
 
+#include <cstdio>
+
 namespace nxrt::os::memory {
 
 // The activity's takeMemoryWarning()I. An activity without the method (another host app) is asked once; the method id is looked up once
@@ -33,6 +35,17 @@ int take_warning() {
     } while (false);
     env->PopLocalFrame(nullptr);
     return level;
+}
+
+unsigned long long available() {
+    FILE* f = std::fopen("/proc/meminfo", "r");
+    if (!f) return 0;
+    char line[128];
+    unsigned long long kb = 0;
+    while (std::fgets(line, sizeof line, f))
+        if (std::sscanf(line, "MemAvailable: %llu kB", &kb) == 1) break;
+    std::fclose(f);
+    return kb * 1024ull;
 }
 
 }  // namespace nxrt::os::memory
