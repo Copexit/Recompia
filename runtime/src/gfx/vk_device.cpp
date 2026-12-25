@@ -1290,6 +1290,7 @@ VkResult Device::create_image(const ImageDesc& d, Image* out, std::string* why) 
     }
     VmaAllocationCreateInfo ai = {};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
+    if (d.dedicated) ai.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
     Image img;
     VkImage handle = VK_NULL_HANDLE;
     VmaAllocation alloc = nullptr;

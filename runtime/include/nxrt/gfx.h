@@ -83,6 +83,7 @@ struct ImageDesc {
     const char* name = nullptr;           // debug name
     VkFormat view_formats[4] = {};        // a MUTABLE_FORMAT image: every format its views take (VkImageFormatListCreateInfo), unset: no list
     uint32_t view_format_count = 0;
+    bool dedicated = false;               // its own device memory, not a shared allocator block: freeing it gives the memory back at once
 };
 
 struct Image {

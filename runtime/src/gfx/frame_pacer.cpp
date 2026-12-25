@@ -113,6 +113,7 @@ bool FramePacer::begin(VkFormat format, VkExtent2D extent, Begun* out) {
         id.height = extent.height;
         id.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         id.name = "generated frame";
+        id.dedicated = true;   // freed while paused: its own memory goes back to the system
         if (dev_->create_image(id, &x.pic) != VK_SUCCESS) {
             x.pic = {};
             ++miss_pic_;

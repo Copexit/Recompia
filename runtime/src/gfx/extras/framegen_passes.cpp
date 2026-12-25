@@ -59,6 +59,7 @@ bool ensure(gfx::Device& dev, gfx::Image& img, bool& ready, VkFormat fmt, VkExte
     d.height = e.height;
     d.usage = usage;
     d.name = name;
+    d.dedicated = true;   // freed while paused (paused_frame): in a shared 64 MiB block on a phone its memory would stay taken
     std::string why;
     if (dev.create_image(d, &img, &why) != VK_SUCCESS) {
         NXLOG_E(kTag, "%s %ux%u (format %d) could not be made: %s", name, e.width, e.height, static_cast<int>(fmt), why.c_str());
