@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "nxrt/extras.h"
 #include "nxrt/log.h"
 
 namespace nxrt::extras::framegen::detail {
@@ -77,7 +78,9 @@ void make_general(VkCommandBuffer cb, gfx::Image& img, bool& ready) {
 
 VkFormat copy_format(gfx::Device& dev, VkFormat format) {
     constexpr VkFormat kSmall = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
-    if (format != VK_FORMAT_R16G16B16A16_SFLOAT) return format;
+    // the HDR picture only (hdr_promote_target: the game's sRGB target as RGBA16F, linear light, where a float's relative steps stay
+    // finer than the eye sees); any other 16F picture keeps its format, as SDR values near 1.0 would band with a 6-bit mantissa
+    if (format != VK_FORMAT_R16G16B16A16_SFLOAT || !nxrt::extras::hdr_scene_active()) return format;
     State& s = st();
     if (s.small < 0) {
         // blitted into from the picture, sampled (linear) by the passes, and drawn into as the picture out (framegen.cpp: s.gen)
