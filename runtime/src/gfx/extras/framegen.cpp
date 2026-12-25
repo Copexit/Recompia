@@ -168,9 +168,12 @@ void memory_poll() {
         constexpr unsigned long long kLowAvail = 768ull << 20;
         const unsigned long long avail = os::memory::available();
         if (avail && avail < kLowAvail) {
-            if (!s.mem_held || now + 59s > s.mem_until)
+            // one line on entry, then one every 30 s while it stays low (the reading repeats every second)
+            if (!s.mem_held || now - s.avail_logged >= 30s) {
+                s.avail_logged = now;
                 NXLOG_I(kTag, "system memory low: %llu MB available (under %llu MB): %s", avail >> 20, kLowAvail >> 20,
-                        s.mem_held ? "kept paused 60 s more" : "paused for 60 s, its images freed once the GPU is done with them");
+                        s.mem_held ? "still low, kept paused" : "paused for 60 s, its images freed once the GPU is done with them");
+            }
             s.mem_held = true;
             s.mem_until = now + 60s;
         }
