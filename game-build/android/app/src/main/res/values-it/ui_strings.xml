@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">Il nome può contenere al massimo %1$d caratteri.</string>
     <string name="ui_profiles_err_control">Il nome contiene caratteri non validi.</string>
     <string name="ui_profiles_err_duplicate">Esiste già un giocatore con questo nome.</string>
+    <string name="ui_notify_game_channel">Gioco in corso</string>
+    <string name="ui_notify_game">Recompia è in esecuzione</string>
+    <string name="ui_notify_game_text">Tiene aperta la partita mentre usi altre app. Tocca per tornare.</string>
 </resources>

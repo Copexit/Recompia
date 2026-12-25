@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">Der Name darf höchstens %1$d Zeichen lang sein.</string>
     <string name="ui_profiles_err_control">Der Name enthält ungültige Zeichen.</string>
     <string name="ui_profiles_err_duplicate">Ein Spieler mit diesem Namen existiert bereits.</string>
+    <string name="ui_notify_game_channel">Laufendes Spiel</string>
+    <string name="ui_notify_game">Recompia läuft</string>
+    <string name="ui_notify_game_text">Hält dein Spiel offen, während du andere Apps nutzt. Tippen, um zurückzukehren.</string>
 </resources>

@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">Nama maksimal %1$d karakter.</string>
     <string name="ui_profiles_err_control">Nama mengandung karakter tidak valid.</string>
     <string name="ui_profiles_err_duplicate">Pemain dengan nama tersebut sudah ada.</string>
+    <string name="ui_notify_game_channel">Game berjalan</string>
+    <string name="ui_notify_game">Recompia sedang berjalan</string>
+    <string name="ui_notify_game_text">Menjaga game tetap terbuka saat kamu memakai aplikasi lain. Ketuk untuk kembali.</string>
 </resources>

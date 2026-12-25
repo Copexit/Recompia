@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">이름은 최대 %1$d자까지 입력할 수 있습니다.</string>
     <string name="ui_profiles_err_control">이름에 사용할 수 없는 문자가 포함되어 있습니다.</string>
     <string name="ui_profiles_err_duplicate">같은 이름의 플레이어가 이미 있습니다.</string>
+    <string name="ui_notify_game_channel">실행 중인 게임</string>
+    <string name="ui_notify_game">Recompia 실행 중</string>
+    <string name="ui_notify_game_text">다른 앱을 쓰는 동안 게임을 열어 둡니다. 탭하면 돌아갑니다.</string>
 </resources>

@@ -572,4 +572,7 @@
     <string name="ui_profiles_err_too_long">名称不能超过 %1$d 个字符。</string>
     <string name="ui_profiles_err_control">名称包含无效字符。</string>
     <string name="ui_profiles_err_duplicate">已存在同名玩家。</string>
+    <string name="ui_notify_game_channel">正在运行的游戏</string>
+    <string name="ui_notify_game">Recompia 正在运行</string>
+    <string name="ui_notify_game_text">在你使用其他应用时保持游戏打开。点按即可返回。</string>
 </resources>

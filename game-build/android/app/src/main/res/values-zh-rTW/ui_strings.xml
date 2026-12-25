@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">名稱最多 %1$d 個字元。</string>
     <string name="ui_profiles_err_control">名稱包含無效字元。</string>
     <string name="ui_profiles_err_duplicate">已存在同名玩家。</string>
+    <string name="ui_notify_game_channel">執行中的遊戲</string>
+    <string name="ui_notify_game">Recompia 執行中</string>
+    <string name="ui_notify_game_text">在你使用其他應用程式時保持遊戲開啟。輕觸即可返回。</string>
 </resources>

@@ -571,4 +571,7 @@
     <string name="ui_profiles_err_too_long">名前は %1$d 文字以内にしてください。</string>
     <string name="ui_profiles_err_control">名前に使用できない文字が含まれています。</string>
     <string name="ui_profiles_err_duplicate">同じ名前のプレイヤーが既に存在します。</string>
+    <string name="ui_notify_game_channel">実行中のゲーム</string>
+    <string name="ui_notify_game">Recompia を実行中</string>
+    <string name="ui_notify_game_text">他のアプリを使っている間もゲームを開いたままにします。タップで戻ります。</string>
 </resources>
