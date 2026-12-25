@@ -406,7 +406,7 @@ void temporal_drop_camera() {
     s.have_cam = false;
 }
 
-bool temporal_camera_wanted() { return temporal_camera_block() && (upscale_temporal() || framegen::wanted()); }
+bool temporal_camera_wanted() { return (upscale_temporal() || framegen::wanted()) && temporal_camera_block(); }
 
 void temporal_camera_only(void* gfx_device, VkCommandBuffer cb, VkImageView depth, VkImageLayout depth_layout, VkExtent2D render, bool depth_neg_one) {
     State& s = st();
