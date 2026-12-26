@@ -106,7 +106,7 @@ export function stepPosition(currentId, delta) {
 /** Whether the player has customized any picture or layout option for a game. */
 export function hasCustomPictures(gp) {
   if (!gp) return false;
-  return !!(gp.bg || gp.card || gp.logo || gp.icon || gp.header === 'logo' || gp.bg_position);
+  return !!(gp.bg || gp.card || gp.logo || gp.icon || gp.header === 'name' || gp.bg_position);
 }
 
 /** Curated SteamGridDB items shipped on a game descriptor for `slot` (e.g. Zonith / Crest heroes), if any. */

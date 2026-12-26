@@ -40,6 +40,7 @@ export const crest = {
     cardPosition: '33% 50%',
     griddbGame: LOOKS.crest.griddbGame,
     curated: { bg: LOOKS.crest.arts },
+    logoScale: 0.9,
     motif: 2,
   },
   kind: t('Tactical role-playing'),

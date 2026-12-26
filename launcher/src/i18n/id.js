@@ -1313,7 +1313,7 @@ export default {
   'Reset': 'Reset',
   'Name': 'Nama',
   'Add a logo first.': 'Tambahkan logo terlebih dahulu.',
-  'Show in the header': 'Tampilkan di header',
+  'Show the game title as': 'Tampilkan judul game sebagai',
   'Part of the background to show': 'Bagian latar belakang yang ditampilkan',
   'Add a background first.': 'Tambahkan latar belakang terlebih dahulu.',
   'Reset all': 'Reset semua',

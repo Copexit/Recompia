@@ -1320,7 +1320,7 @@ export default {
   'Reset': '重置',
   'Name': '名称',
   'Add a logo first.': '请先添加徽标。',
-  'Show in the header': '标题区显示',
+  'Show the game title as': '游戏标题显示为',
   'Part of the background to show': '背景显示位置',
   'Add a background first.': '请先添加背景。',
   'Reset all': '全部重置',

@@ -227,7 +227,7 @@ function mockGriddbSearch(query) {
 }
 
 function mockGamePics(gameId) {
-  return (mockPictures.games[gameId] ??= { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' });
+  return (mockPictures.games[gameId] ??= { bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' });
 }
 
 function mockPicturesSetFile(gameId, slot, _path) {
@@ -253,7 +253,7 @@ function mockPicturesSetLayout(gameId, header, bgPos) {
 function mockPicturesReset(gameId, slot) {
   if (!slot) {
     delete mockPictures.games[gameId];
-    return { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' };
+    return { bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' };
   }
   const gp = mockGamePics(gameId);
   gp[slot] = null;

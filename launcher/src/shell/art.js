@@ -78,7 +78,7 @@ export function applyGamePictures(gameId, gamePictures) {
 
 /** Current saved GamePictures object for `gameId` (or an empty default). */
 export function gamePicturesOf(gameId) {
-  return picturesByGame.get(gameId) ?? { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' };
+  return picturesByGame.get(gameId) ?? { bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' };
 }
 
 /** Fetches a SteamGridDB CDN asset in the background and caches its protocol URL. */
@@ -153,11 +153,11 @@ function resolveDefault(game, slot) {
   return { src: def, custom: false, source: 'default', artist: null, url: null };
 }
 
-/** Header display ('name' | 'logo') and background crop height ('top'..'bottom' | '') for `game`. */
+/** How the title is shown on the page and the card ('logo', the default, or 'name') and background crop height ('top'..'bottom' | '') for `game`. */
 export function resolveLayout(game) {
   const gp = game ? picturesByGame.get(game.id) : null;
   return {
-    header: gp?.header === 'logo' ? 'logo' : 'name',
+    header: gp?.header === 'name' ? 'name' : 'logo',
     bgPosition: gp?.bg_position || '',
   };
 }
@@ -204,28 +204,37 @@ export function renderCover(game, { off = false, hideLogo = false } = {}) {
   return `<div class="cv${off ? ' off' : ''}${card.src ? ' has-art' : ''}" style="--c:${esc(game.colour)};--c-soft:${esc(game.colourSoft || '#ffffff')}">${motif}${logo}${img}</div>`;
 }
 
-/** Renders the game header background (.stage-art) with resolved bg art or finished colour + motif + logo fallback. */
+/** Renders the game header background (.stage-art) with resolved bg art or finished colour + motif; the title itself is the logo (renderStageTitle). */
 export function renderStageArt(game, { off = false } = {}) {
   const bg = resolvePicture(game, 'bg');
-  const logoPic = resolvePicture(game, 'logo');
   const heroPos = heroObjectPosition(game, { slim: false });
   const slimPos = heroObjectPosition(game, { slim: true });
   const shape = motifShape(game);
   const motif = `<svg class="stage-motif" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" fill="${esc(game.colourSoft || '#ffffff')}" aria-hidden="true"><g transform="translate(0)">${shape}</g><g transform="translate(200)">${shape}</g><g transform="translate(400)">${shape}</g></svg>`;
-  const logo = logoPic.src ? `<img class="stage-logo" src="${esc(logoPic.src)}" alt="" />` : '';
-  const fallback = `<div class="stage-fallback">${motif}${logo}</div>`;
+  const fallback = `<div class="stage-fallback">${motif}</div>`;
   const img = bg.src ? `<img class="stage-hero" src="${esc(bg.src)}" style="--hero-pos:${esc(heroPos)};--slim-pos:${esc(slimPos)}" alt="" onerror="this.remove();" />` : '';
   return `<div class="stage-art${off ? ' off' : ''}${bg.src ? ' has-art' : ''}" style="--c:${esc(game.colour)};--c-soft:${esc(game.colourSoft || '#ffffff')}">${fallback}${img}</div>`;
 }
 
-/** Renders the header's game title: either the game's condensed name or its logo (when chosen and available). */
+/** Logos differ in shape: a game may ask for its own one to be drawn larger or smaller (art.logoScale), so all look the same size. */
+const logoScale = (game, pic) => (!pic.custom && game.art?.logoScale ? ` style="--logo-k:${game.art.logoScale}"` : '');
+
+/** Renders the header's game title: either the game's condensed name or its logo (the default, when there is one). */
 export function renderStageTitle(game) {
   const layout = resolveLayout(game);
   const logoPic = resolvePicture(game, 'logo');
   if (layout.header === 'logo' && logoPic.src) {
-    return `<img class="stage-title-logo" src="${esc(logoPic.src)}" alt="${esc(game.name)}" />`;
+    return `<h1 class="logo-title"><img class="stage-title-logo"${logoScale(game, logoPic)} src="${esc(logoPic.src)}" alt="${esc(game.name)}" /></h1>`;
   }
   return `<h1>${esc(game.name)}</h1>`;
+}
+
+/** The title on a tall card in Games: the same choice as in the header. */
+export function renderCardTitle(game) {
+  const logoPic = resolvePicture(game, 'logo');
+  return resolveLayout(game).header === 'logo' && logoPic.src
+    ? `<img class="card-logo"${logoScale(game, logoPic)} src="${esc(logoPic.src)}" alt="${esc(game.name)}" />`
+    : esc(game.name);
 }
 
 /** Renders the top bar game icon tile (.q) with resolved icon or coloured initial fallback. */

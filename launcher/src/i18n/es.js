@@ -1312,7 +1312,7 @@ export default {
   'Reset': 'Restablecer',
   'Name': 'Nombre',
   'Add a logo first.': 'Añade un logo primero.',
-  'Show in the header': 'Mostrar en la cabecera',
+  'Show the game title as': 'Mostrar el título del juego como',
   'Part of the background to show': 'Zona del fondo que mostrar',
   'Add a background first.': 'Añade un fondo primero.',
   'Reset all': 'Restablecer todo',

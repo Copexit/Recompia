@@ -1330,7 +1330,7 @@ export default {
   'Reset': 'Zurücksetzen',
   'Name': 'Name',
   'Add a logo first.': 'Füge zuerst ein Logo hinzu.',
-  'Show in the header': 'In der Kopfzeile zeigen',
+  'Show the game title as': 'Spieltitel zeigen als',
   'Part of the background to show': 'Sichtbarer Ausschnitt des Hintergrunds',
   'Add a background first.': 'Füge zuerst einen Hintergrund hinzu.',
   'Reset all': 'Alle zurücksetzen',

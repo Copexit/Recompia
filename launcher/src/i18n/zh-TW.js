@@ -1320,7 +1320,7 @@ export default {
   'Reset': '重設',
   'Name': '名稱',
   'Add a logo first.': '請先新增標誌。',
-  'Show in the header': '標題區顯示',
+  'Show the game title as': '遊戲標題顯示為',
   'Part of the background to show': '背景顯示位置',
   'Add a background first.': '請先新增背景。',
   'Reset all': '全部重設',

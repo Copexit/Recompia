@@ -1316,7 +1316,7 @@ export default {
   'Reset': '초기화',
   'Name': '이름',
   'Add a logo first.': '먼저 로고를 추가하세요.',
-  'Show in the header': '헤더에 표시',
+  'Show the game title as': '게임 제목 표시 방식',
   'Part of the background to show': '배경 표시 위치',
   'Add a background first.': '먼저 배경을 추가하세요.',
   'Reset all': '모두 초기화',

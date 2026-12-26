@@ -46,19 +46,21 @@ export const PRODUCTS = [
 /** Pages every game offers: the launcher's own. */
 export const LAUNCHER_PAGES = ['settings'];
 
-/** A SteamGridDB hero by its CDN name (a .png, its preview a .jpg): a link the launcher fetches on the player's PC, never a file it ships. */
-const hero = (id, artist, position) => ({ url: `https://cdn2.steamgriddb.com/hero/${id}.png`, thumb: `https://cdn2.steamgriddb.com/hero_thumb/${id}.jpg`, artist, position });
+/** A SteamGridDB hero by its CDN name (its preview is a .jpg): a link the launcher fetches on the player's PC, never a file it ships. */
+const hero = (id, artist, position, ext = 'png') => ({ url: `https://cdn2.steamgriddb.com/hero/${id}.${ext}`, thumb: `https://cdn2.steamgriddb.com/hero_thumb/${id}.jpg`, artist, position });
 
 export const LOOKS = {
   zonith: {
     name: 'Zonith', ownColours: true, griddbGame: 5303117,
     arts: [
-      // SteamGridDB heroes 97946 (the figure at about 38% across, its face at about 30% down), 107241, 111594, 130208
+      // SteamGridDB heroes 98922 (3840 x 1240, the figure on the right, so the logo on the left covers nobody), 97946, 129006, 111594
+      hero('b61248fcbcb76b463231d88a39b5d4cb', 'A21IB', '70% 40%', 'jpg'),
       hero('419133b57ea628b183f73a28c5ad7a8c', 'Aquillo', '12% 30%'),
-      hero('6d6c5b7c73b3a57198402741c1e92df5', 'bignutty', '70% 40%'),
+      hero('726734dc97f5a2b993061e2232fe0004', 'ABH20', '60% 50%'),
       hero('892a01fa3246d61bc3cd6d16f01b9d22', 'ABH20', '50% 30%'),
-      hero('accd7ab206391c34b874fcb07760f5b7', 'ABH20', '50% 30%'),
     ],
+    // the tall card in Games: SteamGridDB grid 754983 (1024 x 1024), the same scene with more sky and land
+    card: { url: 'https://cdn2.steamgriddb.com/grid/3c408c1adcb3ac8680cd97e5d38b9db7.jpg', artist: 'CluckenDip' },
   },
   crest: {
     name: 'Crest', griddbGame: 5501959,

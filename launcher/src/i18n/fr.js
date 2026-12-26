@@ -1330,7 +1330,7 @@ export default {
   'Reset': 'Réinitialiser',
   'Name': 'Nom',
   'Add a logo first.': "Ajoutez d'abord un logo.",
-  'Show in the header': "Afficher dans l'en-tête",
+  'Show the game title as': 'Afficher le titre du jeu comme',
   'Part of the background to show': "Zone visible de l'arrière-plan",
   'Add a background first.': "Ajoutez d'abord un arrière-plan.",
   'Reset all': 'Tout réinitialiser',

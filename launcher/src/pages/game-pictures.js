@@ -113,11 +113,11 @@ export function render(host, ctx) {
     const headerSeg = segmented(
       'pics-header',
       [
-        { value: 'name', label: t('Name') },
         { value: 'logo', label: t('Logo'), disabled: !hasLogo, reason: !hasLogo ? t('Add a logo first.') : '' },
+        { value: 'name', label: t('Name') },
       ],
       hasLogo ? layout.header : 'name',
-      { label: t('Show in the header'), disabled: busyLayout },
+      { label: t('Show the game title as'), disabled: busyLayout },
     );
 
     const posStep = stepper(
@@ -138,7 +138,7 @@ export function render(host, ctx) {
     });
 
     const html = [
-      row(t('Show in the header'), headerSeg),
+      row(t('Show the game title as'), headerSeg),
       row(t('Part of the background to show'), posStep, {
         detail: t('For when the header cuts off a face.'),
       }),

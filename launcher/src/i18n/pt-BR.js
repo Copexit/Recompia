@@ -1310,7 +1310,7 @@ export default {
   'Reset': 'Redefinir',
   'Name': 'Nome',
   'Add a logo first.': 'Adicione um logo primeiro.',
-  'Show in the header': 'Mostrar no cabeçalho',
+  'Show the game title as': 'Mostrar o título do jogo como',
   'Part of the background to show': 'Parte do plano de fundo a mostrar',
   'Add a background first.': 'Adicione um plano de fundo primeiro.',
   'Reset all': 'Redefinir tudo',

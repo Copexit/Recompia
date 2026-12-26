@@ -1316,7 +1316,7 @@ export default {
   'Reset': 'Ripristina',
   'Name': 'Nome',
   'Add a logo first.': 'Aggiungi prima un logo.',
-  'Show in the header': 'Mostra nell\'intestazione',
+  'Show the game title as': 'Mostra il titolo del gioco come',
   'Part of the background to show': 'Parte dello sfondo da mostrare',
   'Add a background first.': 'Aggiungi prima uno sfondo.',
   'Reset all': 'Ripristina tutto',

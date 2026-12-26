@@ -1316,7 +1316,7 @@ export default {
   'Reset': 'リセット',
   'Name': '名前',
   'Add a logo first.': '先にロゴを追加してください。',
-  'Show in the header': 'ヘッダーに表示',
+  'Show the game title as': 'ゲームタイトルの表示',
   'Part of the background to show': '背景の表示位置',
   'Add a background first.': '先に背景を追加してください。',
   'Reset all': 'すべてリセット',
