@@ -244,6 +244,16 @@
     <string name="ui_set_photos">将照片保存到相册</string>
     <string name="ui_set_photos_note">用游戏内相机拍摄的照片也会以屏幕的完整分辨率保存到手机相册，且不含 HUD。</string>
     <string name="ui_photo_failed">无法将照片保存到相册。请检查剩余存储空间。</string>
+    <string name="ui_photos">照片</string>
+    <string name="ui_photo_taken">照片，%s</string>
+    <string name="ui_photos_empty">用游戏内相机拍摄的照片会显示在这里和手机相册中。</string>
+    <string name="ui_photo_wallpaper">设为壁纸</string>
+    <string name="ui_photo_background">用作应用背景</string>
+    <string name="ui_photo_background_set">这张照片已设为应用背景。可在设置中移除。</string>
+    <string name="ui_photo_background_clear">移除照片背景</string>
+    <string name="ui_photo_delete_title">删除这张照片？</string>
+    <string name="ui_photo_delete_text">它会从手机相册中删除。游戏内相册中的照片会保留。</string>
+    <string name="ui_photo_delete_failed">无法删除照片。</string>
     <string name="ui_set_automatic">自动</string>
     <string name="ui_set_gameplay">游戏玩法</string>
     <string name="ui_set_gameplay_note">新的玩法：可在此处逐项开启或关闭。它们在下次启动游戏时生效，并且需要用此版本构建的游戏（更新后请重新设置一次）。</string>

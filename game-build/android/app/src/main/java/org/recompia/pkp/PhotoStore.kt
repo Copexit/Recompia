@@ -28,6 +28,8 @@ object PhotoStore {
     private const val QUALITY = 95
     private val collection: Uri get() = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
+    fun uri(id: Long): Uri = ContentUris.withAppendedId(collection, id)
+
     fun fileName(takenMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         "Recompia_" + stamp("yyyyMMdd_HHmmss_SSS", takenMs, zone) + ".jpg"
 
@@ -86,7 +88,7 @@ object PhotoStore {
                     while (q.moveToNext()) {
                         val id = q.getLong(0)
                         val taken = q.getLong(1).takeIf { it > 0 } ?: (q.getLong(2) * 1000)
-                        add(Photo(ContentUris.withAppendedId(collection, id), id, taken, q.getInt(3), q.getInt(4)))
+                        add(Photo(uri(id), id, taken, q.getInt(3), q.getInt(4)))
                     }
                 }.sortedByDescending { it.takenMs }
             }

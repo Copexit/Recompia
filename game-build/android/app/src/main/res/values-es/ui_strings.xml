@@ -244,6 +244,16 @@
     <string name="ui_set_photos">Guardar las fotos en la galería</string>
     <string name="ui_set_photos_note">Las fotos hechas con la cámara del juego también se guardan en la galería del teléfono, a la resolución completa de la pantalla y sin HUD.</string>
     <string name="ui_photo_failed">No se pudo guardar la foto en la galería. Comprueba el espacio libre.</string>
+    <string name="ui_photos">Fotos</string>
+    <string name="ui_photo_taken">Foto, %s</string>
+    <string name="ui_photos_empty">Las fotos hechas con la cámara del juego aparecen aquí y en la galería del teléfono.</string>
+    <string name="ui_photo_wallpaper">Usar como fondo de pantalla</string>
+    <string name="ui_photo_background">Usar como fondo de la app</string>
+    <string name="ui_photo_background_set">Esta foto es ahora el fondo de la app. Puedes quitarla en Ajustes.</string>
+    <string name="ui_photo_background_clear">Quitar la foto de fondo</string>
+    <string name="ui_photo_delete_title">¿Eliminar esta foto?</string>
+    <string name="ui_photo_delete_text">Se elimina de la galería del teléfono. La foto del álbum del juego se conserva.</string>
+    <string name="ui_photo_delete_failed">No se pudo eliminar la foto.</string>
     <string name="ui_set_automatic">Automático</string>
     <string name="ui_set_gameplay">Jugabilidad</string>
     <string name="ui_set_gameplay_note">Nuevas formas de jugar: actívalas o desactívalas aquí. Se aplican la próxima vez que se inicie el juego y requieren el juego compilado con esta versión (Configurar de nuevo una vez tras una actualización).</string>

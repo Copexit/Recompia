@@ -244,6 +244,16 @@
     <string name="ui_set_photos">写真をギャラリーに保存</string>
     <string name="ui_set_photos_note">ゲーム内カメラで撮った写真を、画面と同じ解像度で、HUDなしでスマートフォンのギャラリーにも保存します。</string>
     <string name="ui_photo_failed">写真をギャラリーに保存できませんでした。空き容量を確認してください。</string>
+    <string name="ui_photos">写真</string>
+    <string name="ui_photo_taken">写真、%s</string>
+    <string name="ui_photos_empty">ゲーム内カメラで撮った写真は、こことスマートフォンのギャラリーに表示されます。</string>
+    <string name="ui_photo_wallpaper">壁紙に設定</string>
+    <string name="ui_photo_background">アプリの背景に使う</string>
+    <string name="ui_photo_background_set">この写真をアプリの背景にしました。設定から外せます。</string>
+    <string name="ui_photo_background_clear">背景の写真を外す</string>
+    <string name="ui_photo_delete_title">この写真を削除しますか？</string>
+    <string name="ui_photo_delete_text">スマートフォンのギャラリーから削除されます。ゲーム内アルバムの写真は残ります。</string>
+    <string name="ui_photo_delete_failed">写真を削除できませんでした。</string>
     <string name="ui_set_automatic">自動</string>
     <string name="ui_set_gameplay">ゲームプレイ</string>
     <string name="ui_set_gameplay_note">新しい遊び方です。ここでそれぞれオン・オフを切り替えられます。次回のゲーム起動時に有効になり、このバージョンでビルドされたゲームが必要です（アップデート後に一度「もう一度セットアップ」を実行してください）。</string>

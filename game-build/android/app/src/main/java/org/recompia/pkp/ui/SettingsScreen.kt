@@ -197,6 +197,7 @@ private fun ColoursCard() {
         ChoiceRow(stringResource(R.string.ui_set_colours), listOf(Palettes.AUTO to stringResource(R.string.ui_set_automatic),
             "sunrise" to "Sunrise", "meadow" to "Meadow", "dusk" to "Dusk"), choice, { choice = it; Palettes.setChoice(ctx, it) })
         Text(stringResource(R.string.ui_set_colours_note), style = MaterialTheme.typography.bodySmall, color = Rc.text3, modifier = Modifier.padding(horizontal = 12.dp))
+        if (LauncherPhoto.chosen != 0L) RcButton(stringResource(R.string.ui_photo_background_clear), { LauncherPhoto.set(ctx, 0) }, Modifier.padding(horizontal = 12.dp))
     }
 }
 
