@@ -13,6 +13,7 @@ use crate::guard::{ensure_idle, Need};
 use crate::paths::{exe_dir, launcher_path};
 use crate::relay_cmds::stop_relay;
 use crate::releases::{self, Channel};
+use crate::update_check::{CheckFailure, CheckOutcome};
 use crate::{rollback, setuplog, update};
 
 /// The version updates compare with. None: a dev build, which takes none, or an install RecompLauncher keeps (managed.rs), which
@@ -35,19 +36,19 @@ pub fn releases_of(app: &AppHandle, refresh: bool) -> Vec<releases::GhRelease> {
     releases_for(app, refresh, Channel::parse(&load_config(app).channel))
 }
 
-/// The version the Update button compares with: None on a channel that offers no updates (Experimental, releases.rs
-/// Channel::offers_updates) and on Stable with a version the player picked (config.rs `picked_version`): only Latest updates.
+/// The version the Update button compares with: None on Stable with a version the player picked (config.rs `picked_version`).
 fn update_current(app: &AppHandle) -> Option<String> {
     let cfg = load_config(app);
     update_version(app).filter(|v| follows_latest(&cfg.channel, &cfg.picked_version, v))
 }
 
-/// Whether the player follows the newest release: Stable with Latest picked. A picked version counts only while it is the version
+/// Whether updates are offered: on Stable with Latest picked, and always on Experimental, where only the next build of the same test or
+/// a newer stable release counts as one (releases.rs `follows_on`). A picked Stable version counts only while it is the version
 /// running (`running`): a pick whose install never finished (the launcher was closed or crashed during it), or one an older launcher
 /// updated away from (it knows no picks), is Latest again, so a player is never left on a pin they do not have.
 pub fn follows_latest(channel: &str, picked: &str, running: &str) -> bool {
     let bare = |v: &str| v.trim().trim_start_matches(['v', 'V']).to_string();
-    Channel::parse(channel).offers_updates() && (picked.trim().is_empty() || bare(picked) != bare(running))
+    Channel::parse(channel) == Channel::Experimental || (picked.trim().is_empty() || bare(picked) != bare(running))
 }
 
 #[cfg(test)]
@@ -55,15 +56,15 @@ mod tests {
     use super::follows_latest;
 
     #[test]
-    fn only_stable_with_latest_or_a_pick_it_is_not_on_takes_updates() {
+    fn only_a_picked_stable_version_takes_no_updates() {
         assert!(follows_latest("stable", "", "0.15.1"), "Latest");
         assert!(follows_latest("", "", "0.15.1"), "no channel: Stable, Latest");
         assert!(follows_latest("testing", "", "0.16.0-beta.1"), "the retired Testing: Stable, Latest");
         assert!(!follows_latest("stable", "v0.15.0", "0.15.0"), "a picked version stays");
         assert!(!follows_latest("stable", " V0.15.0 ", "0.15.0"));
         assert!(follows_latest("stable", "v0.15.0", "0.15.1"), "a pick that is not installed (install cut off, or updated away) is Latest");
-        assert!(!follows_latest("experimental", "", "0.16.0-beta.1"), "Experimental never updates");
-        assert!(!follows_latest("experimental", "v0.16.0-beta.1", "0.15.1"), "not even when its pick is not installed");
+        assert!(follows_latest("experimental", "v0.16.0-beta.1", "0.16.0-beta.1"), "a tester hears of the next build of their test");
+        assert!(follows_latest("experimental", "", "0.16.0-beta.1"));
     }
 }
 
@@ -81,50 +82,80 @@ pub struct Wanted {
     pub accepted: bool,
 }
 
+/// The update check on Experimental: `/releases/latest` knows no prereleases, so it reads the list.
+pub fn check_experimental(app: &AppHandle, current: &str) -> Result<CheckOutcome, CheckFailure> {
+    let cache = config_path(app).map(|p| p.with_file_name("releases.json")).unwrap_or_default();
+    let list = releases::fetch_recent(&app.releases(), &cache, &app.package_info().version.to_string())?;
+    Ok(releases::check_list(&list, current, crate::release_names::Suffixes::HERE))
+}
+
 pub fn releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<releases::GhRelease> {
     let cache = config_path(app).map(|p| p.with_file_name("releases.json")).unwrap_or_default();
     releases::load_releases(&app.releases(), &cache, &app.package_info().version.to_string(), refresh, channel)
 }
 
+fn all_releases_for(app: &AppHandle, refresh: bool, channel: Channel) -> Vec<releases::GhRelease> {
+    let cache = config_path(app).map(|p| p.with_file_name("releases.json")).unwrap_or_default();
+    releases::load_all_releases(&app.releases(), &cache, &app.package_info().version.to_string(), refresh, channel)
+}
+
 /// An update, with its phases and its error in setup.log: otherwise the error lives only in the dialog, and a player's report of it
 /// comes with a setup.log that ends at the last update that worked.
-pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>) -> Result<(), String> {
+pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool) -> Result<(), String> {
+    let started = std::time::Instant::now();
     let log = setuplog::SetupLog::open(&game_dir(app));
-    let r = update_steps(app, st, wanted, &log);
+    let r = update_steps(app, st, wanted, play_after, &log);
     if let Err(e) = &r {
         log.line(&format!("=== Update stopped: {e}"));
+        let cancelled = e == update::CANCELLED;
+        crate::notify::task_ended(app, "Dittobyte", "The update did not finish.", started.elapsed(), true, cancelled);
     }
     r
 }
 
-fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, log: &setuplog::SetupLog) -> Result<(), String> {
+fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted>, play_after: bool, log: &setuplog::SetupLog) -> Result<(), String> {
     let _claim = st.claim().ok_or("An update is already running.")?;
-    // the launcher restarts to finish its update: Zonith's download or game would be cut off or lost track of
+    let awake = crate::keep_awake::hold("Updating Dittobyte");
+    st.set_play_after(play_after);
+    // the launcher restarts to finish its update: Zonith's, Crest's or a hosted world's work would be cut off or lost track of
     if let Some(why) = crate::zonith_cmds::busy_reason() {
         return Err(why.into());
     }
-    if crate::crest_cmds::job_running() {
-        return Err("Crest is downloading or setting up. Let it finish or cancel it first.".into());
+    if let Some(why) = crate::crest_cmds::busy_reason() {
+        return Err(why.into());
+    }
+    if crate::world_server::is_running(app.world_server().inner()) {
+        return Err("A co-op world server is running. Stop it first, then update.".into());
     }
     // Set up builds in the game folder the update prepares in. The game may run: the update downloads and prepares meanwhile, and
     // waits for it to close before files move (`busy`, asked until then)
+    if crate::window::editor_dirty() {
+        return Err(crate::window::EDITOR_UNSAVED.into());
+    }
     const SETUP_RUNS: &str = "Setup is running. Pause it first, then update.";
     ensure_idle(app, &[Need::Setup(SETUP_RUNS)])?;
-    // asked until the files move: Zonith's game may be started (or Recompia's) while the update downloads
+    // asked until the files move: a game or world server may be started while the update downloads
     let busy = || {
         ensure_idle(app, &[Need::Setup(SETUP_RUNS), Need::Game("The game is running. Close it first, then update.")])
             .err()
+            .or_else(|| crate::window::editor_dirty().then(|| crate::window::EDITOR_UNSAVED.into()))
             .or_else(|| crate::zonith_cmds::busy_reason().map(String::from))
+            .or_else(|| crate::crest_cmds::busy_reason().map(String::from))
+            .or_else(|| crate::world_server::is_running(app.world_server().inner()).then(|| "A co-op world server is running.".into()))
+            .or_else(|| app.world_server().any_client_running().then(|| "The game is running. Close it first, then update.".into()))
     };
     let version = update_version(app).ok_or("This build does not update itself.")?;
     // the newest newer build, or the one the player picked
     let (target, older) = match &wanted {
         None => {
             update_current(app).ok_or("Updates only come on Stable with Latest picked. To move to another version, pick it next to Play.")?;
-            (releases::target_here(&releases_of(app, false), &version).ok_or("No update is available right now.")?, false)
+            let t = crate::update_schedule::latest_target(&version)
+                .or_else(|| releases::target_here(&releases_of(app, false), &version))
+                .ok_or("No update is available right now.")?;
+            (t, false)
         }
         Some(w) => {
-            let t = releases::target_for_tag_here(&releases_for(app, false, w.channel), &w.tag).ok_or("That build cannot be installed on this system.")?;
+            let t = releases::target_for_tag_here(&all_releases_for(app, false, w.channel), &w.tag).ok_or("That build cannot be installed on this system.")?;
             (t, releases::check_pick(&version, &w.tag, w.accepted)?)
         }
     };
@@ -152,12 +183,15 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
         }
         Ok(())
     };
+    let started = std::time::Instant::now();
     let code = GameStep::new(&load_config(app), &target.tag);
     let session = update::install(&target, &paths, st, &mut report, &update::Steps { busy: &busy, ready: &ready, code: &code })?;
+    crate::notify::task_ended(app, "Dittobyte", &format!("Updated to {}.", target.tag), started.elapsed(), false, false);
     report(update::Progress::of("restart", "", 0, 1));
     stop_relay(app);
+    crate::single_instance::release();
     // the new launcher: where the running one was, or its own name beside it after an update across the release rename
-    if let Err(e) = update::relaunch(session.launcher(), &paths.install) {
+    if let Err(e) = update::relaunch(session.launcher(), &paths.install, st.play_after()) {
         return Err(match session.rollback(&code) {
             Ok(()) => format!("The new launcher did not start ({}). The update was undone.", e),
             Err(left) => format!("The new launcher did not start ({}). {}", e, left),
@@ -167,17 +201,28 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
         let _ = w.hide();
     }
     session.finish(&code);
+    drop(awake);
+    crate::single_instance::spawn_exit_watchdog();
     app.exit(0);
     Ok(())
 }
 
 /// One-click update (update.rs). Emits "update-progress" (update::Progress); on success the launcher restarts and the page hears
-/// nothing more.
+/// nothing more. `play_after`: remember for this one update run to start the play countdown once the updated launcher opens.
 /// The Err of a cancel has the code error::UPDATE_CANCELLED.
 #[tauri::command]
-pub async fn install_update(app: AppHandle, state: UpdateArg<'_>) -> Result<(), CmdError> {
+pub async fn install_update(app: AppHandle, state: UpdateArg<'_>, play_after: Option<bool>) -> Result<(), CmdError> {
     let st = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, None)).await.map_err(|e| e.to_string())?.map_err(update_error)
+    let after = play_after.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, None, after)).await.map_err(|e| e.to_string())?.map_err(update_error)
+}
+
+/// Toggles the one-run "Play when it's done" flag for the currently running update (clears automatically when the update ends).
+#[tauri::command]
+pub fn set_update_play_after(state: UpdateArg, play_after: bool) {
+    if state.busy() {
+        state.set_play_after(play_after);
+    }
 }
 
 /// A cancelled update carries the code the page matches; every other failure is plain.
@@ -194,7 +239,7 @@ pub async fn list_builds(app: AppHandle, channel: String, refresh: Option<bool>)
     let Some(version) = update_version(&app) else { return Vec::new() };
     tauri::async_runtime::spawn_blocking(move || {
         let channel = Channel::parse(&channel);
-        releases::builds_here(&releases::pickable(releases_for(&app, refresh.unwrap_or(false), channel), channel), &version)
+        releases::builds_here(&releases::pickable(all_releases_for(&app, refresh.unwrap_or(false), channel), channel), &version)
     }).await.unwrap_or_default()
 }
 
@@ -203,7 +248,7 @@ pub async fn list_builds(app: AppHandle, channel: String, refresh: Option<bool>)
 pub async fn install_version(app: AppHandle, state: UpdateArg<'_>, tag: String, channel: String, accepted: bool) -> Result<(), CmdError> {
     let st = state.inner().clone();
     let wanted = Wanted { tag, channel: Channel::parse(&channel), accepted };
-    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, Some(wanted))).await.map_err(|e| e.to_string())?.map_err(update_error)
+    tauri::async_runtime::spawn_blocking(move || run_update(&app, &st, Some(wanted), false)).await.map_err(|e| e.to_string())?.map_err(update_error)
 }
 
 /// Stops a running update until its files start to move (downloading, unpacking, preparing the game, waiting for it to close); the

@@ -156,10 +156,17 @@ fn step(from: &Path, to: &Path, undo: &mut Vec<Undo>, mover: &mut Mover) -> io::
     Ok(())
 }
 
-/// Moves `p` to `p.old` (an earlier `.old` is deleted first), when it exists.
-fn set_aside(p: &Path, undo: &mut Vec<Undo>, mover: &mut Mover) -> io::Result<()> {
+/// Moves `p` to `p.old` (an earlier `.old` is deleted first), when it exists. An `.old` that cannot be deleted is the program that runs
+/// now: a changed channel gives the launcher's exe its icon by putting a stamped copy at its name (exe_icon.rs swap_running). Windows
+/// lets a running file be moved, only not deleted or replaced, so it goes to `work`, which the next start removes.
+fn set_aside(p: &Path, work: &Path, undo: &mut Vec<Undo>, mover: &mut Mover) -> io::Result<()> {
     let old = with_old(p);
     let _ = fs::remove_file(&old);
+    if exists(&old) {
+        let away = work.join("running");
+        fs::create_dir_all(&away)?;
+        step(&old, &away.join(old.file_name().unwrap_or_default()), undo, mover)?;
+    }
     if exists(p) {
         step(p, &old, undo, mover)?;
     }
@@ -200,9 +207,9 @@ fn swap(job: &Job, undo: &mut Vec<Undo>, files: &[PathBuf], report: &mut dyn FnM
     }
     // last, so an install cut short by a power failure still starts the launcher that can restore it
     let (src, dst) = (job.package.join(job.launcher_name), job.launcher_to);
-    set_aside(job.launcher, undo, mover)?;
+    set_aside(job.launcher, job.work, undo, mover)?;
     if dst != job.launcher {
-        set_aside(dst, undo, mover)?;
+        set_aside(dst, job.work, undo, mover)?;
     }
     step(&src, dst, undo, mover)?;
     if let Some(stub) = stub_of(job).map(|rel| job.package.join(rel)).filter(|p| p.is_file()) {
@@ -239,12 +246,13 @@ fn apply_with(job: &Job, report: &mut dyn FnMut(&str, u64, u64), mut mover: Move
             Ok(Applied(undo))
         }
         Err(e) => {
+            let reason = crate::update::explain_fs_error(&e, job.root);
             let failed = undo_all(undo);
             if failed.is_empty() {
                 let _ = fs::remove_file(&marker);
-                Err(format!("The update could not be put in place: {}. Everything was restored.", e))
+                Err(format!("The update could not be put in place: {} Everything was restored.", reason))
             } else {
-                Err(format!("The update could not be put in place: {}. {}", e, rollback_message(&failed))) // the marker stays: the next start tries again
+                Err(format!("The update could not be put in place: {} {}", reason, rollback_message(&failed))) // the marker stays: the next start tries again
             }
         }
     }
@@ -266,6 +274,36 @@ mod tests {
     #[test]
     fn an_update_never_touches_the_players_save_backups() {
         assert!(KEEP.contains(&"save-backups") && KEEP.contains(&"save"), "the save and its backups stay through an update");
+    }
+
+    /// Switching to Experimental stamps the exe, so the launcher then runs from its `.old` file: the update right after it must work.
+    #[cfg(windows)]
+    #[test]
+    fn a_launcher_that_runs_from_its_old_file_is_updated() {
+        let tmp = std::env::temp_dir().join(format!("nxrt-apply-running-old-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let (install, work) = (tmp.join("install"), tmp.join("install").join(crate::update::UPDATE_DIR));
+        let package = work.join("staged").join("Recompia-1.0.0");
+        fs::create_dir_all(&package).unwrap();
+        let launcher = install.join("Recompia.exe");
+        let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32").join("PING.EXE");
+        fs::copy(&system, &launcher).unwrap();
+        let mut running = std::process::Command::new(&launcher).args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        fs::rename(&launcher, with_old(&launcher)).unwrap();
+        fs::write(&launcher, "stamped copy").unwrap();
+        fs::write(package.join("Recompia.exe"), "new launcher").unwrap();
+        assert!(fs::remove_file(with_old(&launcher)).is_err(), "the running file cannot be deleted");
+        let job = Job { root: &install, package: &package, work: &work, launcher_name: "Recompia.exe", launcher: &launcher, launcher_to: &launcher, game_dlls: Vec::new() };
+        let done = apply(&job, &mut |_, _, _| {});
+        let new = read(&launcher);
+        let undone = done.map(Applied::undo);
+        let _ = running.kill();
+        let _ = running.wait();
+        assert_eq!(undone.unwrap(), Vec::<String>::new());
+        assert_eq!(new.as_deref(), Some("new launcher"));
+        assert_eq!(read(&launcher).as_deref(), Some("stamped copy"), "undone");
+        assert!(with_old(&launcher).is_file(), "the running file is back");
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]

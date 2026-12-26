@@ -157,6 +157,65 @@ pub fn extract(path: &Path, out: &Path, progress: &mut dyn FnMut(u64, u64, &str)
     run(pkg.as_mut(), out, progress, cancel, want.as_deref(),&crate::preflight::free_bytes)
 }
 
+/// Of several packages, the one with the newest supported game version (the first of equals), and that version's build ID. Only the
+/// start of each program is read. Err: none of them holds a version this release runs.
+pub fn best_package(paths: &[PathBuf]) -> Result<PathBuf, String> {
+    let want: Vec<String> = crate::dump::supported().map(|b| b.into_iter().map(|x| x.main_build_id).collect()).unwrap_or_default();
+    best_of(paths, &want, &|p| build_ids(open(p)?.as_mut()))
+}
+
+fn best_of(paths: &[PathBuf], want: &[String], builds: &dyn Fn(&Path) -> Result<Vec<String>, String>) -> Result<PathBuf, String> {
+    if want.is_empty() {
+        return paths.first().cloned().ok_or_else(|| "No game package was chosen.".into());
+    }
+    let mut best: Option<(usize, &PathBuf)> = None;
+    let mut seen = Vec::new();
+    for p in paths {
+        let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match builds(p) {
+            Ok(ids) => {
+                let rank = ids.iter().map(|id| crate::dump::build_rank(Some(id), want)).min().unwrap_or(want.len());
+                if rank < want.len() && best.map_or(true, |(b, _)| rank < b) {
+                    best = Some((rank, p));
+                }
+                seen.push(format!("{name}: another game version"));
+            }
+            // a damaged one does not stop a good one beside it
+            Err(e) => seen.push(format!("{name}: {e}")),
+        }
+    }
+    best.map(|(_, p)| p.clone()).ok_or_else(|| format!("None of these packages holds a game version this launcher supports. {}.", seen.join("; ").trim_end_matches('.')))
+}
+
+/// The main build ID of every program in a package.
+fn build_ids(pkg: &mut dyn Package) -> Result<Vec<String>, String> {
+    /// Keeps the first bytes written and then stops the read: a `main` is large, its build ID is in the header.
+    struct Head(Vec<u8>);
+    impl Write for Head {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            if self.0.len() >= crate::dump::NSO_ID_END {
+                return Err(std::io::Error::other("enough"));
+            }
+            self.0.extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut ids = Vec::new();
+    for p in pkg.programs() {
+        let Some((name, fi)) = pkg.exefs(&p)?.into_iter().find(|(rel, _)| rel == "main") else { continue };
+        let mut head = Head(Vec::new());
+        let read = pkg.read(fi, &name, &mut head, &|| false);
+        match crate::dump::build_id_in(&head.0) {
+            Some(id) => ids.push(id),
+            None => read?,
+        }
+    }
+    Ok(ids)
+}
+
 /// The package behind `path`, by what the file starts with; a file that is neither is answered by the format its name asks for.
 fn open(path: &Path) -> Result<Box<dyn Package>, String> {
     let mut file = File::open(path).map_err(|e| format!("Cannot open {}: {}", path.display(), e))?;
@@ -182,7 +241,17 @@ pub(crate) fn run(
 ) -> Result<PathBuf, String> {
     let label = pkg.label();
     let stamp = pkg.stamp();
-    if fs::read_to_string(out.join(MARKER)).map(|s| s.trim() == stamp).unwrap_or(false) {
+    // programs, newest update first, the base last
+    let mut progs = pkg.programs();
+    progs.sort_by_key(|p| std::cmp::Reverse((p.update, p.version)));
+    let root_of = |p: &Program| if p.update { out.join("updates").join(p.version.to_string()) } else { out.join("base") };
+    let rank_of = |p: &Program| {
+        let bid = crate::dump::main_build_id(&root_of(p).join("exefs").join("main"));
+        (want_builds.map_or(0, |w| crate::dump::build_rank(bid.as_deref(), w)), bid)
+    };
+    // an older launcher unpacked the highest update's game data even when the base is the newer game: that one is unpacked again
+    let has_best = progs.iter().min_by_key(|p| rank_of(p).0).map_or(true, |p| root_of(p).join("romfs").is_dir());
+    if has_best && fs::read_to_string(out.join(MARKER)).map(|s| s.trim() == stamp).unwrap_or(false) {
         // an unpack from a launcher that skipped add-ons gets them now, without unpacking the game again
         if !fs::read_to_string(out.join("aoc").join(MARKER)).map(|s| s.trim() == stamp).unwrap_or(false) {
             let mut run = Run { pkg, done: 0, total: 0, progress, cancel };
@@ -190,9 +259,6 @@ pub(crate) fn run(
         }
         return Ok(out.to_path_buf());
     }
-    // programs, newest update first, the base last
-    let mut progs = pkg.programs();
-    progs.sort_by_key(|p| std::cmp::Reverse((p.update, p.version)));
     if progs.is_empty() {
         return Err(format!("This {} has no base game or update in it.", label));
     }
@@ -209,24 +275,24 @@ pub(crate) fn run(
     fs::write(out.join(WORKING), &stamp).map_err(|e| e.to_string())?;
 
     let mut run = Run { pkg, done: 0, total: 0, progress, cancel };
-    let root_of = |p: &Program| if p.update { out.join("updates").join(p.version.to_string()) } else { out.join("base") };
 
-    // ExeFS of every program first (small), then the version check: nothing big is written for a wrong package
-    let mut chosen: Option<&Program> = None;
+    // ExeFS of every program first (small), then the version check: nothing big is written for a wrong package. The newest supported
+    // version is used, the first in the list of two with the same one
+    let mut chosen: Option<(usize, &Program)> = None;
     let mut seen = Vec::new();
     for p in &progs {
         let root = root_of(p);
         for (rel, fi) in run.pkg.exefs(p)? {
             run.file(fi, &root.join("exefs").join(&rel))?;
         }
-        let bid = crate::dump::main_build_id(&root.join("exefs").join("main"));
+        let (rank, bid) = rank_of(p);
         let name = if p.update { format!("update {}", p.version) } else { "base game".to_string() };
         seen.push(format!("{} (build {})", name, bid.as_deref().unwrap_or("none")));
-        if chosen.is_none() && want_builds.map_or(true, |w| bid.as_deref().map_or(false, |b| w.iter().any(|x| x == b))) {
-            chosen = Some(p);
+        if want_builds.map_or(true, |w| rank < w.len()) && chosen.map_or(true, |(best, _)| rank < best) {
+            chosen = Some((rank, p));
         }
     }
-    let p = chosen.ok_or_else(|| {
+    let (_, p) = chosen.ok_or_else(|| {
         let wanted = want_builds.map_or("?".to_string(), |w| w.join(" or "));
         format!("This {} is not the game version this launcher supports (build {}). It holds: {}.", label, wanted, seen.join(", "))
     })?;
@@ -377,6 +443,54 @@ pub(crate) mod tests {
         let mut empty = Mem::default();
         assert_eq!(run(&mut empty, &out, &mut |_, _, _| {}, &|| false, Some(&want), &|_| None).unwrap(), out);
         let _ = fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn a_newer_base_beats_an_old_update_in_the_same_package() {
+        let out = temp("mixed");
+        // the base is build 1, the update build 2: build 1 is the newer game here
+        let want = ["01".repeat(20), "02".repeat(20)];
+        // what an older launcher left: the update's game data only
+        run(&mut game(), &out, &mut |_, _, _| {}, &|| false, Some(&want[1..]), &|_| None).unwrap();
+        assert!(out.join("updates/7/romfs").is_dir() && !out.join("base/romfs").exists());
+        run(&mut game(), &out, &mut |_, _, _| {}, &|| false, Some(&want), &|_| None).unwrap();
+        assert_eq!(fs::read(out.join("base/romfs/a/old.bin")).unwrap(), b"data");
+        assert!(!out.join("updates/7/romfs").exists(), "only the chosen program's romfs is written");
+        // and now it is reused
+        fs::write(out.join("base/romfs/mark"), "").unwrap();
+        run(&mut game(), &out, &mut |_, _, _| {}, &|| false, Some(&want), &|_| None).unwrap();
+        assert!(out.join("base/romfs/mark").is_file());
+        let _ = fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn of_several_packages_the_newest_game_is_picked() {
+        let want = ["aa".repeat(20), "bb".repeat(20)];
+        let builds = |p: &Path| match p.file_name().unwrap().to_str().unwrap() {
+            "old.nup" => Ok(vec!["bb".repeat(20)]),
+            "new.nup" | "new2.nup" => Ok(vec!["cc".repeat(20), "aa".repeat(20)]),
+            "other.nup" => Ok(vec!["cc".repeat(20)]),
+            _ => Err("The .nup file is damaged or incomplete.".to_string()),
+        };
+        let pick = |names: &[&str]| best_of(&names.iter().map(PathBuf::from).collect::<Vec<_>>(), &want, &builds);
+        assert_eq!(pick(&["broken.nup", "old.nup", "new.nup", "new2.nup"]).unwrap(), PathBuf::from("new.nup"));
+        assert_eq!(pick(&["other.nup", "old.nup"]).unwrap(), PathBuf::from("old.nup"));
+        let e = pick(&["other.nup", "broken.nup"]).unwrap_err();
+        assert!(e.contains("other.nup: another game version") && e.contains("broken.nup: The .nup file is damaged"), "{e}");
+        assert_eq!(build_ids(&mut game()).unwrap(), ["01".repeat(20), "02".repeat(20)]);
+    }
+
+    /// The real packages of a folder: PKP_TEST_PACKAGES=<folder> cargo test real_packages -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_packages() {
+        let dir = PathBuf::from(std::env::var("PKP_TEST_PACKAGES").unwrap());
+        let paths: Vec<PathBuf> = crate::dump::packages_in(&dir).into_iter().map(PathBuf::from).collect();
+        for p in &paths {
+            let mut pkg = open(p).unwrap();
+            let programs: Vec<_> = pkg.programs().iter().map(|p| (p.update, p.version)).collect();
+            println!("{}: (update, version) {:?}, builds {:?}", p.display(), programs, build_ids(pkg.as_mut()));
+        }
     }
 
     #[test]

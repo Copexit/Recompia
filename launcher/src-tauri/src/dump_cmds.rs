@@ -4,10 +4,19 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use tauri::Emitter;
 use tauri::AppHandle;
 
+use crate::setup_job::SetupState;
 use crate::states::SetupArg;
+
+struct UnpackRun(Arc<SetupState>);
+impl Drop for UnpackRun {
+    fn drop(&mut self) {
+        self.0.unpack_running.store(false, Ordering::SeqCst);
+    }
+}
 use crate::config::{game_dir, load_config};
 use crate::error::{self, CmdError};
 use crate::guard::{ensure_idle, Need};
@@ -32,7 +41,10 @@ pub async fn import_package(app: AppHandle, state: SetupArg<'_>, path: String) -
     let emitter = app.clone();
     let st = state.inner().clone();
     st.unpack_cancel.store(false, Ordering::SeqCst);
+    st.unpack_running.store(true, Ordering::SeqCst);
+    let _run = UnpackRun(st.clone());
     let res = tauri::async_runtime::spawn_blocking(move || {
+        let _awake = crate::keep_awake::hold("Unpacking game files");
         let mut last = 0u64;
         unpack::import_package(
             &game_dir,
@@ -53,6 +65,13 @@ pub async fn import_package(app: AppHandle, state: SetupArg<'_>, path: String) -
     Ok(dump::fwd(&res))
 }
 
+/// Of several game packages, the one to unpack: the newest game version this release runs (unpack.rs best_package).
+#[tauri::command]
+pub async fn best_package(paths: Vec<String>) -> Result<String, String> {
+    let paths: Vec<PathBuf> = paths.iter().map(|p| PathBuf::from(p.trim())).collect();
+    tauri::async_runtime::spawn_blocking(move || unpack::best_package(&paths)).await.map_err(|e| e.to_string())?.map(|p| dump::fwd(&p))
+}
+
 /// Unpacks the add-on (DLC) in a decrypted .nsp into the folder `[fs] aoc_dir` names (`<game folder>/aoc` when pkp.ini names none,
 /// which is then written there) and returns the add-on ids. The game lists them at its next start.
 #[tauri::command]
@@ -62,7 +81,10 @@ pub async fn import_dlc(app: AppHandle, state: SetupArg<'_>, path: String) -> Re
     let src = PathBuf::from(path.trim());
     let st = state.inner().clone();
     st.unpack_cancel.store(false, Ordering::SeqCst);
+    st.unpack_running.store(true, Ordering::SeqCst);
+    let _run = UnpackRun(st.clone());
     tauri::async_runtime::spawn_blocking(move || {
+        let _awake = crate::keep_awake::hold("Unpacking add-on content");
         nsp::import_dlc(&game_dir, &src, &|| st.unpack_cancel.load(Ordering::SeqCst))
     })
     .await

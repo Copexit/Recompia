@@ -11,6 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RUST_ONLY = new Set(['test_report']);
+// Kept on the Rust side while colour themes and the old background picker are removed from the front end.
+const PARKED_FRONTEND = new Set([
+  'listThemes', 'addTheme', 'setTheme', 'removeThemePack', 'openThemesDir', 'pickThemeFile',
+  'griddbHeroes', 'griddbThumb', 'griddbHasKey', 'griddbSetKey',
+]);
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((n) => {
@@ -42,7 +47,7 @@ add('in api.js but not in generate_handler!', diff(apiCmds, handler));
 add('in generate_handler! but not in api.js', diff(handler, new Set([...apiCmds, ...RUST_ONLY])));
 add('api.js key is not the camelCase of its command', entries.filter((e) => camel(e.cmd) !== e.key).map((e) => `${e.key} -> ${e.cmd}`));
 add('used by a page but not in api.js', diff(used, new Set(entries.map((e) => e.key))));
-add('in api.js but used by no page', diff(new Set(entries.map((e) => e.key)), used));
+add('in api.js but used by no page', diff(new Set(entries.map((e) => e.key).filter((k) => !PARKED_FRONTEND.has(k))), used));
 const note = diff(apiCmds, mocked);
 
 console.log(`generate_handler!: ${handler.size} commands (${[...handler].filter((n) => RUST_ONLY.has(n)).join(', ')} Rust-only)`);

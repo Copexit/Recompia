@@ -19,11 +19,11 @@ fn set_status(app: &AppHandle, s: Status) {
     let _ = app.emit("game-status", s);
 }
 
-pub fn start(app: &AppHandle, dir: &Path, cfg: &Config, without_mods: bool) -> Result<(), String> {
+pub fn start(app: &AppHandle, dir: &Path, cfg: &Config, without_mods: bool, safe_graphics: bool) -> Result<(), String> {
     if app.play().0.lock().unwrap().state == GameState::Running {
         return Err("The game is already running.".into());
     }
-    let run = Run::new(dir, cfg, without_mods)?;
+    let run = Run::new(dir, cfg, without_mods, safe_graphics)?;
     set_status(app, run.initial_status());
     let app = app.clone();
     let dir = dir.to_path_buf();
@@ -44,6 +44,7 @@ pub fn start(app: &AppHandle, dir: &Path, cfg: &Config, without_mods: bool) -> R
             }
             Err(message) => set_status(&app, Status { state: GameState::Exited, crashed: true, message, ..Default::default() }),
         }
+        crate::update_schedule::on_game_closed(&app);
     });
     Ok(())
 }

@@ -29,7 +29,6 @@ import { num, t } from './i18n.js';
 import { playTimeLine } from './play-time-model.js';
 import { previewItem } from './prompt-pack-model.js';
 import { LOOKS, lookCredit, gameIds, gameOf, shownIn, themed } from './games.js';
-import { chosenArt } from './look-art.js';
 import controlsSchema from '../../runtime/docs/controls_schema.json' with { type: 'json' };
 import gameIniSchema from '../../runtime/docs/pkp_ini_schema.json' with { type: 'json' };
 
@@ -411,7 +410,7 @@ const THEMED = gameIds(themed);
 
 /** One credit row per fixed look whose art is not ours (games.js LOOKS), in the games that show it (none yet: no row). */
 const lookCredits = () => Object.entries(LOOKS).map(([look, l]) => ({
-  id: `${look}_art_credit`, games: gameIds((g) => g.look === look), label: l.name, type: 'info', value: () => lookCredit(chosenArt(look)),
+  id: `${look}_art_credit`, games: gameIds((g) => g.look === look), label: l.name, type: 'info', value: () => lookCredit(l.arts[0]),
 }));
 
 export const SECTIONS = [
@@ -653,11 +652,36 @@ export const SECTIONS = [
         rows: [
           {
             id: 'backup_note', type: 'note',
-            note: () => ({ text: t('Copies your save every few minutes while you play, so you can go back if a bug stops your progress. It is off until you pick a time. A copy is also made when the game closes. Restoring needs the game closed, and your current save is copied first.') }),
+            note: () => ({ text: t('A copy of your save is made when the game closes, so you can go back if a bug stops your progress. You can also copy every few minutes while you play, or turn backups off. Manual and safety copies are never removed automatically. Restoring needs the game closed, and your current save is copied first.') }),
           },
           {
-            id: 'backup_minutes', label: t('Back up automatically'), type: 'select', at: pkp('backup', 'interval_minutes'), def: '0',
-            options: [{ value: '0', label: t('Off') }, { value: '5', label: t('Every 5 minutes') }, { value: '10', label: t('Every 10 minutes') }, { value: '15', label: t('Every 15 minutes') }],
+            id: 'backup_minutes', label: t('Back up automatically'), type: 'select', at: pkp('backup', 'interval_minutes'), def: 'exit',
+            options: [
+              { value: '0', label: t('Off') },
+              { value: 'exit', label: t('When the game closes') },
+              { value: '5', label: t('Every 5 minutes') },
+              { value: '10', label: t('Every 10 minutes') },
+              { value: '15', label: t('Every 15 minutes') },
+            ],
+            read: (src) => {
+              const raw = String(rawOf(src, pkp('backup', 'interval_minutes')) ?? '').trim();
+              const onExitRaw = String(rawOf(src, pkp('backup', 'on_exit')) ?? '').trim().toLowerCase();
+              const exitOff = ['0', 'false', 'no', 'off'].includes(onExitRaw);
+              if (!raw) return exitOff ? '0' : 'exit';
+              if (!/^\d+$/.test(raw)) return '0';
+              const n = Number(raw);
+              if (n <= 0 || n > 240) return '0';
+              return String(n);
+            },
+            write: (value, src) => {
+              if (String(value) === 'exit') {
+                const onExitRaw = String(rawOf(src, pkp('backup', 'on_exit')) ?? '').trim().toLowerCase();
+                const edits = [edit(pkp('backup', 'interval_minutes'), '')];
+                if (['0', 'false', 'no', 'off'].includes(onExitRaw)) edits.push(edit(pkp('backup', 'on_exit'), '1'));
+                return edits;
+              }
+              return [edit(pkp('backup', 'interval_minutes'), String(value))];
+            },
           },
           {
             id: 'backup_keep', label: t('Backups to keep'), type: 'select', at: pkp('backup', 'keep'), def: '10', when: (v) => v.backup_minutes !== '0',
@@ -711,7 +735,7 @@ export const SECTIONS = [
             id: 'online_note', type: 'note',
             note: () => ({ text: t('While the game runs, the launcher sends your online name (empty: anonymous), the Recompia version, Windows or Linux, and how many creatures have a home in your save to the Recompia online server. Your save, your profile nickname and your user ID are never sent. recompia.com says how long it is kept.') }),
           },
-          { id: 'online_where', type: 'note', note: () => ({ text: t("The same switch is on Home and in the game's own Settings, on the Online tab.") }) },
+          { id: 'online_where', type: 'note', note: () => ({ text: t("The same switch is on Overview and in the game's own Settings, on the Online tab.") }) },
           { id: 'online_id', label: t('Online ID'), type: 'info', actions: [{ act: 'online-reset', label: t('Reset my online ID'), icon: 'rotate-ccw' }] },
           // pkp.ini [pkp] online_events: the runtime's network services read it at start (game::Info::report_online); nothing is sent.
           { id: 'online_events', label: t('Online events'), type: 'toggle', ...fromSchema(pkp('pkp', 'online_events')) },

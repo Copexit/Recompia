@@ -1,6 +1,40 @@
 # Changelog
 
-## Unreleased
+## 0.27.0 (build E: Echidna)
+
+**Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
+
+**On Experimental with a launcher from before 0.27:** it does not offer updates there. Switch **Update channel** back to **Stable**, close and open the launcher twice, then press **Update**. If Windows says "Access is denied", nothing is lost: close and open the launcher twice and press **Update** again.
+
+**Co-op:** everybody in a co-op world needs 0.27.0, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
+
+### Highlights
+- **A completely new launcher** for Recompia, Zonith and Crest, in one window.
+- **Updates appear while the launcher is open**, not only when it starts.
+- **Frame Generation (Experimental)** for powerful phones, off by default.
+
+### Known issues
+- Some new texts are still in English in the other languages.
+- Colour themes, theme packs, the background picker and hiding the sidebar are gone. Each game has its own pictures instead.
+- The guide still shows the old launcher.
+
+### Launcher
+- **New launcher**, rebuilt from scratch: Recompia, Zonith and Crest in one window, each with its own page, **Play**, **Update** and settings.
+- **Updates show up while the launcher is open.** It keeps looking, says when it last looked, and tells you plainly if a check failed.
+- **Play when it's done:** let setup or an update finish and the game starts after a countdown you can cancel.
+- **Search** (magnifying glass) finds games, settings, mods and actions, for example "fullscreen" or "Play Recompia".
+- **Activity** lists what is running and what happened: setup, updates, backups and crashes.
+- **Your own pictures** for every game: background, card, logo and icon, from a file or from SteamGridDB.
+- **Co-op worlds** can be backed up and restored, and an invite can be copied and pasted in one go.
+- **After a crash** the launcher offers what usually helps: start again, start without mods, safe graphics, or the previous version.
+- A backup of your save is made when the game closes, unless you turned backups off.
+- A notification tells you when a long setup or update is finished.
+- **Controller:** move through the launcher without a mouse; the buttons are shown along the bottom while you use one.
+- **Mixed game files:** if your folder holds a 3.0.0 game next to an old 2.0.1 update, the launcher now uses 3.0.0. If it had set up 2.0.1 for you, it asks for **Set up again** once.
+- **Several .nup files:** drop them together, or pick the folder they are in. The launcher takes the one with the newest game version and tells you which.
+- If Windows has no memory left for the game, the launcher now says so and what helps, instead of only "stopped unexpectedly".
+- The game starts faster the second time: the one-minute shader collection no longer repeats when there is nothing to collect.
+- Windows: switching from Stable to Experimental no longer ends with "Access is denied".
 
 ### Graphics
 - Android: the Low Latency row is hidden in Settings on phones, where it did nothing (no phone graphics chip has Reflex or Anti-Lag 2). Frames Ahead stays: it is the setting that lowers input delay on a phone, and 0 is the most responsive.

@@ -3,3 +3,8 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 *.log
+public/pokohex/
+stub/target/
+relay/target/
+world-relay/target/
+cloud-gateway/target/

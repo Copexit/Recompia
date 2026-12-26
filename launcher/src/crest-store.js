@@ -6,7 +6,9 @@ import { api } from './api.js';
 import { t } from './i18n.js';
 import { errText, toast } from './ui.js';
 import { store } from './store.js';
-import { prepareEnded } from './crest-model.js';
+import { playable, prepareEnded } from './crest-model.js';
+import { clearPlayWhenDone, isPlayWhenDone, onJobDone, setPlayWhenDone } from './play-when-done.js';
+import { notePlayExit, notePlayFailure, notePlayStart } from './recover.js';
 
 const set = (patch) => store.patch(patch, 'crest');
 const crest = () => store.state.crest ?? {};
@@ -17,6 +19,27 @@ async function onProgress(p) {
   if (p.state === 'error') toast(p.message || t('The Crest download did not finish'), 'error');
   // a new release may need Set up again: Crest's own launcher says so
   await crestStore.refresh({ check: true });
+  const armed = isPlayWhenDone('crest:download');
+  if (p.state === 'done' && armed) {
+    const c = store.state.crest;
+    if (playable(c)) {
+      onJobDone({
+        gameId: 'crest',
+        jobKey: 'crest:download',
+        failed: false,
+        playableCheck: () => playable(store.state.crest) && !store.state.crestStarting,
+        launch: () => crestStore.play(),
+      });
+    } else if (c?.host?.state === 'setup') {
+      clearPlayWhenDone('crest:download');
+      setPlayWhenDone('crest:prepare', true);
+      crestStore.prepare();
+    } else {
+      clearPlayWhenDone('crest:download');
+    }
+  } else if (armed) {
+    clearPlayWhenDone('crest:download');
+  }
 }
 
 async function onPrepare(p) {
@@ -25,13 +48,40 @@ async function onPrepare(p) {
   const say = prepareEnded(p);
   if (say) toast(say.text, say.kind);
   await crestStore.refresh({ check: true });
+  onJobDone({
+    gameId: 'crest',
+    jobKey: 'crest:prepare',
+    failed: p.state !== 'done',
+    playableCheck: () => playable(store.state.crest) && !store.state.crestStarting,
+    launch: () => crestStore.play(),
+  });
 }
 
 function onGame(p) {
-  set({ crest: { ...crest(), running: p.state === 'running' } });
-  if (p.state !== 'exited') return;
-  if (p.setup) toast(t('Crest needs Set up again for this processor.'), 'error');
-  else if (p.message) toast(p.message, 'error');
+  const isRunning = p.state === 'running';
+  const isExited = p.state === 'exited';
+  const crashed = isExited && (p.code !== 0 || !!p.message || !!p.setup);
+  if (isExited) {
+    const ver = crest().host?.version || crest().installed?.tag || '';
+    notePlayExit('crest', ver, { crashed });
+  }
+  const extra = {};
+  if (isRunning) {
+    if (store.state.crestPlayError) extra.crestPlayError = null;
+    if (store.state.crestCrash) extra.crestCrash = null;
+  } else if (isExited) {
+    extra.crestCrash = crashed ? { code: p.code ?? null, message: p.message || '', setup: !!p.setup } : null;
+  }
+  set({ ...extra, crest: { ...crest(), running: isRunning } });
+  if (!isExited) return;
+  if (p.setup) {
+    const msg = t('Crest needs Set up again for this processor.');
+    toast(msg, 'error');
+    store.notifyActivity?.({ kind: 'crest-exit', needsSetup: true, title: msg });
+  } else if (p.message) {
+    toast(p.message, 'error');
+    store.notifyActivity?.({ kind: 'crest-exit', detail: p.message });
+  }
   if (p.setup) crestStore.refresh({ check: true });
 }
 
@@ -53,8 +103,15 @@ export const crestStore = {
   async start() {
     store.state.crest = null;
     store.state.crestStarting = false;
+    store.state.crestPlayError = null;
+    store.state.crestCrash = null;
     const on = (event, fn) => listen(event, (ev) => fn(ev.payload)).catch((e) => console.error(event, e));
-    await Promise.all([on('crest-progress', onProgress), on('crest-prepare', onPrepare), on('crest-game', onGame)]);
+    await Promise.all([
+      on('crest-progress', onProgress),
+      on('crest-prepare', onPrepare),
+      on('crest-game', onGame),
+      on('crest-update', () => crestStore.refresh({ refresh: false })),
+    ]);
     await crestStore.refresh();
     await crestStore.refresh({ refresh: true });
   },
@@ -72,13 +129,30 @@ export const crestStore = {
     }
   },
 
-  download: () => click(() => api.crestDownload()),
-  cancel: () => api.crestCancel().catch((e) => toast(errText(e), 'error')),
+  download: ({ playAfter = false } = {}) => click(() => {
+    if (playAfter) setPlayWhenDone('crest:download', true);
+    return api.crestDownload().catch((e) => {
+      clearPlayWhenDone('crest:download');
+      throw e;
+    });
+  }),
+  cancel: () => {
+    clearPlayWhenDone('crest:download');
+    clearPlayWhenDone('crest:prepare');
+    return api.crestCancel().catch((e) => toast(errText(e), 'error'));
+  },
   prepare: () => click(() => api.crestPrepare()),
-  play: () => click(() => api.crestPlay().catch((e) => {
-    crestStore.refresh({ check: true });   // the game's files changed since the last look
-    throw e;
-  })),
+  play: () => click(() => {
+    const ver = crest().host?.version || crest().installed?.tag || '';
+    notePlayStart('crest', ver, 'retry');
+    set({ crestPlayError: null, crestCrash: null });
+    return api.crestPlay().catch((e) => {
+      notePlayFailure('crest', ver, 'retry');
+      set({ crestPlayError: errText(e) });
+      crestStore.refresh({ check: true });   // the game's files changed since the last look
+      throw e;
+    });
+  }),
 
   /** Asks for the game files (`kind`: 'folder' or 'package'), records them and asks Crest's launcher about them. */
   chooseDump: (kind) => click(async () => {

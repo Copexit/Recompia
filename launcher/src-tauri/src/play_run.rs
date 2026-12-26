@@ -36,11 +36,16 @@ pub struct Status {
     pub crashed: bool,
     pub files: Vec<ReportFile>,
     pub message: String,
+    /// Why it stopped, when its log says so: "memory" (Windows had not enough of it left at the start).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_error: Option<String>,
 }
 
 impl Default for Status {
     fn default() -> Self {
-        Status { state: GameState::Idle, code: None, crashed: false, files: vec![], message: String::new() }
+        Status { state: GameState::Idle, code: None, crashed: false, files: vec![], message: String::new(), cause: None, backup_error: None }
     }
 }
 
@@ -83,6 +88,25 @@ fn report_files(dir: &Path, started: SystemTime) -> Vec<ReportFile> {
         .collect()
 }
 
+/// The runtime's line for a heap Windows would not commit (runtime svc_memory.cpp out_of_commit): RAM plus page file used up.
+pub fn says_out_of_memory(line: &str) -> bool {
+    line.contains(" could not reserve ") && line.contains(" of memory for the game")
+}
+
+/// Why this run stopped, from the end of its log; None when the log does not say.
+fn stop_cause(dir: &Path, files: &[ReportFile]) -> Option<&'static str> {
+    use std::io::{Read, Seek, SeekFrom};
+    if !files.iter().any(|f| f.fresh && f.name == "pkp.log") {
+        return None;
+    }
+    let mut log = std::fs::File::open(dir.join("pkp.log")).ok()?;
+    let len = log.metadata().ok()?.len();
+    log.seek(SeekFrom::Start(len.saturating_sub(64 << 10))).ok()?;
+    let mut tail = Vec::new();
+    log.read_to_end(&mut tail).ok()?;
+    String::from_utf8_lossy(&tail).lines().any(says_out_of_memory).then_some("memory")
+}
+
 /// One start of the game, from the shaders before it to the shaders it built while it ran. The window (play.rs) and `--play`
 /// (cli.rs) both run it; what only the window does comes in through `run`'s hooks.
 pub struct Run {
@@ -90,10 +114,11 @@ pub struct Run {
     exe: PathBuf,
     cfg: Config,
     without_mods: bool,
+    safe_graphics: bool,
 }
 
 impl Run {
-    pub fn new(dir: &Path, cfg: &Config, without_mods: bool) -> Result<Self, String> {
+    pub fn new(dir: &Path, cfg: &Config, without_mods: bool, safe_graphics: bool) -> Result<Self, String> {
         let exe = host::game_exe(dir);
         if !exe.is_file() {
             return Err(format!(
@@ -106,7 +131,7 @@ impl Run {
         if let Err(e) = mods_lock::mirror(dir, mods_lock::Locks::of(cfg)) {
             eprintln!("mods: the locks were not written to pkp.ini: {e}");
         }
-        Ok(Self { dir: dir.to_path_buf(), exe, cfg: cfg.clone(), without_mods })
+        Ok(Self { dir: dir.to_path_buf(), exe, cfg: cfg.clone(), without_mods, safe_graphics })
     }
 
     pub fn initial_status(&self) -> Status {
@@ -129,7 +154,7 @@ impl Run {
         mut report: impl FnMut(Status),
         on_start: impl FnOnce() -> Finish,
     ) -> Result<Status, String> {
-        let Self { dir, exe, cfg, without_mods } = self;
+        let Self { dir, exe, cfg, without_mods, safe_graphics } = self;
         let gentle = cfg.gentle_build;
         let cloud_islands = cfg.cloud_islands;
         let tools = crate::paths::exe_dir().join("tools");
@@ -159,7 +184,7 @@ impl Run {
         let clock = crate::events::override_for(&dir)
             .and_then(|clock| sync_game_runtime(&dir).map(|()| clock))
             .map_err(start_error)?;
-        let mut cmd = game_command(&exe, &dir, clock, without_mods, "pkp.log");
+        let mut cmd = game_command(&exe, &dir, clock, without_mods, safe_graphics, "pkp.log");
         let player_session = match crate::player_session::Session::start(&dir, &mut cmd, true) {
             Ok(session) => session,
             Err(e) => {
@@ -192,7 +217,7 @@ impl Run {
         cloud_account.finish();
         finish();
         presence.finish();
-        backups.finish();
+        let backup_error = backups.finish();
         let (code, wait_err) = match result {
             Ok(s) => (s.code(), None),
             Err(e) => (None, Some(e.to_string())),
@@ -215,6 +240,7 @@ impl Run {
         let files = report_files(&dir, started);
         let crash_file = files.iter().any(|f| f.fresh && !matches!(f.name.as_str(), "pkp.log" | game_stderr::FILE));
         let crashed = crash_file || code.map_or(true, |c| c != 0);
+        let cause = if crashed { stop_cause(&dir, &files) } else { None };
         let message = match (&wait_err, code) {
             (Some(e), _) => format!("Lost track of {name}: {e}"),
             (None, Some(0)) => format!("{name} exited normally."),
@@ -229,7 +255,7 @@ impl Run {
             }
             _ => String::new(),
         };
-        Ok(Status { state: GameState::Exited, code, crashed, files, message: message + &prep + &shaders + &player_note })
+        Ok(Status { state: GameState::Exited, code, crashed, files, message: message + &prep + &shaders + &player_note, cause, backup_error })
     }
 }
 
@@ -244,8 +270,9 @@ fn sync_game_runtime(dir: &Path) -> Result<(), String> {
 }
 
 /// How Play starts the game: `pkp` in its folder on macOS and Linux, `pkp.exe` on Windows (host.rs). Every path (exefs, romfs, shader
-/// cache) comes from pkp.ini next to it. `without_mods`: this start runs without mods. `log`: the log file, relative to the folder.
-fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mods: bool, log: &str) -> std::process::Command {
+/// cache) comes from pkp.ini next to it. `without_mods`: this start runs without mods. `safe_graphics`: this start applies conservative
+/// graphics overrides through environment variables only (player ini files are untouched). `log`: the log file, relative to the folder.
+fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mods: bool, safe_graphics: bool, log: &str) -> std::process::Command {
     // host::command: in the AppImage the game must not inherit LD_LIBRARY_PATH into the AppImage, or the system libcurl the
     // runtime loads for mods' HTTPS requests picks up the AppImage's older libnghttp2 and fails to load (#819)
     let mut cmd = crate::host::command(exe);
@@ -266,6 +293,9 @@ fn game_command(exe: &Path, dir: &Path, clock: Option<ClockOverride>, without_mo
     }
     if without_mods {
         leave_mods_out(&mut cmd);
+    }
+    if safe_graphics {
+        use_safe_graphics(&mut cmd);
     }
     #[cfg(target_os = "linux")]
     {
@@ -297,6 +327,30 @@ fn shader_translator(dir: &Path) -> Option<PathBuf> {
 /// the mods folder are not touched and the next start has its mods again.
 fn leave_mods_out(cmd: &mut std::process::Command) {
     cmd.env("NXRT_MODS_OFF", "1");
+}
+
+/// One start with conservative graphics settings through documented runtime environment overrides (runtime/docs/CONFIG.md and
+/// runtime/docs/controls_schema.json). Neither pkp.ini nor controls.ini is modified, so the player's own settings stay untouched
+/// for the next normal start.
+pub(crate) const SAFE_GRAPHICS_ENV: [(&str, &str); 12] = [
+    ("NXRT_UPSCALE_MODE", "off"),
+    ("NXRT_UPSCALE_AA", "off"),
+    ("NXRT_HDR_MODE", "off"),
+    ("NXRT_LATENCY_MODE", "off"),
+    ("NXRT_NVN_POOL_MIRROR", "off"),
+    ("NXRT_NVN_POOL_RESIDENCY", "off"),
+    ("NXRT_NVN_UNIFORM_SNAPSHOT", "off"),
+    ("NXRT_NVN_PASS_BARRIERS", "full"),
+    ("NXRT_NVN_PREWARM", "0"),
+    ("NXRT_DISPLAY_SHADOW_QUALITY", "default"),
+    ("NXRT_GFX_PRESENT_MODE", "fifo"),
+    ("NXRT_GFX_ASTC_QUALITY", "fast"),
+];
+
+fn use_safe_graphics(cmd: &mut std::process::Command) {
+    for (k, v) in SAFE_GRAPHICS_ENV {
+        cmd.env(k, v);
+    }
 }
 
 /// Mesa keeps compiled shaders in a disk cache of 1 GB unless MESA_SHADER_CACHE_MAX_SIZE says otherwise. The game's ~99,000
@@ -336,11 +390,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_full_memory_is_named_as_the_cause() {
+        let dir = std::env::temp_dir().join(format!("pkp-stop-cause-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = |fresh| vec![ReportFile { name: "pkp.log".into(), fresh }];
+        std::fs::write(dir.join("pkp.log"), "[0 I] boot\n[1 E] mem: Recompia could not reserve 10.4 GB of memory for the game: Windows' memory limit (RAM plus page file) is used up.\n").unwrap();
+        assert_eq!(stop_cause(&dir, &log(true)), Some("memory"));
+        assert_eq!(stop_cause(&dir, &log(false)), None, "a log of an earlier run says nothing about this one");
+        std::fs::write(dir.join("pkp.log"), "[0 I] boot\n[9 E] access violation\n").unwrap();
+        assert_eq!(stop_cause(&dir, &log(true)), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn without_mods_sets_the_runtime_switch() {
         let mut cmd = std::process::Command::new("pkp-test");
         leave_mods_out(&mut cmd);
         let off = cmd.get_envs().find(|(k, _)| *k == std::ffi::OsStr::new("NXRT_MODS_OFF")).and_then(|(_, v)| v);
         assert_eq!(off, Some(std::ffi::OsStr::new("1")));
+    }
+
+    #[test]
+    fn safe_graphics_sets_conservative_runtime_overrides() {
+        let mut cmd = std::process::Command::new("pkp-test");
+        use_safe_graphics(&mut cmd);
+        let envs: std::collections::HashMap<_, _> = cmd
+            .get_envs()
+            .filter_map(|(k, v)| Some((k.to_str()?, v?.to_str()?)))
+            .collect();
+        for (k, v) in SAFE_GRAPHICS_ENV {
+            assert_eq!(envs.get(k).copied(), Some(v), "expected {k}={v}");
+        }
     }
 
     #[test]

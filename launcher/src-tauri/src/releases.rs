@@ -8,6 +8,7 @@
 //! version picker lists (`builds_here` of `pickable`), with what going back to an older one means (`downgrade_risk`, `check_pick`).
 //! update.rs installs the `Target` picked here.
 
+use crate::update_check::{CheckFailure, CheckOutcome};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::fs;
@@ -18,14 +19,18 @@ use std::time::Duration;
 
 use crate::release_names::Suffixes;
 
-const REPO: &str = "featureJosh/pokopia-recomp";
-/// One page of the releases list (about 1 MB for a hundred releases): a whole-call limit, generous for a slow link.
-const API_TIMEOUT: Duration = Duration::from_secs(30);
+pub const REPO: &str = "Dittobyte/Recompia";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/Dittobyte/Recompia/releases";
+/// Connect and read limits per request instead of one whole-call limit.
+const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const API_READ_TIMEOUT: Duration = Duration::from_secs(20);
 /// Builds from a checkout carry these (0.0.0 = untagged build, 0.1.1 = the Cargo.toml default); a tagged release stamps its own.
 const DEV_VERSIONS: [&str; 2] = ["0.0.0", "0.1.1"];
 /// One page: a hundred releases with long notes and their asset lists; a cut JSON fails to parse and the cache is served.
 const LIST_LIMIT: u64 = 32 << 20;
-/// Releases per page of the list (GitHub's maximum).
+/// Small first page for What changed (news) so startup stays cheap; older pages are read only by the Versions page.
+const NEWS_PER_PAGE: usize = 15;
+/// Releases per page of the full list (GitHub's maximum), read on demand by Versions.
 const PER_PAGE: usize = 100;
 /// Pages read at most (a thousand releases): a list that never ends cannot keep the launcher asking.
 const MAX_PAGES: usize = 10;
@@ -190,7 +195,8 @@ fn github(url: &str) -> bool {
 /// Which releases the player follows. Stable (the default) is what the launcher has always offered: published releases, no
 /// prereleases; "Latest" follows the newest one, a version the player picked stays put (config.rs `picked_version`). Experimental
 /// lists every prerelease (each one a feature test of its own: `-beta.N`, `-alpha.N` side lines such as Mods Alpha) for the player to
-/// pick one by hand. Experimental has no "latest" and offers no update at all (`offers_updates`).
+/// pick one by hand. Experimental has no "latest": the update there is the next build of the same test, or a newer stable release
+/// (`follows_on`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
     Stable,
@@ -202,11 +208,6 @@ impl Channel {
     /// Stable and Latest, config.rs `migrate`), empty, a typo, a value from a newer launcher.
     pub fn parse(s: &str) -> Channel {
         if s.trim().eq_ignore_ascii_case("experimental") { Channel::Experimental } else { Channel::Stable }
-    }
-    /// Whether the Update button follows this channel. Experimental runs several feature tests side by side, so "the newest newer
-    /// build" would move a player off the test they picked onto another one: an Experimental player picks each build by hand.
-    pub fn offers_updates(self) -> bool {
-        self == Channel::Stable
     }
 }
 
@@ -243,12 +244,21 @@ fn sums_of(r: &GhRelease) -> Option<&Asset> {
     r.assets.iter().find(|a| a.name == SUMS_ASSET && github(&a.browser_download_url))
 }
 
-/// The newest release newer than `current` that can be installed here. One without this platform's package or a checksum file is
+/// Whether `tag` may be offered as the update of `current`. Any newer stable release is. A prerelease only when it is a later build of
+/// the test that is running (0.27.0-beta.1 to 0.27.0-beta.2): several tests run side by side, and an update never moves a player off
+/// the one they picked onto another.
+fn follows_on(tag: &str, current: &str) -> bool {
+    let (Some(new), Some(cur)) = (Version::parse(tag), Version::parse(current)) else { return false };
+    let same_test = new.core == cur.core && new.pre.first() == cur.pre.first();
+    is_newer(tag, current) && (new.pre.is_empty() || same_test)
+}
+
+/// The newest release newer than `current` that can be installed here and follows on from it (`follows_on`). One without this platform's package or a checksum file is
 /// passed over: the Linux package lands an hour after the Windows one, and an Update button that can only fail is worse than none
 /// for that hour (What's New lists the release anyway).
 fn pick_update<'a>(list: &'a [GhRelease], current: &str, suffix: Suffixes) -> Option<(&'a GhRelease, &'a Asset, &'a Asset)> {
     list.iter()
-        .filter(|r| is_newer(&r.tag_name, current))
+        .filter(|r| follows_on(&r.tag_name, current))
         .filter_map(|r| Some((r, asset_for(r, suffix)?, sums_of(r)?)))
         .max_by_key(|(r, _, _)| Version::parse(&r.tag_name))
 }
@@ -319,34 +329,129 @@ pub fn user_agent(version: &str) -> String {
     format!("PokopiaRecomp-Launcher/{}", version)
 }
 
-/// The parsed list of this session.
+/// The parsed list of this session: `news` holds the small first page (What changed), `all` holds every page (Versions, loaded on
+/// demand), and `etag` avoids spending GitHub API quota when nothing changed (304 Not Modified).
 #[derive(Default)]
-pub struct ReleaseStore(Mutex<Option<Vec<GhRelease>>>);
+struct StoreData {
+    news: Option<Vec<GhRelease>>,
+    all: Option<Vec<GhRelease>>,
+    etag: Option<String>,
+}
 
-/// The releases: this session's copy unless `refresh`, else the whole list (`fetch_all`: one request while there are fewer than a
-/// hundred releases), then the file `cache` on failure, else nothing. The list is the same for every channel and filtered after, so a
-/// channel switch asks GitHub nothing. The lock is held over the requests, so the pages' calls at start make one fetch between them.
+#[derive(Default)]
+pub struct ReleaseStore(Mutex<StoreData>);
+
+fn api_agent(version: &str) -> ureq::Agent {
+    ureq::AgentBuilder::new().timeout_connect(API_CONNECT_TIMEOUT).timeout_read(API_READ_TIMEOUT).user_agent(&user_agent(version)).build()
+}
+
+fn cache_fallback(cache: &Path, prev: Option<Vec<GhRelease>>) -> Vec<GhRelease> {
+    fs::read(cache).ok().and_then(|b| parse_releases(&b).ok()).or(prev).unwrap_or_default()
+}
+
+fn save_cache(cache: &Path, body: &[u8]) {
+    if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(body)) {
+        eprintln!("release list not cached: {}", e);
+    }
+}
+
+/// What the Experimental check found: the update for `current`, a newer build without this system's package yet, or nothing.
+pub fn check_list(list: &[GhRelease], current: &str, suffix: Suffixes) -> CheckOutcome {
+    if let (Some(update), Some(target)) = (view(list, Some(current), suffix).update, target_of(list, current, suffix)) {
+        return CheckOutcome::UpdateAvailable { update, target };
+    }
+    match list.iter().filter(|r| follows_on(&r.tag_name, current)).max_by_key(|r| Version::parse(&r.tag_name)) {
+        Some(r) => CheckOutcome::PlatformPending { tag: r.tag_name.clone() },
+        None => CheckOutcome::UpToDate { latest_tag: current.to_string() },
+    }
+}
+
+/// The first page of releases straight from GitHub (304 spends no quota), kept for What changed. Unlike `load_releases` a failure is
+/// an error, never the cached list: the check must not say "up to date" when it could not ask.
+pub fn fetch_recent(store: &ReleaseStore, cache: &Path, version: &str) -> Result<Vec<GhRelease>, CheckFailure> {
+    let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page={NEWS_PER_PAGE}");
+    let mut req = api_agent(version).get(&url).set("Accept", "application/vnd.github+json");
+    if let (Some(tag), true) = (mem.etag.as_deref().filter(|s| !s.is_empty()), mem.news.is_some()) {
+        req = req.set("If-None-Match", tag);
+    }
+    let fail = |kind, message: String| CheckFailure { kind, message, retry_after_secs: None };
+    let resp = req.call().map_err(|e| match e {
+        ureq::Error::Status(403 | 429, _) => fail("rate_limited", "GitHub is limiting requests right now.".into()),
+        ureq::Error::Status(code, _) => fail("bad_response", format!("GitHub answered with status {code}.")),
+        ureq::Error::Transport(_) => fail("offline", "Could not reach GitHub.".into()),
+    })?;
+    if resp.status() == 304 {
+        return Ok(mem.news.clone().unwrap_or_default());
+    }
+    let etag = resp.header("etag").map(str::to_string);
+    let mut body = Vec::new();
+    resp.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|e| fail("offline", e.to_string()))?;
+    let list = parse_releases(&body).map_err(|e| fail("bad_response", e))?;
+    save_cache(cache, &body);
+    // the full list of this session does not have a build that came out since: read it again when it is next asked for
+    if mem.all.as_ref().is_some_and(|all| list.iter().any(|r| !all.iter().any(|a| a.tag_name == r.tag_name))) {
+        mem.all = None;
+    }
+    mem.etag = etag;
+    mem.news = Some(list.clone());
+    Ok(list)
+}
+
+/// Recent releases (first page only, small `per_page`, with conditional ETag so 304 spends no API quota) for What changed.
 pub fn load_releases(store: &ReleaseStore, cache: &Path, version: &str, refresh: bool, channel: Channel) -> Vec<GhRelease> {
-    let mut mem = store.0.lock().unwrap();
-    if let (Some(list), false) = (mem.as_ref(), refresh) {
+    let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    if !refresh {
+        if let Some(list) = mem.all.as_ref().or(mem.news.as_ref()) {
+            return for_channel(list.clone(), channel);
+        }
+    }
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page={NEWS_PER_PAGE}");
+    let mut req = api_agent(version).get(&url).set("Accept", "application/vnd.github+json");
+    if let Some(tag) = mem.etag.as_deref().filter(|s| !s.is_empty()) {
+        req = req.set("If-None-Match", tag);
+    }
+    let list = match req.call() {
+        Ok(resp) if resp.status() == 304 => mem.news.clone().unwrap_or_else(|| cache_fallback(cache, None)),
+        Ok(resp) => {
+            let etag = resp.header("etag").map(str::to_string);
+            let mut body = Vec::new();
+            match resp.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|e| e.to_string()).and_then(|_| parse_releases(&body)) {
+                Ok(list) => {
+                    if etag.is_some() { mem.etag = etag; }
+                    save_cache(cache, &body);
+                    list
+                }
+                Err(e) => { eprintln!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
+            }
+        }
+        Err(e) => { eprintln!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
+    };
+    mem.news = Some(list.clone());
+    for_channel(list, channel)
+}
+
+/// Every page of releases, loaded on demand by the Versions page (`list_builds`).
+pub fn load_all_releases(store: &ReleaseStore, cache: &Path, version: &str, refresh: bool, channel: Channel) -> Vec<GhRelease> {
+    let mut mem = store.0.lock().unwrap_or_else(|e| e.into_inner());
+    if let (Some(list), false) = (mem.all.as_ref(), refresh) {
         return for_channel(list.clone(), channel);
     }
-    let agent = ureq::AgentBuilder::new().timeout(API_TIMEOUT).user_agent(&user_agent(version)).build();
-    let url = format!("https://api.github.com/repos/{}/releases?per_page={}", REPO, PER_PAGE);
+    let agent = api_agent(version);
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page={PER_PAGE}");
     let fetched = fetch_all(&url, |u| get_page(&agent, u, LIST_LIMIT)).and_then(|body| parse_releases(&body).map(|list| (body, list)));
     let list = match fetched {
         Ok((body, list)) => {
-            if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(&body)) {
-                eprintln!("release list not cached: {}", e);
-            }
+            save_cache(cache, &body);
+            mem.all = Some(list.clone());
+            mem.news = Some(list.clone());
             list
         }
         Err(e) => {
-            eprintln!("release check skipped: {}", e);
-            fs::read(cache).ok().and_then(|b| parse_releases(&b).ok()).or_else(|| mem.take()).unwrap_or_default()
+            eprintln!("full release list skipped: {e}");
+            mem.all.clone().unwrap_or_else(|| cache_fallback(cache, mem.news.clone()))
         }
     };
-    *mem = Some(list.clone());
     for_channel(list, channel)
 }
 
@@ -495,7 +600,7 @@ mod channel_tests {
     fn rel(tag: &str, prerelease: bool) -> String {
         let asset = format!("Recompia-{}-linux-x86_64.tar.gz", tag.trim_start_matches('v'));
         format!(
-            r#"{{"tag_name":"{tag}","name":"{tag}","html_url":"https://github.com/featureJosh/Recompia/releases/tag/{tag}","draft":false,"prerelease":{prerelease},"assets":[{{"name":"{asset}","size":1,"browser_download_url":"https://github.com/featureJosh/Recompia/releases/download/{tag}/{asset}"}},{{"name":"SHA256SUMS.txt","size":1,"browser_download_url":"https://github.com/featureJosh/Recompia/releases/download/{tag}/SHA256SUMS.txt"}}]}}"#
+            r#"{{"tag_name":"{tag}","name":"{tag}","html_url":"https://github.com/Dittobyte/Recompia/releases/tag/{tag}","draft":false,"prerelease":{prerelease},"assets":[{{"name":"{asset}","size":1,"browser_download_url":"https://github.com/Dittobyte/Recompia/releases/download/{tag}/{asset}"}},{{"name":"SHA256SUMS.txt","size":1,"browser_download_url":"https://github.com/Dittobyte/Recompia/releases/download/{tag}/SHA256SUMS.txt"}}]}}"#
         )
     }
 
@@ -612,8 +717,24 @@ mod channel_tests {
     }
 
     #[test]
-    fn experimental_lists_every_test_line_and_offers_no_update() {
-        assert!(Channel::Stable.offers_updates() && !Channel::Experimental.offers_updates());
+    fn an_update_stays_on_the_test_that_is_running() {
+        let l = Suffixes::LINUX_X64;
+        let offered = |all: &[GhRelease], cur: &str| pick_update(all, cur, l).map(|(r, _, _)| r.tag_name.clone());
+        let all = list_of(&[("v0.28.0-beta.1", true), ("v0.27.0-beta.10", true), ("v0.27.0-beta.2", true), ("v0.27.0-alpha.3", true), ("v0.26.6", false)]);
+        assert_eq!(offered(&all, "0.27.0-beta.1").as_deref(), Some("v0.27.0-beta.10"), "the next build of the same test");
+        assert_eq!(offered(&all, "0.27.0-beta.10"), None, "never another test, never an older release");
+        assert_eq!(offered(&all, "0.27.0-alpha.3"), None, "the beta is another test than the alpha");
+        assert_eq!(offered(&all, "0.26.6"), None, "a stable version is never moved onto a test");
+        let all = list_of(&[("v0.28.0-beta.1", true), ("v0.27.0", false), ("v0.27.0-beta.2", true)]);
+        assert_eq!(offered(&all, "0.27.0-beta.1").as_deref(), Some("v0.27.0"), "the finished release");
+        assert!(matches!(check_list(&all, "0.27.0-beta.1", l), CheckOutcome::UpdateAvailable { .. }));
+        assert!(matches!(check_list(&all, "0.27.0", l), CheckOutcome::UpToDate { .. }));
+        let bare = parse_releases(br#"[{"tag_name":"v0.27.0-beta.2","html_url":"https://github.com/Dittobyte/Recompia/releases/tag/v0.27.0-beta.2","prerelease":true,"assets":[]}]"#).unwrap();
+        assert_eq!(check_list(&bare, "0.27.0-beta.1", l), CheckOutcome::PlatformPending { tag: "v0.27.0-beta.2".into() });
+    }
+
+    #[test]
+    fn experimental_lists_every_test_line() {
         let all = list_of(&[("v0.12.0-beta.1", true), ("v0.12.0-alpha.1", true), ("v0.11.1", false), ("v0.10.4-alpha.1", true)]);
         let experimental = pickable(all, Channel::Experimental);
         assert_eq!(builds(&experimental, "0.11.1", Suffixes::LINUX_X64).iter().filter(|b| b.prerelease).count(), 3, "every prerelease is listed, older test lines too");
@@ -658,7 +779,7 @@ mod channel_tests {
 
     #[test]
     fn a_build_without_a_package_or_checksum_is_listed_but_not_installable() {
-        let body = format!("[{},{}]", rel("v0.8.1", false), r#"{"tag_name":"v0.8.0","name":"x","html_url":"https://github.com/featureJosh/Recompia/releases/tag/v0.8.0","draft":false,"prerelease":false,"assets":[]}"#);
+        let body = format!("[{},{}]", rel("v0.8.1", false), r#"{"tag_name":"v0.8.0","name":"x","html_url":"https://github.com/Dittobyte/Recompia/releases/tag/v0.8.0","draft":false,"prerelease":false,"assets":[]}"#);
         let all = parse_releases(body.as_bytes()).unwrap();
         let b = builds(&all, "0.8.1", Suffixes::LINUX_X64);
         assert_eq!(b.len(), 2);

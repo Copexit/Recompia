@@ -61,15 +61,88 @@ export function availableTags(cards, knownTags = []) {
 /** Browse cards matching `tag` (or all cards when `tag` is empty). */
 export const filterCardsByTag = (cards, tag) => (!tag ? cards || [] : (cards || []).filter((c) => !c.soon && Array.isArray(c.tags) && c.tags.includes(tag)));
 
-/** The small labels on an installed mod's row: [{ text, kind: '' | 'ok' | 'warn' | 'danger' }]. */
+/** Whether a Browse card matches a free-text search query (name, description, author, repo, id or tags). */
+export function matchesBrowseQuery(card, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const authors = Array.isArray(card.authors) ? card.authors.join(' ') : String(card.authors || '');
+  const tags = Array.isArray(card.tags) ? card.tags.flatMap((tg) => [tg, tagLabel(tg)]).join(' ') : '';
+  const hay = [card.name, card.description, authors, card.repo, card.id, tags].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+/** Filters and sorts Browse cards, returning `[{ card, index }]` where `index` is the card's original position in `cards`. */
+export function filterBrowseCards(cards, { tag = '', query = '', sort = 'popular', ratings = null } = {}) {
+  const list = (cards || [])
+    .map((card, index) => ({ card, index }))
+    .filter(({ card }) => (!tag || (!card.soon && Array.isArray(card.tags) && card.tags.includes(tag))) && matchesBrowseQuery(card, query));
+
+  const actionRank = { update: 0, install: 1, installed: 2, soon: 3 };
+  list.sort((a, b) => {
+    const aSoon = a.card.soon ? 1 : 0;
+    const bSoon = b.card.soon ? 1 : 0;
+    if (aSoon !== bSoon) return aSoon - bSoon;
+    if (sort === 'name') {
+      const cmp = String(a.card.name || a.card.repo || '').localeCompare(String(b.card.name || b.card.repo || ''), undefined, { sensitivity: 'base' });
+      return cmp || a.index - b.index;
+    }
+    if (sort === 'updates') {
+      const cmp = (actionRank[cardAction(a.card)] ?? 9) - (actionRank[cardAction(b.card)] ?? 9);
+      return cmp || a.index - b.index;
+    }
+    // 'popular': sort by net positive ratings when ratings are available; preserve hub order otherwise
+    if (ratings?.available) {
+      const ra = ratingState(a.card, ratings);
+      const rb = ratingState(b.card, ratings);
+      const sa = ra ? ra.up - ra.down : -Infinity;
+      const sb = rb ? rb.up - rb.down : -Infinity;
+      if (sb !== sa) return sb - sa;
+      const ua = ra ? ra.up : -Infinity;
+      const ub = rb ? rb.up : -Infinity;
+      if (ub !== ua) return ub - ua;
+    }
+    return a.index - b.index;
+  });
+  return list;
+}
+
+/** Map of installed mod id -> catalog card for every installed mod with a newer downloadable release on the hub. */
+export function updatesById(catalog) {
+  const map = new Map();
+  for (const c of catalog?.mods || []) {
+    if (c.id && cardAction(c) === 'update') map.set(c.id, c);
+  }
+  return map;
+}
+
+/** Plain description of which mod set the Installed section currently shows and edits. */
+export function scopeSummary(kind, scopes, scope) {
+  if (kind === 'coop') {
+    return t('Showing your Solo mods. Every player in a co-op save needs the same gameplay mods on, or they cannot join each other. Install and remove mods under Solo.');
+  }
+  if (!scope) {
+    if ((scopes?.length ?? 0) <= 1) return '';
+    return t('These settings apply to every profile. Pick a profile to change only that one.');
+  }
+  const name = (scopes || []).find((p) => p.id === scope)?.name || scope;
+  return t('Editing mods for {name}. Unchanged mods follow Global defaults; this does not change the profile used by Play.', { name });
+}
+
+/** The small labels on an installed mod's row: [{ text, kind: '' | 'ok' | 'warn' | 'danger', icon?: string }]. */
 export function badges(mod) {
   const out = [];
   if (mod.state === 'error') out.push({ text: t('Problem'), kind: 'danger' });
-  if (mod.locked) out.push({ text: t('Locked'), kind: 'ok' });
-  if (mod.needs_yes) out.push({ text: t('Not allowed yet'), kind: 'warn' });
+  if (mod.locked) out.push({ text: t('Locked'), kind: '', icon: 'lock' });
+  if (mod.needs_yes) out.push({ text: t('Needs your OK'), kind: 'warn' });
   out.push(scopeBadge(mod));
   if (mod.network) out.push({ text: t('Goes online'), kind: '' });
   return out;
+}
+
+/** "By A, B" for a Browse card (licence stays in Details, V19). */
+export function authorLine(m) {
+  const authors = Array.isArray(m.authors) ? m.authors.join(', ') : m.authors;
+  return authors ? t('By {authors}', { authors }) : '';
 }
 
 /** "By A, B. Licence: MIT." for a mod or a card (authors are a string from the core, a list from the catalog). */
@@ -284,7 +357,7 @@ export function nativeLine(profiles, joining = null) {
   const list = profiles?.profiles ?? [];
   const name = list.find((p) => p.id === (joining ?? profiles?.active))?.name;
   if (name && joining && list.length > 1) {   // with one profile there is no Join as
-    return t('Built into Recompia, so there is nothing to install. They belong to {name}, the profile picked in Join as on the co-op Home page.', { name });
+    return t('Built into Recompia, so there is nothing to install. They belong to {name}, the profile picked in Join as on Co-op Overview.', { name });
   }
   return name
     ? t('Built into Recompia, so there is nothing to install. They belong to the profile you play with ({name}), in Solo and in Co-op.', { name })

@@ -149,3 +149,38 @@ export function validateServerEntry(entry) {
 export function normalizeWorldName(name) {
   return String(name ?? '').trim();
 }
+
+/** True when two join-list entries connect to the same world server target. */
+export function sameServerTarget(a, b) {
+  if (!a || !b) return false;
+  const aRelay = entryUsesRelay(a);
+  const bRelay = entryUsesRelay(b);
+  if (aRelay !== bRelay) return false;
+  if (aRelay) {
+    const aSid = String(a.server_id ?? '').trim().toLowerCase();
+    const bSid = String(b.server_id ?? '').trim().toLowerCase();
+    if (!aSid || aSid !== bSid) return false;
+    return relayOrPublic(a.relay).toLowerCase() === relayOrPublic(b.relay).toLowerCase();
+  }
+  const aAddr = String(a.address ?? '').trim().toLowerCase();
+  const bAddr = String(b.address ?? '').trim().toLowerCase();
+  if (!aAddr || aAddr !== bAddr) return false;
+  return (parsePort(a.port, DEFAULT_PORT) ?? DEFAULT_PORT) === (parsePort(b.port, DEFAULT_PORT) ?? DEFAULT_PORT);
+}
+
+/**
+ * Picks which entry ID a Join-a-world submit should write so retries (even with changed address/ID)
+ * update the same entry and already-saved worlds are never duplicated.
+ */
+export function resolveJoinEntryTarget(servers, candidate, sessionEntryId = null) {
+  const list = Array.isArray(servers) ? servers : [];
+  const hasSession = Boolean(sessionEntryId && list.some((s) => s.id === sessionEntryId));
+  const otherMatch = list.find((s) => s.id !== sessionEntryId && sameServerTarget(s, candidate));
+  if (otherMatch) {
+    return { id: otherMatch.id, replaceId: otherMatch.id, dropId: hasSession ? sessionEntryId : null };
+  }
+  if (hasSession) {
+    return { id: sessionEntryId, replaceId: sessionEntryId, dropId: null };
+  }
+  return { id: null, replaceId: null, dropId: null };
+}

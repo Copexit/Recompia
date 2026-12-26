@@ -8,8 +8,9 @@ In short:
 - There are no accounts and no sign-in. Your saves, settings and profiles stay on your PC. Nothing uploads them.
 - There is no telemetry, no analytics and no crash-report upload. A crash report is a text file on your PC (`pkp_crash.txt`) that you
   choose to share or not.
-- Some features talk to a server because they cannot work without one. Most are off until you turn them on or start them. The two that
-  can be on without you doing anything are the update check (every launcher start) and Community Achievements sharing (see below).
+- Some features talk to a server because they cannot work without one. Most are off until you turn them on or start them. The ones that
+  can be on without you doing anything are the update check, the game pictures from SteamGridDB and Community Achievements sharing (see
+  below).
 - Every connection reveals your IP address to the server at the other end. That is how the internet works, and it is listed below
   where it matters.
 
@@ -21,8 +22,9 @@ Questions about privacy: legal.recompia@gmail.com
 
 | What | Goes to | Runs | Turn it off |
 |---|---|---|---|
-| Update check | GitHub | Every launcher start, and the Check for updates button | Cannot be disabled in the launcher; block the launcher in your firewall |
+| Update check (Recompia, Zonith and Crest) | GitHub | Every launcher start, about every half hour while the launcher is open, and the Check for updates button | Cannot be disabled in the launcher; block the launcher in your firewall |
 | Update download | GitHub | Only when you press Update | Do not press it |
+| Game pictures | SteamGridDB (a third party) | When the launcher shows a game whose picture is not on your PC yet, and when you browse pictures | Block the launcher in your firewall; it then shows its own pictures |
 | Android app update check | GitHub | When the app opens, at most every 6 hours, and the Check now button | Settings > Updates, Check for updates automatically |
 | Link Play, same network | Other PCs on your network | Only when you host or visit in the game | Link Play page, Same network off; or Off |
 | Link Play, internet | The public relay (the Recompia maintainers) | Only after you pick Internet on the Link Play page and host or visit | Pick Same network or Off on the Link Play page |
@@ -39,7 +41,8 @@ Questions about privacy: legal.recompia@gmail.com
 ## Update check and update download (GitHub)
 
 - What it is for: telling you a new release exists, and showing the release notes.
-- When: once per launcher start, and when you press Check for updates. The launcher asks GitHub for the list of releases of this project
+- When: at every launcher start, about every half hour while the launcher is open, and when you press Check for updates. The launcher asks
+  GitHub for the list of releases of this project, and of Zonith and Crest, which it also installs,
   and keeps the answer in its settings folder so the notes also show offline (`releases.rs`).
 - What is sent: an ordinary HTTPS request to `api.github.com` with the launcher's name and version as the user agent. Nothing about you, your PC or your save. GitHub sees your IP address, as it does for any
   visit to its site.
@@ -53,6 +56,16 @@ Questions about privacy: legal.recompia@gmail.com
   version as the user agent, and keeps the release it offers in its own storage (`update/Releases.kt`). Pressing Update downloads the
   APK and SHA256SUMS.txt from the release page and checks the APK before Android installs it (`update/Updater.kt`). Turn the check
   off in **Settings > Updates** (Check for updates automatically); Check now still asks when you press it.
+
+## Game pictures (SteamGridDB)
+
+- What it is for: the background, card, logo and icon of a game. The launcher carries no pictures from the games themselves.
+- When: once for each picture that is not on your PC yet, then it is kept there (`griddb.rs`). Also when you browse pictures for a game.
+- What is sent: an ordinary HTTPS request for one picture to `cdn2.steamgriddb.com`. SteamGridDB sees your IP address and which picture
+  was asked for. Browsing needs your own SteamGridDB API key: the launcher sends that key and the game you look for to
+  `www.steamgriddb.com`, and keeps the key on your PC (`griddb_api.rs`).
+- Who runs it: SteamGridDB, a third party with its own privacy policy.
+- Turn it off: there is no switch. Block the launcher in your firewall, or add your own pictures from files.
 
 ## Link Play (playing together)
 
@@ -228,6 +241,6 @@ that is not described here; read its page. Switching the mod off stops it.
 
 Every setting named above is in the launcher (Home, Settings, Link Play and Mods pages) or in the game's own Settings. To ask what
 is held about you on a server run by the Recompia maintainers, to ask for removal, or to report a privacy problem, write to
-legal.recompia@gmail.com. For third-party servers (GitHub, the mod hub, Cloudflare, NVIDIA, Discord, ipify, icanhazip), contact them.
+legal.recompia@gmail.com. For third-party servers (GitHub, SteamGridDB, the mod hub, Cloudflare, NVIDIA, Discord, ipify, icanhazip), contact them.
 
 This page changes when the software does. Its history is in the repository.

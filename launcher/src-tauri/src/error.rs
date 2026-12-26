@@ -9,6 +9,8 @@ use serde::Serialize;
 pub const UPDATE_CANCELLED: &str = "update_cancelled";
 /// The player stopped the unpack of a game package.
 pub const UNPACK_CANCELLED: &str = "unpack_cancelled";
+/// The save on disk changed since the save editor read it.
+pub const SAVE_CHANGED: &str = "save_changed";
 
 #[derive(Debug, Serialize)]
 pub struct CmdError {

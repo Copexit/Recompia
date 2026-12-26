@@ -11,14 +11,15 @@ use crate::paths::game_dir_of;
 use crate::{play, play_run, readiness};
 
 /// `without_mods`: this one start runs without mods (the runtime's [mods] off, passed in the game's environment only).
+/// `safe_graphics`: this one start overrides risky graphics/performance settings via environment variables only (player ini untouched).
 #[tauri::command]
-pub fn play(app: AppHandle, without_mods: Option<bool>) -> Result<(), String> {
+pub fn play(app: AppHandle, without_mods: Option<bool>, safe_graphics: Option<bool>) -> Result<(), String> {
     // an update may be preparing: Play waits only for its swap, and holds it off until this game has started (play::start)
     let updates = app.updates();
     let _swap = updates.hold_swap();
     let (dir, cfg) = prepare(&app)?;
     play_run::prepare_singleplayer(&dir)?;
-    play::start(&app, &dir, &cfg, without_mods.unwrap_or(false))
+    play::start(&app, &dir, &cfg, without_mods.unwrap_or(false), safe_graphics.unwrap_or(false))
 }
 
 /// A one-off message for the player's toast (store.js `launcher-notice`).

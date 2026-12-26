@@ -1,5 +1,5 @@
 // Tests for the pure part of the Mods page (src/mods-model.js). Run: node launcher/scripts/test-mods-model.mjs
-import { allowQuestion, availableTags, badges, byLine, canMove, cardAction, cardSummary, detailsView, filterCardsByTag, hostsLine, installQuestion, isSlider, keptLine, lockAction, modScope, modsTabs, nativeLine, nextVote, openingTab, ratingState, runsCode, scopeBadge, settingValue, sizeText, tagLabel, unlockQuestion, updatedLine, warningLines } from '../src/mods-model.js';
+import { allowQuestion, availableTags, badges, byLine, canMove, cardAction, cardSummary, detailsView, filterBrowseCards, filterCardsByTag, hostsLine, installQuestion, isSlider, keptLine, lockAction, matchesBrowseQuery, modScope, modsTabs, nativeLine, nextVote, openingTab, ratingState, runsCode, scopeBadge, scopeSummary, settingValue, sizeText, tagLabel, unlockQuestion, updatedLine, updatesById, warningLines } from '../src/mods-model.js';
 import { joinProfile, pickJoinProfile } from '../src/join-profile.js';
 import { FIELDS, NATIVE_MODS, gameplayKeys, schemaKey } from '../src/settings-schema.js';
 
@@ -8,7 +8,7 @@ const check = (ok, what) => { if (!ok) { console.log(`FAIL ${what}`); bad++; } }
 
 const mod = { id: 'm', name: 'Mod', version: '1.0.0', authors: 'A, B', license: 'MIT', gameplay: true, network: 'x.example', needs_yes: true, state: 'off' };
 const texts = (m) => badges(m).map((b) => b.text);
-check(texts(mod).join() === 'Not allowed yet,Changes gameplay,Goes online', 'badges of a gameplay mod with new code that goes online');
+check(texts(mod).join() === 'Needs your OK,Changes gameplay,Goes online', 'badges of a gameplay mod with new code that goes online');
 check(texts({ ...mod, gameplay: false, network: '', needs_yes: false }).join() === 'Looks only', 'a plain look-only mod');
 check(texts({ ...mod, scope: 'host', tags: ['time'], network: '', needs_yes: false }).join() === 'Host only', 'a host-only mod');
 check(texts({ ...mod, scope: 'client', tags: ['audio'], network: '', needs_yes: false }).join() === 'Client only', 'a client-only non-visual mod');
@@ -16,7 +16,8 @@ check(modScope({ scope: 'host', gameplay: false }) === 'host' && modScope({ game
 check(scopeBadge({ scope: 'client', tags: ['camera'] }).text === 'Client only', 'camera tag is client-only');
 check(tagLabel('time') === 'Time' && tagLabel('future_tag') === 'future_tag', 'tag labels translate known and preserve unknown');
 check(texts({ ...mod, state: 'error' })[0] === 'Problem', 'a broken mod says so first');
-check(texts({ ...mod, needs_yes: false, locked: true })[0] === 'Locked', 'a locked mod says so');
+const lockedBadge = badges({ ...mod, needs_yes: false, locked: true })[0];
+check(lockedBadge?.text === 'Locked' && lockedBadge.kind === '' && lockedBadge.icon === 'lock', 'a locked mod has a neutral Locked badge with a lock icon');
 
 check(byLine(mod) === 'By A, B. Licence: MIT.', 'by line from the core');
 check(byLine({ authors: ['A', 'B'], license: '' }) === 'By A, B. Licence: not stated.', 'by line from the catalog, licence missing');
@@ -88,6 +89,31 @@ const cardsList = [
 check(availableTags(cardsList, ['time', 'weather', 'audio']).join() === 'time,weather,future_z', 'availableTags orders known first and excludes soon');
 check(filterCardsByTag(cardsList, 'time').map((x) => x.id).join() === 'b', 'filterCardsByTag');
 check(filterCardsByTag(cardsList, '').length === 3, 'filterCardsByTag empty shows all');
+
+// Browse search, sort, updates map and scope summary
+const browseSet = [
+  { ...card, key: 'k__a', id: 'a', name: 'Zeta Camera', tags: ['camera'], description: 'Zoom further out.', installed: '1.0.0', newer: false },
+  { ...card, key: 'k__b', id: 'b', name: 'Alpha Stacks', tags: ['gameplay', 'inventory'], description: 'Bigger bags.', installed: '1.0.0', newer: true },
+  { ...card, key: 'k__c', id: 'c', name: 'Beta Sounds', tags: ['audio'], description: 'Quieter steps.', installed: '', newer: false },
+  { ...card, key: 'k__s', id: '', name: 'weather', repo: 'a/weather', soon: true, available: false },
+];
+const browseRatings = { available: true, counts: { k__a: { up: 2, down: 1 }, k__b: { up: 10, down: 0 }, k__c: { up: 5, down: 1 } }, mine: {} };
+check(matchesBrowseQuery(browseSet[0], 'camera') && matchesBrowseQuery(browseSet[0], 'zoom') && !matchesBrowseQuery(browseSet[0], 'audio'), 'matchesBrowseQuery checks name, description and tags');
+check(filterBrowseCards(browseSet, { sort: 'popular', ratings: browseRatings }).map((x) => x.card.id).join() === 'b,c,a,', 'popular sorts by net votes with soon last');
+check(filterBrowseCards(browseSet, { sort: 'name' }).map((x) => x.card.id).join() === 'b,c,a,', 'name sorts alphabetically with soon last');
+check(filterBrowseCards(browseSet, { sort: 'updates' }).map((x) => x.card.id).join() === 'b,c,a,', 'updates puts update then install then installed then soon');
+check(filterBrowseCards(browseSet, { tag: 'inventory', query: 'bags' }).map((x) => x.index).join() === '1', 'combined tag and query filter preserves original index');
+const updMap = updatesById({ mods: browseSet });
+check(updMap.size === 1 && updMap.get('b')?.name === 'Alpha Stacks', 'updatesById indexes downloadable updates');
+check(scopeSummary('profiles', [], null) === '', 'U7/X10: scopeSummary hidden with 0 profiles');
+check(scopeSummary('profiles', [{ id: 'default', name: 'Player' }], null) === '', 'U7/X10: scopeSummary hidden with 1 profile');
+check(
+  scopeSummary('profiles', [{ id: 'default', name: 'Player' }, { id: 'p2', name: 'Misty' }], null)
+    === 'These settings apply to every profile. Pick a profile to change only that one.',
+  'U7: scopeSummary multi-profile global wording',
+);
+check(scopeSummary('profiles', [{ id: 'p2', name: 'Misty' }], 'p2').includes('Misty'), 'scopeSummary profile');
+check(scopeSummary('coop', [], null).includes('Solo'), 'scopeSummary coop');
 
 // locks (mods_lock.rs marks the list)
 check(lockAction({ lockable: true, locked: true }) === 'unlock' && lockAction({ lockable: true, locked: false }) === 'lock', 'a lockable row offers unlock or lock');

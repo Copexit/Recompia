@@ -24,6 +24,9 @@ export function gamePhase(game) {
   return 'starting';
 }
 
+/** Why the game could not start on a PC whose memory is used up (play_run.rs stop_cause), and what helps. */
+export const memoryText = () => t('Windows had no memory left for the game. Close other programs, then start again. If it keeps happening, turn on the page file in Windows (Performance Settings > Advanced > Virtual memory) and restart the PC.');
+
 /** Full-window onboarding instead of the shell. */
 export function isFirstRun(s) {
   const kind = s.app?.readiness?.kind;
@@ -40,20 +43,43 @@ const pctOf = (p) => (p?.total ? Math.min(100, Math.floor((100 * p.done) / p.tot
  * Phases: main.rs check, tools, warmup; pkp_build.py verify, lift, compile, link, finish; shaders.rs extract, recheck,
  * translate.
  */
+// Matches src-tauri/src/window.rs `setup_phase_range` so taskbar and top tab agree even in mock/tests.
 const PHASES = {
-  check: [0, 0, 0], tools: [0, 0, 5], verify: [0, 5, 10], lift: [0, 10, 35], compile: [0, 35, 95], link: [0, 95, 100], finish: [0, 100, 100],
-  extract: [1, 0, 5], recheck: [1, 5, 10], translate: [1, 5, 100],
-  warmup: [2, 0, 0],
-  'coop-lift': [2, 0, 15], 'coop-compile': [2, 15, 95], 'coop-link': [2, 95, 100],   // the co-op programs (setup_run.rs), last
+  check: [0, 0, 0], tools: [0, 0, 5], verify: [0, 5, 10], lift: [0, 10, 35], profile: [0, 10, 100], compile: [0, 35, 95], link: [0, 95, 100], finish: [0, 100, 100],
+  extract: [1, 0, 5], recheck: [1, 5, 10], translate: [1, 5, 98], linkdata: [1, 98, 100],
+  warmup: [2, 0, 10],
+  'coop-lift': [2, 10, 25], 'coop-compile': [2, 25, 95], 'coop-link': [2, 95, 100],   // the co-op programs (setup_run.rs), last
 };
 
-/** Where setup is: the step and its percent in that step, null when the phase has no count (an unknown phase is step 0).
- *  The setup page shows it with the steps listed beside it; the pill and the Home card show it next to the phase's own
- *  message, which names the step ("Translating the game code: main (1 of 4), working out the flags"), so the number is the
- *  progress of what the message says, and it starts over with the next step's message. */
+export const SETUP_STEPS = 3;
+
+/** Where setup is: the step and its percent in that step, null when the phase has no count (an unknown phase is step 0). */
 export function setupStepOf(p) {
-  const [step, from, to] = PHASES[p.phase] ?? [0, 0, 0];
-  return { step, pct: p.total ? Math.min(100, Math.floor(from + ((to - from) * p.done) / p.total)) : null };
+  const [step, from, to] = PHASES[p?.phase] ?? [0, 0, 0];
+  return { step, total: SETUP_STEPS, pct: p?.total ? Math.min(100, Math.floor(from + ((to - from) * p.done) / p.total)) : null };
+}
+
+/** Overall setup progress (0..99) matching Rust's taskbar (`window::step_overall`). Uses Rust's `overall_pct` when sent. */
+export function setupOverallPct(p) {
+  if (typeof p?.overall_pct === 'number' && Number.isFinite(p.overall_pct)) {
+    return Math.max(0, Math.min(99, Math.floor(p.overall_pct)));
+  }
+  const entry = PHASES[p?.phase];
+  if (!entry) return null;
+  const [step, from, to] = entry;
+  const total = p?.total ?? 0;
+  if (step === 0 && from === 0 && total === 0) return null;
+  const share = total > 0 ? from + ((to - from) * Math.min(p.done ?? 0, total)) / total : from;
+  return Math.max(0, Math.min(99, Math.floor(((step + share / 100) / SETUP_STEPS) * 100)));
+}
+
+/** Compact step progress string shown wherever setup percentage appears (top bar, library card, setup view). */
+export function setupStepText(p) {
+  const { step, total, pct } = setupStepOf(p);
+  const n = step + 1;
+  return pct == null
+    ? t('Step {n} of {total}', { n, total })
+    : t('Step {n} of {total}, {pct}%', { n, total, pct });
 }
 
 const UPDATE_LABEL = {
@@ -87,7 +113,10 @@ export const updatePlayable = (s) => !!s.update && !SWAP_PHASES.has(s.update.pha
  *  ponytail: one pill, one task; a second task running at once waits behind it until the first ends. */
 export function taskOf(s) {
   if (s.update) return { kind: 'update', label: updateLabel(s.update), pct: ['restart', 'wait'].includes(s.update.phase) ? null : pctOf(s.update) };
-  if (setupRunning(s)) return { kind: 'setup', label: t('Setting up'), pct: setupStepOf(s.setup.progress).pct };
+  if (setupRunning(s)) {
+    const { step, total } = setupStepOf(s.setup.progress);
+    return { kind: 'setup', label: t('Setting up'), pct: setupOverallPct(s.setup.progress), step: step + 1, steps: total, short: setupStepText(s.setup.progress) };
+  }
   if (s.unpack) return { kind: 'unpack', label: t('Unpacking game files'), pct: pctOf(s.unpack) };
   if (s.dlss) return { kind: 'dlss', label: t('Downloading DLSS'), pct: pctOf(s.dlss) };
   if (s.repack) return { kind: 'repack', label: s.repack.kind === 'expand' ? t('Unpacking shaders') : t('Packing shaders'), pct: pctOf(s.repack) };

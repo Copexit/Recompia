@@ -41,27 +41,59 @@ export function repeatStep(state, dir, now) {
 }
 
 const centre = (r) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
+const spanGap = (a0, a1, b0, b1) => (b0 > a1 ? b0 - a1 : a0 > b1 ? a0 - b1 : 0);
 
 /**
  * The control to go to from `from` in a direction. Rects are { left, top, right, bottom }. A candidate has to lie in that direction
- * (its centre past the edge of `from` on that side, or past its centre when they overlap); the nearest wins, with a sideways miss counting
- * double so a row of buttons is walked along before jumping to another row. Returns an index into `rects` or -1.
+ * (its centre past the edge of `from` on that side, or past its centre when they overlap); the nearest wins, with a sideways gap
+ * counting double so a row of buttons is walked along before jumping to another row, while controls that overlap sideways (such as a
+ * narrow switch directly below a wide select or slider) have zero sideways gap and are never skipped. Returns an index into `rects` or -1.
  */
 export function pickNext(from, rects, dir) {
   const f = centre(from);
-  let best = -1, bestScore = Infinity;
+  const items = [];
   rects.forEach((r, i) => {
     if (r === from) return;
     const c = centre(r);
-    let along, across;
-    if (dir === 'right') { along = r.left >= from.right - 1 ? r.left - from.right : c.x - f.x; across = Math.abs(c.y - f.y); if (c.x <= f.x) return; }
-    else if (dir === 'left') { along = r.right <= from.left + 1 ? from.left - r.right : f.x - c.x; across = Math.abs(c.y - f.y); if (c.x >= f.x) return; }
-    else if (dir === 'down') { along = r.top >= from.bottom - 1 ? r.top - from.bottom : c.y - f.y; across = Math.abs(c.x - f.x); if (c.y <= f.y) return; }
-    else if (dir === 'up') { along = r.bottom <= from.top + 1 ? from.top - r.bottom : f.y - c.y; across = Math.abs(c.x - f.x); if (c.y >= f.y) return; }
-    else return;
-    const score = Math.max(0, along) + 2 * across;
-    if (score < bestScore) { bestScore = score; best = i; }
+    let along, across, tie;
+    if (dir === 'right') {
+      if (c.x <= f.x + 1) return;
+      along = r.left >= from.right - 1 ? r.left - from.right : c.x - f.x;
+      across = spanGap(from.top, from.bottom, r.top, r.bottom);
+      tie = Math.abs(c.y - f.y);
+    } else if (dir === 'left') {
+      if (c.x >= f.x - 1) return;
+      along = r.right <= from.left + 1 ? from.left - r.right : f.x - c.x;
+      across = spanGap(from.top, from.bottom, r.top, r.bottom);
+      tie = Math.abs(c.y - f.y);
+    } else if (dir === 'down') {
+      if (c.y <= f.y + 1) return;
+      along = r.top >= from.bottom - 1 ? r.top - from.bottom : c.y - f.y;
+      across = spanGap(from.left, from.right, r.left, r.right);
+      tie = Math.abs(c.x - f.x);
+    } else if (dir === 'up') {
+      if (c.y >= f.y - 1) return;
+      along = r.bottom <= from.top + 1 ? from.top - r.bottom : f.y - c.y;
+      across = spanGap(from.left, from.right, r.left, r.right);
+      tie = Math.abs(c.x - f.x);
+    } else return;
+    items.push({ i, r, along: Math.max(0, along), across, tie });
   });
+  if (!items.length) return -1;
+
+  // Vertical movement: if nothing in the same horizontal span sits directly adjacent (within ~1.5 rows),
+  // step into the nearest row band rather than jumping across a lone left/right control (such as Saves' "New profile").
+  let pool = items;
+  if ((dir === 'down' || dir === 'up') && !items.some((x) => x.across === 0 && x.along <= 80)) {
+    const first = items.reduce((a, b) => (b.along < a.along ? b : a));
+    pool = items.filter((x) => (dir === 'down' ? x.r.top <= first.r.bottom : x.r.bottom >= first.r.top));
+  }
+
+  let best = -1, bestScore = Infinity;
+  for (const x of pool) {
+    const score = x.along + 2 * x.across + 0.05 * x.tie;
+    if (score < bestScore) { bestScore = score; best = x.i; }
+  }
   return best;
 }
 

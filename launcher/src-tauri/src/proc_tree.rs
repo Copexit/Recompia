@@ -19,7 +19,27 @@ pub fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
     let child = cmd.spawn()?;
     #[cfg(windows)]
     job::adopt(&child);
+    #[cfg(target_os = "linux")]
+    linux_cpu::track(child.id());
     Ok(child)
+}
+
+/// Cumulative CPU time (user + kernel, in milliseconds) used by setup child processes managed by this module,
+/// when the host platform provides it. None on platforms without child-tree CPU accounting (or before any job exists).
+#[allow(dead_code)] // standalone examples include proc_tree.rs directly without setup_job.rs
+pub fn cpu_ms() -> Option<u64> {
+    #[cfg(windows)]
+    {
+        job::cpu_ms()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux_cpu::cpu_ms()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        None
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -41,6 +61,79 @@ fn end_with_launcher(cmd: &mut Command) {
     }
 }
 
+#[cfg(target_os = "linux")]
+mod linux_cpu {
+    use std::collections::{HashMap, HashSet};
+    use std::fs;
+    use std::sync::Mutex;
+
+    static ROOTS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+    pub fn track(pid: u32) {
+        if let Ok(mut list) = ROOTS.lock() {
+            list.retain(|&p| fs::metadata(format!("/proc/{p}")).is_ok());
+            list.push(pid);
+        }
+    }
+
+    fn parse_stat(text: &str) -> Option<(u32, u64)> {
+        let end_comm = text.rfind(')')?;
+        let rest: Vec<&str> = text.get(end_comm + 2..)?.split_whitespace().collect();
+        // After ") ": [0]=state, [1]=ppid, ..., [11]=utime, [12]=stime
+        let ppid = rest.get(1)?.parse::<u32>().ok()?;
+        let utime = rest.get(11)?.parse::<u64>().ok()?;
+        let stime = rest.get(12)?.parse::<u64>().ok()?;
+        Some((ppid, utime.saturating_add(stime)))
+    }
+
+    #[allow(dead_code)]
+    pub fn cpu_ms() -> Option<u64> {
+        let roots: Vec<u32> = {
+            let mut list = ROOTS.lock().ok()?;
+            list.retain(|&p| fs::metadata(format!("/proc/{p}")).is_ok());
+            list.clone()
+        };
+        if roots.is_empty() {
+            return None;
+        }
+        let ticks_per_sec = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+        if ticks_per_sec <= 0 {
+            return None;
+        }
+        let mut by_ppid: HashMap<u32, Vec<(u32, u64)>> = HashMap::new();
+        let mut by_pid: HashMap<u32, u64> = HashMap::new();
+        for entry in fs::read_dir("/proc").ok()?.flatten() {
+            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            let Ok(stat) = fs::read_to_string(entry.path().join("stat")) else {
+                continue;
+            };
+            if let Some((ppid, ticks)) = parse_stat(&stat) {
+                by_pid.insert(pid, ticks);
+                by_ppid.entry(ppid).or_default().push((pid, ticks));
+            }
+        }
+        let mut seen = HashSet::new();
+        let mut stack = roots;
+        let mut total_ticks = 0u64;
+        while let Some(pid) = stack.pop() {
+            if !seen.insert(pid) {
+                continue;
+            }
+            if let Some(&ticks) = by_pid.get(&pid) {
+                total_ticks = total_ticks.saturating_add(ticks);
+            }
+            if let Some(children) = by_ppid.get(&pid) {
+                for &(child_pid, _) in children {
+                    stack.push(child_pid);
+                }
+            }
+        }
+        Some(total_ticks.saturating_mul(1000) / (ticks_per_sec as u64))
+    }
+}
+
 #[cfg(windows)]
 mod job {
     use std::os::windows::io::AsRawHandle;
@@ -48,8 +141,10 @@ mod job {
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicAccountingInformation,
+        JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+        JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
 
     struct Job(HANDLE);
@@ -80,5 +175,26 @@ mod job {
             // SAFETY: both handles are open for the duration of the call
             let _ = unsafe { AssignProcessToJobObject(j.0, HANDLE(child.as_raw_handle())) };
         }
+    }
+
+    /// Total CPU time (user + kernel, ms) across all processes in the setup job object (including exited grandchildren).
+    #[allow(dead_code)]
+    pub fn cpu_ms() -> Option<u64> {
+        let j = job()?;
+        let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        let size = std::mem::size_of::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>() as u32;
+        // SAFETY: `j.0` is an open job object handle and `info` has size `size`.
+        unsafe {
+            QueryInformationJobObject(
+                Some(j.0),
+                JobObjectBasicAccountingInformation,
+                &mut info as *mut _ as *mut _,
+                size,
+                None,
+            )
+            .ok()?;
+        }
+        let ticks_100ns = info.TotalUserTime.saturating_add(info.TotalKernelTime).max(0) as u64;
+        Some(ticks_100ns / 10_000)
     }
 }

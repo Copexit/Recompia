@@ -16,7 +16,7 @@ use tauri::AppHandle;
 use crate::{profile_store, settings};
 
 /// The launcher's own options, stored in the user's app config folder.
-#[derive(Serialize, Deserialize, Clone, Default)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
     /// Root of the decrypted dump (the folder with base/ and updates/).
@@ -26,6 +26,8 @@ pub struct Config {
     pub minimize_on_play: bool,
     /// Show "Playing Recompia" on the player's Discord profile while the game runs (presence.rs). Off unless the player switches it on.
     pub discord_presence: bool,
+    /// Send a system notification when a long setup or update finishes or fails while the window is not in front. On by default.
+    pub notify_on_done: bool,
     /// The first Play after online presence came asked once whether to switch it on (home.js); never asked again. The switch itself is
     /// pkp.ini [pkp] online_presence (online.rs), shared with the game's own Settings screen.
     pub online_asked: bool,
@@ -88,6 +90,40 @@ pub struct Config {
     pub world_servers: Vec<WorldServerEntry>,
     /// Last-used World Server host settings on this PC (world folder, port, password, max players, connection mode).
     pub world_host: WorldHostConfig,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            dump_dir: String::new(),
+            game_dir: String::new(),
+            minimize_on_play: false,
+            discord_presence: false,
+            notify_on_done: true,
+            online_asked: false,
+            cloud_islands: false,
+            signin_skipped: false,
+            online_name: String::new(),
+            online_salt: String::new(),
+            gentle_build: false,
+            optimized_build: false,
+            tune_cpu: false,
+            loose_shaders: false,
+            window: None,
+            channel: String::new(),
+            picked_version: String::new(),
+            mods_auto_update: false,
+            achievements_unlocked: false,
+            achievements_sharing_unlocked: false,
+            mod_votes: std::collections::BTreeMap::new(),
+            renamed_in: String::new(),
+            theme: String::new(),
+            game: String::new(),
+            crest: CrestOptions::default(),
+            world_servers: Vec::new(),
+            world_host: WorldHostConfig::default(),
+        }
+    }
 }
 
 /// One saved server in the launcher's World Server join list (launcher.json `world_servers`).

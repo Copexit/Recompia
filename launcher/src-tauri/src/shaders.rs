@@ -184,6 +184,9 @@ pub struct Progress {
     pub done: u64,
     pub total: u64,
     pub message: String,
+    /// Overall setup percentage (0..=99), set by setup_job from window::TaskbarProgress so the taskbar and top tab share one source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overall_pct: Option<u64>,
 }
 
 pub struct Tools {
@@ -712,12 +715,21 @@ pub fn warm_up(game_dir: &Path, tools_dir: &Path, cancel: &AtomicBool) -> Result
     cmd.env("NXRT_FS_SAVE_DIR", scratch.join("save")).env("NXRT_NVN_DUMP_MISSING", MISSING_REL).env("NXRT_AUDIO_SINK", "null");
     // it ends with exit code 124 when the time is up: any end is fine, a crash only means fewer blocks were collected. One
     // still running 4 minutes later (a first start also translates the first blocks) is stopped.
+    let began = std::time::Instant::now();
     if let Ok(false) = run_tool(cmd, cancel, false, None, Some(Duration::from_secs(WARMUP_SECONDS as u64 + 240)), |_| {}) {
         return Ok(None);
     }
+    let ran_whole = began.elapsed() >= Duration::from_secs(WARMUP_SECONDS as u64);
     let n = translate_missing(game_dir, tools_dir)?;
-    // A run that collected nothing is retried at the next Play/Set up, but only twice, so a game that never dumps a run-time
-    // block does not warm up on every start. The retries are counted in a small file next to the manifest.
+    note_warm_up(game_dir, ran_whole)?;
+    let _ = fs::remove_dir_all(&scratch);
+    Ok(Some(n))
+}
+
+/// Remembers how a warm-up run went. One that played its whole time and collected nothing has nothing to collect (every block was in the
+/// romfs corpus): it is done, and the next Play starts at once. One that ended early is tried again at the next Play or Set up, but only
+/// twice; the tries are counted in a small file next to the manifest.
+fn note_warm_up(game_dir: &Path, ran_whole: bool) -> Result<(), String> {
     let list = game_dir.join(RUNTIME_REL).join("manifest.tsv");
     if list.is_file() {
         let _ = fs::remove_file(game_dir.join(RUNTIME_REL).join("warmup_empty"));
@@ -725,15 +737,34 @@ pub fn warm_up(game_dir: &Path, tools_dir: &Path, cancel: &AtomicBool) -> Result
         let counter = game_dir.join(RUNTIME_REL).join("warmup_empty");
         let tried = fs::read_to_string(&counter).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0) + 1;
         let _ = fs::create_dir_all(game_dir.join(RUNTIME_REL));
-        if tried >= 3 {
+        if ran_whole || tried >= 3 {
             fs::write(&list, "").map_err(|e| format!("cannot write {}: {}", list.display(), e))?;
             let _ = fs::remove_file(&counter);
         } else {
             fs::write(&counter, tried.to_string()).map_err(|e| format!("cannot write {}: {}", counter.display(), e))?;
         }
     }
-    let _ = fs::remove_dir_all(&scratch);
-    Ok(Some(n))
+    Ok(())
+}
+
+#[cfg(test)]
+mod warm_up_tests {
+    use super::*;
+
+    #[test]
+    fn a_whole_run_that_collected_nothing_is_not_repeated() {
+        let dir = std::env::temp_dir().join(format!("pkp-warmup-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        note_warm_up(&dir, true).unwrap();
+        assert!(!needs_warm_up(&dir), "it played its whole time: nothing to collect");
+        let _ = fs::remove_dir_all(&dir);
+        // one that ended early gets two more tries
+        for left in [true, true, false] {
+            note_warm_up(&dir, false).unwrap();
+            assert_eq!(needs_warm_up(&dir), left);
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
 
 /// What every start and every setup does: the warm-up run once, afterwards only the check of the collected blocks.
@@ -789,7 +820,7 @@ pub fn run(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: impl FnMut
     marker.complete = false;
     write_marker(&job.game_dir, &marker)?;
     let extract_jobs = job.jobs.clamp(1, EXTRACT_JOBS).to_string();
-    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message };
+    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message, overall_pct: None };
 
     // 1. extract (skipped when this romfs was already extracted)
     let all = corpus.join("unique_all.tsv");
@@ -1035,7 +1066,7 @@ pub fn add_linkdata(job: &Job, tools: &Tools, cancel: &AtomicBool, mut report: i
         let _ = fs::remove_dir_all(&stage);
     };
     clean();
-    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message };
+    let p = |phase: &str, done: u64, total: u64, message: String| Progress { state: RunState::Running, phase: phase.into(), done, total, message, overall_pct: None };
     report(p("extract", 0, 0, "Finding the game's shaders in your game files...".into()));
     let mut cmd = crate::host::command(&tools.python);
     cmd.arg("-I").arg("-B").arg(&tools.extract).arg("--romfs").arg(&job.romfs).arg("--out").arg(&corpus).args(["--jobs", "1", "--linkdata-only"]);

@@ -33,6 +33,7 @@ struct Shared {
     game: AtomicBool,
     /// the last release list (None until asked) and why it could not be fetched
     releases: Mutex<Option<(Vec<zonith::GhRelease>, Option<String>)>>,
+    etag: Mutex<Option<String>>,
 }
 
 static S: LazyLock<Shared> = LazyLock::new(Shared::default);
@@ -40,6 +41,11 @@ static S: LazyLock<Shared> = LazyLock::new(Shared::default);
 /// A Zonith download runs.
 pub fn job_running() -> bool {
     S.busy.load(SeqCst)
+}
+
+/// Zonith is running (started by the launcher).
+pub fn game_running() -> bool {
+    S.game.load(SeqCst)
 }
 
 /// Why the launcher must not restart now (its own update, update_cmds.rs): a Zonith download would be cut off, and a Zonith game
@@ -96,11 +102,12 @@ fn fwd(p: &Path) -> String {
     crate::dump::fwd(p)
 }
 
-/// One GET of the release list. 404: the repository is not public yet.
-fn fetch(app: &AppHandle) -> Result<Vec<u8>, String> {
+/// One GET of the release list with separate connect/read timeouts and conditional ETag. 404: the repository is not public yet.
+fn fetch(app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
     use std::io::Read;
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(15))
+        .timeout_connect(Duration::from_secs(15))
+        .timeout_read(Duration::from_secs(20))
         .user_agent(&crate::releases::user_agent(&app.package_info().version.to_string()))
         .build();
     // The test hook module is built only in debug builds (main.rs), so a release build takes the real list.
@@ -108,17 +115,46 @@ fn fetch(app: &AppHandle) -> Result<Vec<u8>, String> {
     let url = crate::testhook::zonith_releases_url().unwrap_or_else(|| zonith::RELEASES_URL.into());
     #[cfg(not(debug_assertions))]
     let url: String = zonith::RELEASES_URL.into();
-    match agent.get(&url).set("Accept", "application/vnd.github+json").call() {
+    let mut req = agent.get(&url).set("Accept", "application/vnd.github+json");
+    if let Some(tag) = lock(&S.etag).as_deref() {
+        req = req.set("If-None-Match", tag);
+    }
+    match req.call() {
+        Ok(r) if r.status() == 304 => Ok(None),
         Ok(r) => {
+            if let Some(tag) = r.header("etag") {
+                *lock(&S.etag) = Some(tag.to_string());
+            }
             let mut body = Vec::new();
             r.into_reader().take(LIST_LIMIT).read_to_end(&mut body).map_err(|_| "offline".to_string())?;
-            Ok(body)
+            Ok(Some(body))
         }
         Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
         Err(e) => {
             eprintln!("zonith: release check failed: {e}");
             Err("offline".into())
         }
+    }
+}
+
+/// Cheap zero-quota probe for periodic background checks: hits the API only when Zonith's latest tag actually changed.
+pub fn check_background(app: &AppHandle) -> bool {
+    if !zonith::SUPPORTED {
+        return false;
+    }
+    let cached_latest = lock(&S.releases)
+        .as_ref()
+        .and_then(|(list, _)| list.iter().find(|r| !r.prerelease).map(|r| r.tag_name.clone()));
+    let ver = app.package_info().version.to_string();
+    match crate::update_check::probe_latest_tag("Dittobyte/Zonith", &ver) {
+        Ok(crate::update_check::LatestTag::Tag(tag)) => {
+            if cached_latest.as_deref() == Some(tag.as_str()) {
+                return false;
+            }
+            let (list, err) = releases(app, true);
+            err.is_none() && !list.is_empty()
+        }
+        Ok(crate::update_check::LatestTag::NotPublic | crate::update_check::LatestTag::NoReleases) | Err(_) => false,
     }
 }
 
@@ -129,8 +165,12 @@ fn releases(app: &AppHandle, refresh: bool) -> (Vec<zonith::GhRelease>, Option<S
         return v.clone();
     }
     let cache = zonith_dir(app).map(|d| d.join("releases.json")).ok();
-    let got = match fetch(app).and_then(|b| zonith::parse_releases(&b).map(|l| (b, l)).map_err(|_| "offline".to_string())) {
-        Ok((body, list)) => {
+    let fetched = fetch(app).and_then(|opt| match opt {
+        None => Ok(None),
+        Some(b) => zonith::parse_releases(&b).map(|l| Some((b, l))).map_err(|_| "offline".to_string()),
+    });
+    let got = match fetched {
+        Ok(Some((body, list))) => {
             if let Some(c) = &cache {
                 let _ = std::fs::create_dir_all(c.parent().unwrap());
                 if let Err(e) = crate::settings::write_atomic(c, &String::from_utf8_lossy(&body)) {
@@ -138,6 +178,10 @@ fn releases(app: &AppHandle, refresh: bool) -> (Vec<zonith::GhRelease>, Option<S
                 }
             }
             (list, None)
+        }
+        Ok(None) => {
+            let cached = cache.and_then(|c| std::fs::read(c).ok()).and_then(|b| zonith::parse_releases(&b).ok());
+            (lock(&S.releases).as_ref().map(|v| v.0.clone()).or(cached).unwrap_or_default(), None)
         }
         // not public: nothing to show, whatever an older cache says
         Err(e) if e == "not_public" => (Vec::new(), Some(e)),
@@ -251,13 +295,21 @@ fn start_download(app: AppHandle) -> Result<(), String> {
     let root = zonith_dir(&app)?;
     emit(&app, ZonithProgress::download(0, latest.size));
     std::thread::spawn(move || {
+        let started = Instant::now();
         let _guard = guard;
         let end = match run_job(&app, &root, &latest) {
             Ok(()) => ZonithProgress::end("done", None),
             Err(e) if e == CANCELLED => ZonithProgress::end("cancelled", None),
             Err(e) => ZonithProgress::end("error", Some(e)),
         };
+        let elapsed = started.elapsed();
+        let state = end.state.clone();
         emit(&app, end);
+        match state.as_str() {
+            "done" => crate::notify::task_ended(&app, "Zonith", "Download finished.", elapsed, false, false),
+            "error" => crate::notify::task_ended(&app, "Zonith", "The Zonith download did not finish.", elapsed, true, false),
+            _ => {}
+        }
     });
     Ok(())
 }
@@ -393,6 +445,7 @@ pub fn zonith_play(app: AppHandle) -> Result<(), String> {
         S.game.store(false, SeqCst);
         crate::window::restore_after_play(&app, minimize);
         let _ = app.emit("zonith-game", GameEvent { state: "exited", code });
+        crate::update_schedule::on_game_closed(&app);
     });
     Ok(())
 }

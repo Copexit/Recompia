@@ -1,0 +1,334 @@
+/* Games library: tall cards up to 5 games, cover grid with search and filters from 6. */
+
+.lib-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Shared cover box (cards and grid tiles) */
+.cbox {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.cv {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 34%, color-mix(in srgb, var(--c-soft, #ffffff) 24%, transparent), transparent 70%),
+    linear-gradient(165deg, color-mix(in srgb, var(--c, #2f78c4) 84%, #150912) 0%, var(--c, #2f78c4) 48%, color-mix(in srgb, var(--c, #2f78c4) 70%, #150912) 100%);
+}
+
+.cv.off {
+  filter: saturate(0.28);
+}
+
+.cv img.cv-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cv svg.cv-motif {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.18;
+}
+
+.cv .cv-logo {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  max-width: 72%;
+  max-height: 46%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px #00000070);
+  pointer-events: none;
+}
+
+/* When hero art is loaded on a tall card, hide the fallback logo/motif */
+.cv.has-art .cv-logo,
+.cv.has-art .cv-motif {
+  display: none;
+}
+
+/* Few games (<= 5): tall edge-to-edge cards that grow on hover/focus */
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  padding: 14px var(--pad-x) 20px;
+}
+
+.card {
+  position: relative;
+  flex: 1 1 0;
+  overflow: hidden;
+  background: var(--c, var(--surface));
+  display: flex;
+  flex-direction: column;
+  transition: flex-grow 0.22s;
+}
+
+.card:hover,
+.card:focus-within {
+  flex-grow: 1.35;
+}
+
+.cards:not(:hover):not(:focus-within) .card:first-child {
+  flex-grow: 1.35;
+}
+
+.card-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: filter 0.15s;
+}
+
+.card-open:hover {
+  filter: brightness(1.08);
+}
+
+.card-open:focus-visible,
+.pad-nav .card-open:focus {
+  outline-offset: -4px;
+}
+
+.card-ft {
+  position: relative;
+  margin-top: auto;
+  pointer-events: none;
+  padding: 70px 18px 18px;
+  background: linear-gradient(#0000, color-mix(in srgb, var(--c, #2f78c4) 70%, #150912) 46%);
+  display: grid;
+  gap: 4px;
+}
+
+.card-ft .cd {
+  font-size: 44px;
+  line-height: 0.9;
+  color: #fff;
+}
+
+.card-ft .card-status {
+  font-size: 15px;
+  color: #fff;
+}
+
+.card-ft .card-status.up {
+  color: var(--acc-on-card);
+  font-weight: 600;
+}
+
+.card-ft .card-status.err {
+  color: var(--danger-on-card);
+  font-weight: 600;
+}
+
+.card-acts {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 10px;
+  pointer-events: auto;
+  container-type: inline-size;
+}
+
+.card-acts .btn.primary {
+  margin-top: 0;
+  flex: 1 1 0;
+  min-width: 110px;
+}
+
+.card-upd-slot {
+  display: contents;
+}
+
+.card-upd-slot.slot-hold {
+  display: inline-block;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+.card-acts .btn.card-upd {
+  min-height: 46px;
+  padding: 8px 14px;
+  background: var(--soft);
+  border-color: var(--border);
+  color: var(--ink);
+  flex: 0 1 auto;
+}
+
+.card-acts .btn.card-upd:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+@container (max-width: 270px) {
+  .card-acts .btn.card-upd {
+    width: 46px;
+    padding: 0;
+  }
+
+  .card-acts .btn.card-upd > span {
+    display: none;
+  }
+}
+
+/* Many games (>= 6): filter bar + poster grid */
+.lib-filters {
+  display: flex;
+  gap: 6px;
+  padding: 12px var(--pad-x);
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.lib-filters button {
+  padding: 7px 12px;
+  font-weight: 600;
+  color: var(--dim);
+  min-height: var(--target-min);
+  transition: background-color 0.14s, color 0.14s;
+}
+
+.lib-filters button:hover:not([aria-pressed="true"]) {
+  color: var(--ink);
+  background: var(--hover-subtle);
+}
+
+.lib-filters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.lib-filters .n {
+  opacity: 0.75;
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.lib-filters .search {
+  margin-left: auto;
+  width: 220px;
+}
+
+.lib-wrap {
+  padding: 4px var(--pad-x) 28px;
+  flex: 1;
+  min-height: 0;
+}
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 12vw, 220px), 1fr));
+  gap: 22px 18px;
+}
+
+.lib-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  gap: 2px 8px;
+  align-content: start;
+}
+
+.lib-item-open {
+  grid-column: 1 / 3;
+  aspect-ratio: 0.72;
+  display: block;
+  width: 100%;
+  transition: filter 0.15s;
+}
+
+.lib-item-open:hover {
+  filter: brightness(1.12);
+}
+
+.lib-item-open .cv-logo {
+  top: 50%;
+  max-width: 78%;
+}
+
+.lib-item-name {
+  font-weight: 600;
+  padding-top: 8px;
+  grid-column: 1;
+}
+
+.lib-item-status {
+  font-size: 13px;
+  color: var(--dim);
+  grid-column: 1;
+}
+
+.lib-item-status.up {
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.lib-item-status.err {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.lib-item .ib {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  align-self: end;
+}
+
+.lib-item-upd-slot {
+  grid-column: 1 / 3;
+  display: block;
+  margin-top: 6px;
+}
+
+.lib-item-upd-slot:empty {
+  display: none;
+}
+
+.lib-item-upd {
+  width: 100%;
+  background: var(--soft);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+.lib-none {
+  padding: 30px 0;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-height: 500px) {
+  .cards {
+    padding: 10px var(--pad-x) 14px;
+  }
+
+  .card-ft {
+    padding: 44px 14px 14px;
+  }
+
+  .card-ft .cd {
+    font-size: 32px;
+  }
+}
