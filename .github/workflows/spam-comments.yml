@@ -1,0 +1,30 @@
+# Deletes comments from outsiders that tell people to download and run a script in PowerShell (see .github/scripts/spam_comment.py).
+# Members, collaborators and past contributors are never touched.
+# Blocking the account too needs the SPAM_BLOCK_TOKEN secret: a fine-grained token of the organization whose only permission is
+# "Blocking users" (read and write). Without it the comment is still deleted.
+name: Spam comments
+
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  check:
+    if: contains(fromJSON('["NONE", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Delete the comment if it is spam
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_TOKEN: ${{ secrets.SPAM_BLOCK_TOKEN }}
+        run: python3 .github/scripts/spam_comment.py
