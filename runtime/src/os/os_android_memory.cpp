@@ -10,6 +10,8 @@
 
 #include <cstdio>
 
+#include "nxrt/log.h"
+
 namespace nxrt::os::memory {
 
 // The activity's takeMemoryWarning()I. An activity without the method (another host app) is asked once; the method id is looked up once
@@ -28,7 +30,12 @@ int take_warning() {
         if (!ok() || !act) break;
         if (!get) {
             get = env->GetMethodID(env->GetObjectClass(act), "takeMemoryWarning", "()I");
-            if (!ok() || !get) { get = nullptr; absent = true; break; }
+            if (!ok() || !get) {
+                get = nullptr;
+                absent = true;
+                NXLOG_W("mem", "the app has no takeMemoryWarning: Android's memory warnings are not heard");
+                break;
+            }
         }
         const jint r = env->CallIntMethod(act, get);
         if (ok()) level = r;
