@@ -104,6 +104,9 @@ pub fn world_server_join(
     server_id: Option<String>,
     profile_id: Option<String>,
 ) -> Result<(), String> {
+    // the window steps aside for a co-op game as it does for a solo one, and comes back when the last player on this PC has closed theirs
+    let minimize = crate::config::load_config(&app).minimize_on_play;
+    let back = app.clone();
     world_server::join_server(
         &state,
         &crate::launch::prepare_coop(&app)?,
@@ -113,7 +116,10 @@ pub fn world_server_join(
         relay.as_deref(),
         server_id.as_deref(),
         profile_id.as_deref(),
-    )
+        move || crate::window::restore_after_play(&back, minimize),
+    )?;
+    crate::window::minimize_for_play(&app, minimize && state.any_client_running());
+    Ok(())
 }
 
 #[tauri::command]

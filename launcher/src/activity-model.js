@@ -3,7 +3,7 @@
 // No DOM and no Tauri imports, so Node can run it directly (scripts/test-activity-model.mjs).
 import { language, num, t } from './i18n.js';
 import { fromBackend } from './backend-text.js';
-import { canCancelUpdate, gamePhase, memoryText, needsFinish, setupStepOf, setupStepText } from './action.js';
+import { canCancelUpdate, gamePhase, memoryText, needsFinish, setupOverallPct, setupStepText } from './action.js';
 import { busy as zonithBusy, playable as zonithPlayable, updateAction as zonithUpdateAction } from './zonith-model.js';
 import { crestTask, playable as crestPlayable, preparing as crestPreparing } from './crest-model.js';
 
@@ -50,7 +50,7 @@ export function deriveRunningTasks(s, games = []) {
 
   if (s.setup?.progress?.state === 'running') {
     const p = s.setup.progress;
-    const { pct } = setupStepOf(p);
+    const pct = setupOverallPct(p);
     tasks.push({
       id: 'recompia:setup',
       kind: 'setup',
@@ -59,7 +59,7 @@ export function deriveRunningTasks(s, games = []) {
       label: t('Setting up'),
       detail: fromBackend(p.message) || setupStepText(p),
       pct,
-      short: setupStepText(p),
+      short: pct == null ? setupStepText(p) : `${pct}%`,
       cancel: { id: 'pause-setup', label: t('Pause'), icon: 'pause' },
       open: { gameId: 'recompia', tab: 'overview' },
     });

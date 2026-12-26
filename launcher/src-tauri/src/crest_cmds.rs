@@ -283,8 +283,8 @@ pub fn crest_prepare(app: AppHandle) -> Result<(), String> {
         drop(claim);
         on_progress(&end);
         match state_str.as_str() {
-            "done" => crate::notify::task_ended(&app, "Crest", "Setup finished. Ready to play.", elapsed, false, false),
-            "error" => crate::notify::task_ended(&app, "Crest", "Setup stopped with an error.", elapsed, true, false),
+            "done" => crate::notify::task_ended(&app, "Crest", "Setup finished. Ready to play.", "", elapsed, false, false),
+            "error" => crate::notify::task_ended(&app, "Crest", "Setup stopped with an error.", "", elapsed, true, false),
             _ => {}
         }
     });

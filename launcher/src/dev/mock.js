@@ -820,6 +820,7 @@ function handle(cmd, args) {
     case 'repair_undo': mockRepair = null; return { done: ['pkp.ini restored'], backup: null };
     case 'repair_last': return mockRepair;
     case 'list_builds': return structuredClone(MOCK_BUILDS.filter((b) => (args.channel === 'experimental') === !!b.prerelease));
+    case 'set_notify_texts': return null;
     case 'install_version': {
       const b = MOCK_BUILDS.find((x) => x.tag === args.tag);
       if (!b) throw 'That build cannot be installed on this system.';

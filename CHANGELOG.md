@@ -14,9 +14,7 @@
 - **Frame Generation (Experimental)** for powerful phones, off by default.
 
 ### Known issues
-- Some new texts are still in English in the other languages.
 - Colour themes, theme packs, the background picker and hiding the sidebar are gone. Each game has its own pictures instead.
-- The guide still shows the old launcher.
 
 ### Launcher
 - **New launcher**, rebuilt from scratch: Recompia, Zonith and Crest in one window, each with its own page, **Play**, **Update** and settings.
@@ -35,6 +33,13 @@
 - If Windows has no memory left for the game, the launcher now says so and what helps, instead of only "stopped unexpectedly".
 - The game starts faster the second time: the one-minute shader collection no longer repeats when there is nothing to collect.
 - Windows: switching from Stable to Experimental no longer ends with "Access is denied".
+- The launcher, its notifications included, is translated into all ten languages.
+- **If an update fails,** the launcher says why, and that your saves were not changed.
+- **Quality presets** that also change the render resolution or the frame rate limit say so, with **Undo**.
+- **Minimise while playing** also works in co-op: the launcher comes back when you close the game.
+- Setup shows one percentage for the whole job, the same everywhere.
+- Windows contrast themes keep switches, tabs and logos readable.
+- The guide and the other help pages describe the new launcher.
 
 ### Graphics
 - Android: the Low Latency row is hidden in Settings on phones, where it did nothing (no phone graphics chip has Reflex or Anti-Lag 2). Frames Ahead stays: it is the setting that lowers input delay on a phone, and 0 is the most responsive.

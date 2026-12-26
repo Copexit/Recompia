@@ -122,7 +122,7 @@ export function mountLibrary(host, router, makeCtx) {
       cardOrderKey = key;
       host.innerHTML = `<main class="lib-main" aria-labelledby="lib-heading">
         <h1 id="lib-heading" class="sr-only">${esc(t('Games'))}</h1>
-        <div class="cards" id="lib-cards">${games.map((g, i) => {
+        <div class="cards" id="lib-cards" style="--cards:${games.length}">${games.map((g, i) => {
         const gMode = router.modeOf(g.id);
         const st = g.status(state, gMode);
         const p = cardActionOf(g, state, gMode);

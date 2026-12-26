@@ -4,7 +4,7 @@
 import '../style/setup.css';
 import { t } from '../i18n.js';
 import { fromBackend } from '../backend-text.js';
-import { needsFinish, setupStepOf, setupStepText } from '../action.js';
+import { needsFinish, setupOverallPct, setupStepOf, setupStepText } from '../action.js';
 import { store } from '../store.js';
 import { isPlayWhenDone, playWhenDoneSwitchHtml, setPlayWhenDone } from '../play-when-done.js';
 import { createStuckTracker } from '../stuck-model.js';
@@ -420,9 +420,10 @@ export function mountSetupView(host, ctx, opts = {}) {
     // Patch running progress in place
     if (view === 'running') {
       const p = s.setup?.progress ?? {};
-      const { step, pct } = setupStepOf(p);
+      const { step } = setupStepOf(p);
+      const pct = setupOverallPct(p);
       const pctEl = root.querySelector('#setup-pct');
-      if (pctEl) pctEl.textContent = setupStepText(p);
+      if (pctEl) pctEl.textContent = pct === null ? setupStepText(p) : `${pct}%`;
 
       const barEl = root.querySelector('#setup-bar');
       if (barEl) {

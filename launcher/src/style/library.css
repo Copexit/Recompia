@@ -121,9 +121,11 @@
 }
 
 .card-ft .cd {
-  font-size: 44px;
-  line-height: 0.9;
+  /* by the width of a card that is not hovered (the first one is 1.35 wide), so a long name fits and does not resize as its card grows */
+  font-size: clamp(24px, calc(17vw / (var(--cards, 3) + 0.35)), 64px);
+  line-height: 0.95;
   color: #fff;
+  overflow-wrap: anywhere;
 }
 
 .card-ft .card-status {
@@ -329,6 +331,6 @@
   }
 
   .card-ft .cd {
-    font-size: 32px;
+    font-size: min(32px, clamp(24px, calc(17vw / (var(--cards, 3) + 0.35)), 64px));
   }
 }

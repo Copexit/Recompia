@@ -45,7 +45,7 @@ game cannot present one, so for each game run the launcher starts a small gatewa
 the server's certificate against the CA the portal handed out at sign-in. Signing in is optional: signed out the game plays as before
 with only Cloud Islands unavailable.
 
-All of it sits behind one launcher switch, **Settings > Game > Online > Cloud Islands** (marked Experimental; launcher.json
+All of it sits behind one launcher switch, **Launcher settings > Account > Cloud Islands** (marked Experimental; launcher.json
 `cloud_islands`), off by default. Off, the launcher is as it was without Cloud Islands: no account chip, no sign-in screen, no
 gateway, and the game is not pointed at a server (a `cloud_server` left in pkp.ini is overridden with an empty one for the run).
 Switching it off keeps the sign-in (the device folder). Switching it on opens the sign-in screen at once (Skip or Back returns to

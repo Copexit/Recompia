@@ -16,7 +16,7 @@ import {
 import { planRecovery, previousBuildOf } from '../recover-model.js';
 import { getRecoveryEntry, reportProblem } from '../recover.js';
 import { isNotReadyOverview, isSetupRunning } from '../setup-model.js';
-import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice } from '../updates-model.js';
+import { RELEASES_PAGE_URL, checkErrorNotice, diskNewerNotice, updateErrorText } from '../updates-model.js';
 import { store } from '../store.js';
 import { STABLE, channelOf, pickedOf } from '../version-model.js';
 import { dismissNotice, getNotices, onNoticesChange, renderNoticesHtml } from '../shell/notices.js';
@@ -168,8 +168,7 @@ function updateErrorBlock(s) {
   return problem({
     tone: 'danger',
     title: t('The update did not finish'),
-    body: t('Your current version and saves were not changed. Try again in a moment.'),
-    details: s.updateError || '',
+    body: updateErrorText(s.updateError),
     dismiss: { label: t('Dismiss'), attrs: { 'data-ov': 'dismiss-update-error' } },
     actions: [
       button(t('Try again'), { variant: 'sm', icon: 'refresh-cw', disabled: !ok, reason: ok ? '' : t('One moment'), attrs: { 'data-ov': 'install-update' } }),

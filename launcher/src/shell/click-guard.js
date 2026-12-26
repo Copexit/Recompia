@@ -25,9 +25,13 @@ const SIG_ATTRS = [
 
 export function buttonSignature(el) {
   if (!el || el.nodeType !== 1) return '';
+  // A game's tab always opens that game, whatever its status says, and a running percentage is not a new action:
+  // neither may make a click look accidental, or the tab ignores clicks while a setup or an update runs.
+  const game = el.getAttribute?.('data-top-game');
+  if (game) return `top-game|${game}`;
   const attrs = SIG_ATTRS.map((k) => el.getAttribute?.(k) ?? '').join('|');
   const label = (el.textContent || '').replace(/\s+/g, ' ').trim();
-  return `${el.tagName}|${attrs}|${label}`;
+  return `${el.tagName}|${attrs}|${label}`.replace(/\d+(?:[.,]\d+)?\s*%/g, '%');
 }
 
 function readRect(el) {

@@ -71,6 +71,7 @@ export function createSettingsState({ dump, cfg, dlss, overview, promptIcons, re
     customOpen: new Set(),
     unsaved: [],
     writeError: '',
+    presetNote: null,   // what the preset picked last changed on other pages, with its undo (presetSideEffects)
   };
 }
 

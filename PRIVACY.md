@@ -22,14 +22,14 @@ Questions about privacy: legal.recompia@gmail.com
 
 | What | Goes to | Runs | Turn it off |
 |---|---|---|---|
-| Update check (Recompia, Zonith and Crest) | GitHub | Every launcher start, about every half hour while the launcher is open, and the Check for updates button | Cannot be disabled in the launcher; block the launcher in your firewall |
+| Update check (Recompia, Zonith and Crest) | GitHub | Every launcher start, about every half hour while the launcher is open, and the **Check now** button | Cannot be disabled in the launcher; block the launcher in your firewall |
 | Update download | GitHub | Only when you press Update | Do not press it |
 | Game pictures | SteamGridDB (a third party) | When the launcher shows a game whose picture is not on your PC yet, and when you browse pictures | Block the launcher in your firewall; it then shows its own pictures |
 | Android app update check | GitHub | When the app opens, at most every 6 hours, and the Check now button | Settings > Updates, Check for updates automatically |
 | Link Play, same network | Other PCs on your network | Only when you host or visit in the game | Link Play page, Same network off; or Off |
 | Link Play, internet | The public relay (the Recompia maintainers) | Only after you pick Internet on the Link Play page and host or visit | Pick Same network or Off on the Link Play page |
 | Public IP lookup | ipify, icanhazip | Only for an internet host with an own relay or address | Do not use that option |
-| Online presence | Nobody at present: paused, nothing is sent | Off by default; asked once | Home chip, Settings > Game, or the game's Online tab |
+| Online presence | Nobody at present: paused, nothing is sent | Off by default; asked once | Share that I am online on Recompia's Overview or in Launcher settings > Account, or the game's Online tab |
 | Mod list and mod downloads | GitHub (the community mod hub's repository); the project's own mods from the old mod hub's server (a third party) | When you open the Mods or Achievements page, or the launcher installs Community Achievements | Do not open those pages (see below for the one automatic install) |
 | Mod ratings | GitHub (the community mod hub's repository) | Only when you press a thumb; the counts with the mod list | Do not press a thumb |
 | Community Achievements | The Community Achievements service (a third party) | On by default once the mod is installed | Unlock sharing on the Mods page, then switch it off |
@@ -41,7 +41,7 @@ Questions about privacy: legal.recompia@gmail.com
 ## Update check and update download (GitHub)
 
 - What it is for: telling you a new release exists, and showing the release notes.
-- When: at every launcher start, about every half hour while the launcher is open, and when you press Check for updates. The launcher asks
+- When: at every launcher start, about every half hour while the launcher is open, and when you press **Check now**. The launcher asks
   GitHub for the list of releases of this project, and of Zonith and Crest, which it also installs,
   and keeps the answer in its settings folder so the notes also show offline (`releases.rs`).
 - What is sent: an ordinary HTTPS request to `api.github.com` with the launcher's name and version as the user agent. Nothing about you, your PC or your save. GitHub sees your IP address, as it does for any
@@ -131,7 +131,7 @@ describes presence as it was and as it will be when it returns.
 
 - What it is for: a "players online" list on the project's website.
 - When: off by default. The first time you press Play with a new launcher it asks once, and No is the default answer. You can switch it
-  on or off on Home, in Settings > Game, or on the Online tab of the game's own Settings. Nothing is sent while it is off.
+  on or off on Recompia's Overview, in Launcher settings > Account, or on the Online tab of the game's own Settings. Nothing is sent while it is off.
 - What is sent, once when the game starts and then every 30 seconds while it runs, and a leave message when it ends:
   - an online ID: a SHA-256 hash of your profile's user ID and a random per-install value, so the server sees a stable ID that cannot
     be turned back into your user ID;
@@ -141,7 +141,7 @@ describes presence as it was and as it will be when it returns.
 - Who runs it: the Recompia maintainers. The server sees your IP address like any server does.
 - Kept: the server shows you as offline 90 seconds after the last message. What the server stores beyond that is not part of this
   repository; ask at the contact address above, giving your online ID if you want something removed.
-- Turn it off: Home chip, Settings > Game, or the game's Online tab. Reset my online ID makes a new ID that is not tied to the old one.
+- Turn it off: **Share that I am online** on Recompia's Overview or in Launcher settings > Account, or the game's Online tab. Reset my online ID makes a new ID that is not tied to the old one.
 
 ## Mod list and mod downloads (the community mod hub)
 
@@ -239,7 +239,7 @@ that is not described here; read its page. Switching the mod off stops it.
 
 ## Your choices and contact
 
-Every setting named above is in the launcher (Home, Settings, Link Play and Mods pages) or in the game's own Settings. To ask what
+Every setting named above is in the launcher (on Recompia's page or in Launcher settings) or in the game's own Settings. To ask what
 is held about you on a server run by the Recompia maintainers, to ask for removal, or to report a privacy problem, write to
 legal.recompia@gmail.com. For third-party servers (GitHub, SteamGridDB, the mod hub, Cloudflare, NVIDIA, Discord, ipify, icanhazip), contact them.
 

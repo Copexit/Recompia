@@ -1468,6 +1468,7 @@ pub fn join_server(
     relay: Option<&str>,
     server_id: Option<&str>,
     profile_id: Option<&str>,
+    on_last_closed: impl FnOnce() + Send + 'static,
 ) -> Result<(), String> {
     let relay_addr = relay.map(str::trim).unwrap_or("");
     let sid = server_id.map(str::trim).unwrap_or("");
@@ -1581,6 +1582,9 @@ pub fn join_server(
     thread::spawn(move || {
         let code = child.wait().ok().and_then(|s| s.code());
         state.release_client_profile(&running_profile_id, seq);
+        if !state.any_client_running() {
+            on_last_closed();
+        }
         let run_secs = began.elapsed().as_secs();
         eprintln!("world client: run {seq} (profile {running_profile_id}) ended (code {code:?}) after {run_secs} s");
         let reason = client_end_reason(&read_tail(&log_path, CLIENT_REASON_TAIL_LINES));

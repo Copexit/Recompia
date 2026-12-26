@@ -425,18 +425,18 @@ await store.start();
 await crestStore.start();
 await coopStore.ensureLoaded();
 
-// ---- 1. U5/E9: Step N of 3, X% everywhere ----
+// ---- 1. U5/E9: one overall percentage everywhere, the step as text ----
 {
   const p1 = { state: 'running', phase: 'compile', done: 284, total: 284 };
   const p2 = { state: 'running', phase: 'extract', done: 4, total: 4 };
   const pNone = { state: 'running', phase: 'warmup', done: 0, total: 0 };
   check(setupStepOf(p1).step === 0 && setupStepOf(p1).total === 3 && setupStepOf(p1).pct === 95, 'U5: setupStepOf step 1 95%');
-  check(setupStepText(p1) === 'Step 1 of 3, 95%', 'U5: setupStepText returns "Step 1 of 3, 95%"');
-  check(setupStepText(p2) === 'Step 2 of 3, 5%', 'U5: setupStepText returns "Step 2 of 3, 5%"');
+  check(setupStepText(p1) === 'Step 1 of 3', 'U5: setupStepText names the step only, never a second percentage');
+  check(setupStepText(p2) === 'Step 2 of 3', 'U5: setupStepText step 2');
   check(setupStepText(pNone) === 'Step 3 of 3', 'U5: setupStepText omits % when unknown');
   const sSetup = { ...store.state, setup: { progress: p1, complete: false, started: true } };
   const tk = taskOf(sSetup);
-  check(tk.short === 'Step 1 of 3, 95%', 'U5: taskOf includes short "Step 1 of 3, 95%"');
+  check(tk.short === 'Step 1 of 3' && tk.pct === 31, 'U5: taskOf has the step and the overall percentage');
   store.patch({ setup: sSetup.setup }, 'setup');
   check(recompia.status(store.state, 'solo').text.endsWith('Step 1 of 3'), 'card status names the step, the button beside it the overall percentage');
 
@@ -450,12 +450,12 @@ await coopStore.ensureLoaded();
     'V12/R3-11: top bar shows overall percentage inside fixed-width .top-status slot',
   );
 
-  // Setup view shows "Step 1 of 3, 95%"
+  // Setup view shows the same overall percentage as the top bar
   const setupHost = fakeDocument.createElement('div');
   bodyEl.appendChild(setupHost);
   const disposeSetup = setupSubMod.render(setupHost, { game: recompia, mode: 'solo', on: (fn) => store.subscribe(fn), openTab: () => {} });
   await tick();
-  check(setupHost.querySelector('#setup-pct')?.textContent === 'Step 1 of 3, 95%', 'U5: setup view shows "Step 1 of 3, 95%"');
+  check(setupHost.querySelector('#setup-pct')?.textContent === '31%', 'U5: setup view shows the overall 31%');
   disposeSetup();
   store.patch({ setup: { progress: { state: 'idle', phase: '', done: 0, total: 0, message: '' }, complete: true, started: true } }, 'setup');
 }
