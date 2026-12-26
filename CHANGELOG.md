@@ -4,7 +4,7 @@
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
 
-**On Experimental with 0.26 on Windows:** if the update stops with "Access is denied", nothing is lost. Close the launcher, open it again, do that once more, then update again. Or download the Windows zip below, close the launcher and extract the contents over your Recompia folder.
+**On Experimental with a launcher from before 0.27:** it does not offer updates there. Switch **Update channel** back to **Stable**, close and open the launcher twice, then press **Update**. If Windows says "Access is denied", nothing is lost: close and open the launcher twice and press **Update** again.
 
 **Co-op:** everybody in a co-op world needs 0.27.0, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
 
