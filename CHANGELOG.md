@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Launcher
+- **Classic look:** prefer the older launcher? **Launcher settings > General > Look > Classic** brings back its layout, colours and background. Everything else works the same, and you can switch back any time.
+
 ## 0.27.0 (build E: Echidna)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
