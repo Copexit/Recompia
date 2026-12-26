@@ -291,6 +291,8 @@ constexpr Row kDisplay[] = {
                 [](S&, int v) { settings::set_str(settings::Key::DynamicResolutionMode, v ? "thermal" : "gpu"); }), nxrt::host_is_phone),
     choice("Shader Preparation Message", "The note at the bottom of the screen while shaders are still being prepared in the background.", kOffOn, 2,
            ROW_BOOL(display.compile_note)),
+    when(key_row("Save Photos to the Gallery", "A photo taken with the camera also goes into the phone's gallery, at the screen's size and without the menus.", settings::Key::PhotoGallery),
+         nxrt::host_is_phone),
 };
 
 constexpr Row kPerformance[] = {

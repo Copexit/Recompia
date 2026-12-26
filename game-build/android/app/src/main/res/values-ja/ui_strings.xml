@@ -241,6 +241,9 @@
     <string name="ui_set_game">ゲーム</string>
     <string name="ui_set_language">言語</string>
     <string name="ui_set_vibration">振動</string>
+    <string name="ui_set_photos">写真をギャラリーに保存</string>
+    <string name="ui_set_photos_note">ゲーム内カメラで撮った写真を、画面と同じ解像度で、HUDなしでスマートフォンのギャラリーにも保存します。</string>
+    <string name="ui_photo_failed">写真をギャラリーに保存できませんでした。空き容量を確認してください。</string>
     <string name="ui_set_automatic">自動</string>
     <string name="ui_set_gameplay">ゲームプレイ</string>
     <string name="ui_set_gameplay_note">新しい遊び方です。ここでそれぞれオン・オフを切り替えられます。次回のゲーム起動時に有効になり、このバージョンでビルドされたゲームが必要です（アップデート後に一度「もう一度セットアップ」を実行してください）。</string>

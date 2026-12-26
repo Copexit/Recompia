@@ -213,6 +213,7 @@ mm::Geometry frame_geometry();
 // play_automation.cpp
 bool key_sink(const char* name, bool down);
 int key_scancode_by_name(const char* name);   // play_events.cpp: for nxrt/key_state.h
+bool photo_provider(screenshot::Photo&& photo);   // nxrt/screenshot.h photo
 bool screenshot_provider(const char* path, bool bare, void*);   // nxrt/screenshot.h: registered at start whenever there is a renderer
 void test_fingers();   // the test tooling's scripted fingers (nxrt/tt.h poll_fingers) as a touch screen's events; main thread, once a frame
 

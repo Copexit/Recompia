@@ -1506,6 +1506,12 @@ constexpr uint64_t kEnvSaveLeaf = M(0x54e3a0);
 constexpr uint64_t kStageSaveLeafB = M(0x681fb8);
 // The camera's view: *(*(main + kRenderViewMgr) + kRenderViewBase) + kViewEye / kViewLookAt, float3 each.
 constexpr uint64_t kRenderViewMgr = M(0x36e3c98), kRenderViewBase = 0x49b0, kViewEye = 0x10, kViewLookAt = 0x20;
+// The photo capture manager inside *(kRenderViewMgr) + kCaptureMgr: u8 busy (a request sets it, the capture clears it), u32 the number the
+// photo is kept under, u32 the request's kind (0 and 1: the photo camera; 2: the creature book; 3: a security camera). On 3.0.0 the shutter's
+// photo is kept under kCaptureShutterNumber until the player leaves it; 2.0.1a has no fixed number (0). Request: 3.0.0 0x1243600, 2.0.1a 0x10feb60.
+constexpr uint64_t kCaptureMgr = V300(0x143860, 0x140840), kCaptureBusy = V300(0x5, 0x3);
+constexpr uint64_t kCaptureNumber = V300(0x1478, 0xde0), kCaptureKind = V300(0x147c, 0xde4);
+constexpr uint32_t kCaptureShutterNumber = V300(0x142, 0);
 // 3.0.0 photo contest album list inside *(kRenderViewMgr) + kPhotoListOff: u32 count at +kPhotoListCount, u32 photo numbers from
 // +kPhotoListEntries. kPhotoIndexToNum(list, idx) -> number (0..0x144), kPhotoIndexToRow(list, idx) -> 0xf8-byte row in save.
 // kPhotoSetEntered(_, number, bool) sets/clears bit 1 of row + kPhotoEnteredOff ("entered"). Command 0xd1 writes picked index to runner + kRunnerPhotoPick.

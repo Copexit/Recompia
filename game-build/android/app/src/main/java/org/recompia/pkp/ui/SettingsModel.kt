@@ -144,6 +144,8 @@ object SettingsModel {
             Choice("rumble_scale", c, "pad", "rumble_scale", R.string.ui_set_vibration, controls.def("pad", "rumble_scale"),
                 (0..200 step 10).map { val n = it.toBigDecimal().movePointLeft(2).stripTrailingZeros().toPlainString()
                     if (it == 0) Option("0", R.string.ui_off) else Option(n, text = "$it%") }, slider = true),
+            // the in-game camera's photos also in the phone's gallery (runtime pkp_photo_shot.cpp, PhotoStore)
+            Toggle("photo_gallery", File.PKP, "pkp", "photo_gallery", R.string.ui_set_photos, true, note = R.string.ui_set_photos_note),
         ))
         val rows = pkp.keys.filter { it.getString("_section") == "pkp" && it.optString("group") == "gameplay" && !it.optBoolean("hidden") }
         val gameplay = Group(R.string.ui_set_gameplay, rows.map { k ->
