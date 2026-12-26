@@ -1,34 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.27.0 (build E: Echidna)
 
-**Update from beta 1 or 2:** press **Update**. If it says "Access is denied", close the launcher, open it again and press **Update** once more.
+**Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
 
-**From 0.26 on Windows:** switching to **Experimental** inside the old launcher stops with "Access is denied" and changes nothing (fixed in this build, but the old launcher cannot get past it). Download the Windows zip below, close the launcher and extract the contents over your Recompia folder. **Linux:** switch the launcher to **Experimental** and pick this build.
+**On Experimental with 0.26 on Windows:** if the update stops with "Access is denied", nothing is lost. Close the launcher, open it again, do that once more, then update again. Or download the Windows zip below, close the launcher and extract the contents over your Recompia folder.
 
-Saves, co-op worlds, settings and finished shaders are kept. This build has a completely new launcher; the game itself is the same as in 0.26.7. In co-op, everybody in a world needs this same build, servers too.
+**Co-op:** everybody in a co-op world needs 0.27.0, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
 
-### New since beta 1
-- **Switching to an Experimental build on Windows works again.** It always ended with "Access is denied" and left the old version in place.
-- **Mixed game files:** if your folder holds a 3.0.0 game next to an old 2.0.1 update, the launcher now uses 3.0.0. Before, it set up 2.0.1. If this was the case for you, the launcher asks for **Set up again** once.
-- **Several .nup files:** drop them together, or pick the folder they are in. The launcher takes the one with the newest game version and tells you which.
-- If Windows has no memory left for the game, the launcher now says so and what helps, instead of only "stopped unexpectedly".
-- The game starts faster the second time: the one-minute shader collection no longer repeats when there is nothing to collect.
-- Closing the launcher right after the game: it finishes your save's backup and then closes by itself.
-- Co-op: a running co-op game shows as **Running**, an open world is listed in **Activity** with a **Stop server** button, a warning that a world is not being saved shows on every page, and updates wait until your co-op game is closed.
+### Highlights
+- **A completely new launcher** for Recompia, Zonith and Crest, in one window.
+- **Updates appear while the launcher is open**, not only when it starts.
+- **Frame Generation (Experimental)** for powerful phones, off by default.
 
-### What to test
-- **Your game files:** if you have more than one version or .nup file, set up from them and check that the game shows the right version.
-- **Press Play as you always do**, solo and in co-op. Tell us if anything takes more clicks than before, or if you can't find something.
-- **Updates:** leave the launcher open for a few hours. When a new build comes out, **Update** should appear by itself, without a restart. Install it and check that the launcher comes back and your game still starts.
-- **Your saves:** make a backup under **Saves**, restore it, and check your profiles.
-- **Zonith and Crest:** open their pages, install one if you own the game, and check that progress and errors make sense.
-- **Controller, Steam Deck and Legion Go:** go through every page without a mouse.
-- **Window:** make it small, full screen, move it between monitors, close it while something is running.
-
-Please say which build you have (gear, **About**), what you did and what you expected.
-
-### Regressions and known problems
+### Known issues
 - Some new texts are still in English in the other languages.
 - Colour themes, theme packs, the background picker and hiding the sidebar are gone. Each game has its own pictures instead.
 - The guide still shows the old launcher.
@@ -44,6 +29,13 @@ Please say which build you have (gear, **About**), what you did and what you exp
 - **After a crash** the launcher offers what usually helps: start again, start without mods, safe graphics, or the previous version.
 - A backup of your save is made when the game closes, unless you turned backups off.
 - A notification tells you when a long setup or update is finished.
+- **Controller:** move through the launcher without a mouse; the buttons are shown along the bottom while you use one.
+- **Mixed game files:** if your folder holds a 3.0.0 game next to an old 2.0.1 update, the launcher now uses 3.0.0. If it had set up 2.0.1 for you, it asks for **Set up again** once.
+- **Several .nup files:** drop them together, or pick the folder they are in. The launcher takes the one with the newest game version and tells you which.
+- If Windows has no memory left for the game, the launcher now says so and what helps, instead of only "stopped unexpectedly".
+- The game starts faster the second time: the one-minute shader collection no longer repeats when there is nothing to collect.
+- Windows: switching from Stable to Experimental no longer ends with "Access is denied".
+
 ### Graphics
 - Android: the Low Latency row is hidden in Settings on phones, where it did nothing (no phone graphics chip has Reflex or Anti-Lag 2). Frames Ahead stays: it is the setting that lowers input delay on a phone, and 0 is the most responsive.
 - Added **Frame Generation (Experimental)** for powerful phones only, off by default: in Settings > Performance in the game and in the launcher's Settings. It shows an extra picture between every two frames the game draws, so about twice the frames reach the screen (30 become 60); the game itself and your input still run at the real rate. Restart the game after changing it.
