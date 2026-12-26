@@ -70,6 +70,7 @@ Mods you switched on in the launcher also run in co-op when they only change you
 
 - Mods that change the game for others, such as stack sizes, weather or the length of a day. The server would have to run them too.
 - Community Achievements. It would count what everyone does in the shared world as your own.
+- Recompia Events. Its gifts are for your own Solo saves.
 
 Mods that need hook points in the game, such as most camera mods, work in co-op after the launcher has built the game again. It asks for that with **Set up again** as soon as the mods you have on need other hook points, for Solo and co-op together. If the message at the start still names such a mod, `setup.log` says why.
 

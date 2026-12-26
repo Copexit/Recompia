@@ -8,6 +8,10 @@
 - Fixed a startup problem when copying older co-op saves for game 3.0.0 (#1558). The launcher uses the original group's account and bag when importing, ignores temporary save folders and explains when the copy lacks a complete world.
 - **If a previous copy stops immediately:** keep the old folder. Create a new world from **Saves from the first online co-op** using the last host's complete original save. Choose your player under **Join as**. The original stays untouched.
 
+### Recompia Events
+- New: **Recompia Events**, a mod for seasonal and community events. While an event runs, its gift waits in the game's own Mystery Gifts: at a PC, choose **Get Items > Mystery Gifts > Get via Internet**. Each save gets a gift once, and new events arrive without an update.
+- It is on by default and locked, like Community Achievements. To turn it off, press **Unlock** on the launcher's Mods page. It needs game version 3.0.0.
+
 ## 0.27.1 (build E: Ettin Hotfix a1)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.27.0, that is all. If you come from an older version, read the 0.27.0 notes below too. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.

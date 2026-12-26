@@ -31,9 +31,10 @@ Questions about privacy: legal.recompia@gmail.com
 | Link Play, internet | The public relay (the Recompia maintainers) | Only after you pick Internet on the Link Play page and host or visit | Pick Same network or Off on the Link Play page |
 | Public IP lookup | ipify, icanhazip | Only for an internet host with an own relay or address | Do not use that option |
 | Online presence | Nobody at present: paused, nothing is sent | Off by default; asked once | Share that I am online on Recompia's Overview or in Launcher settings > Account, or the game's Online tab |
-| Mod list and mod downloads | GitHub (the community mod hub's repository); the project's own mods from the old mod hub's server (a third party) | When you open the Mods or Achievements page, or the launcher installs Community Achievements | Do not open those pages (see below for the one automatic install) |
+| Mod list and mod downloads | GitHub (the community mod hub's repository); the project's own mods from the old mod hub's server (a third party) | When you open the Mods or Achievements page, or the launcher installs a mod it keeps on (Community Achievements, Recompia Events) | Do not open those pages (see below for the one automatic install) |
 | Mod ratings | GitHub (the community mod hub's repository) | Only when you press a thumb; the counts with the mod list | Do not press a thumb |
 | Community Achievements | The Community Achievements service (a third party) | On by default once the mod is installed | Unlock sharing on the Mods page, then switch it off |
+| Recompia Events | GitHub (the Modtopia repository) | On by default (game 3.0.0): when the game starts and every half hour while it runs | Unlock Recompia Events on the Mods page, then switch it off |
 | DLSS download | NVIDIA's GitHub repository | Only when you press the download button (Windows) | Do not press it |
 | Linux and macOS tools | GitHub, PyPI, ziglang.org | During Set up on Linux and macOS, if the tools are missing | Not optional on those systems |
 | Discord status | Your own Discord app (local only) | Off by default | Settings, Discord status |
@@ -164,7 +165,7 @@ describes presence as it was and as it will be when it returns.
   from the old mod hub's server, `downloads.pokopia-native.workers.dev` (a third party on Cloudflare, not run by the Recompia
   maintainers); the list marks which ones.
 - When: the launcher reads the mod list when you open the Mods or Achievements page, when the launcher has to install Community
-  Achievements, and, only if you switched on automatic mod updates (off by default), once per launcher start. A mod is downloaded only
+  Achievements or Recompia Events, and, only if you switched on automatic mod updates (off by default), once per launcher start. A mod is downloaded only
   when you install or update it.
 - What is sent: an ordinary HTTPS request with the launcher name and version. No identifier from you. GitHub, or the old server for
   the mods it serves, sees your IP address.
@@ -211,6 +212,21 @@ the project, so it is described here in full.
   still recorded on your PC, and no longer counted. Unlock the mod itself to switch it off or remove it. The in-game Mods tab shows the
   same locks. Locking again switches sharing back on.
 
+## Recompia Events
+
+Recompia Events is a mod the launcher keeps installed and switched on (game version 3.0.0). This is a choice of the project, so it is
+described here in full.
+
+- What it is for: seasonal and community events made for Recompia, for example a gift in the game's own Mystery Gifts.
+- What it asks for: the list of events and one small text file for each event, from the `events` folder of the Modtopia repository
+  (`Dittobyte/modtopia`) on `raw.githubusercontent.com`.
+- When: when the game starts and every half hour while it runs; after a failed request, again after 5 minutes.
+- What is sent: ordinary HTTPS requests for those public files. Nothing about you, your save or what you received. GitHub sees your IP
+  address. Which gifts you received is kept only in your save.
+- Kept: the mod keeps the last events and their titles in its folder on your PC, so they also work offline.
+- Turn it off: on the Mods page press Unlock, confirm, then switch the mod off or remove it. The in-game Mods tab shows the same lock.
+  Locking again switches it back on.
+
 ## DLSS download (NVIDIA)
 
 - What it is for: the optional NVIDIA DLSS upscaler, whose file cannot be shipped with the release.
@@ -238,7 +254,7 @@ a fixed checksum (`host.rs`). Windows packages bundle them and download nothing.
 A mod is code that runs inside the game. A mod can ask the game for HTTPS requests, but only to the hosts it names in its own
 `mod.toml`; the mod list shows them ("Goes online") and the log records them at start. The request has no cookies, no sign-in, no
 redirects. This is a promise of the mod loader, not a sandbox: a mod is native code you choose to install, so only install mods you
-trust. Community Achievements is the only mod in the project's own set that names a host. A mod you install may talk to a server
+trust. In the project's own set, only Community Achievements and Recompia Events name a host. A mod you install may talk to a server
 that is not described here; read its page. Switching the mod off stops it.
 
 ## The game itself
