@@ -1,19 +1,5 @@
 # Changelog
 
-## 0.27.2 (build E: Enfield Hotfix a2)
-
-**Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.27.0 or 0.27.1, that is all. If you come from an older version, read the 0.27.0 notes below too. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
-
-**Co-op:** everybody in a co-op world needs 0.27.2, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
-
-**On a Mac with 0.27.0:** the launcher does not open, so it cannot update itself. Download 0.27.2 for macOS from this page and install it over the old version.
-
-### Launcher
-- **Themes:** press the new palette button at the top and pick one of 12. It changes at once, and you can switch any time, also in **Launcher settings > General > Theme**.
-  - Frosted glass: Ocean (the new default), Graphite, Meadow, Midnight, Violet, Berry, Plum and the light Daylight.
-  - With their own style: Toybox, Sticker book and Arcade.
-  - Classic: the look of the older launcher. If you already use it, it stays on.
-
 ## 0.27.1 (build E: Ettin Hotfix a1)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.27.0, that is all. If you come from an older version, read the 0.27.0 notes below too. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
@@ -24,8 +10,11 @@
 
 ### Launcher
 - Fixed the launcher closing on every start on Macs (#1554). Thanks to @IcelandicIcecream for finding and fixing it.
-- **Classic look:** prefer the older launcher? **Launcher settings > General > Look > Classic** brings back its layout, colours and background. Everything else works the same, and you can switch back any time.
-- Notices in the launcher can have buttons. The first one changes to the classic look with one press.
+- **Themes:** press the new palette button at the top and pick one of 12. It changes at once, and you can switch any time, also in **Launcher settings > General > Theme**.
+  - Frosted glass: Ocean (the new default), Graphite, Meadow, Midnight, Violet, Berry, Plum and the light Daylight.
+  - With their own style: Toybox, Sticker book and Arcade.
+  - **Classic:** prefer the older launcher? This brings back its layout, colours and background. Everything else works the same.
+- Notices in the launcher can have buttons, for example to choose a theme with one press.
 
 ## 0.27.0 (build E: Echidna)
 
