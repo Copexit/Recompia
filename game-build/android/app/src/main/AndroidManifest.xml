@@ -27,6 +27,14 @@
     <!-- The app's own update from the project's GitHub releases (update/Updater.kt); "Install unknown apps" is asked once -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- "Set as wallpaper" on a photo: the phone's own crop and preview page (WallpaperManager looks it up; ui/PhotoViewer.kt) -->
+    <queries>
+        <intent>
+            <action android:name="android.service.wallpaper.CROP_AND_SET_WALLPAPER" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
     <application
         android:label="Recompia"
         android:icon="@mipmap/ui_ic_launcher"

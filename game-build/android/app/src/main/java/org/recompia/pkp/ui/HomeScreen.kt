@@ -72,6 +72,7 @@ fun HomeScreen(vm: AppViewModel, nav: NavHostController) {
     ArtBackground(sharp = true) {
         val hero: @Composable ColumnScope.() -> Unit = { Hero(vm, ui, job, nav, coop, profiles) }
         val more: @Composable ColumnScope.() -> Unit = {
+            PhotoStack { nav.navigate(Routes.PHOTOS) }
             UpdateCard { nav.navigate(Routes.UPDATE) }
             HeapNotice(ui)
             ProfilesEntry(profiles) { nav.navigate(Routes.PROFILES) }

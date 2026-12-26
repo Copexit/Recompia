@@ -244,6 +244,16 @@
     <string name="ui_set_photos">Simpan foto ke galeri</string>
     <string name="ui_set_photos_note">Foto yang diambil dengan kamera dalam game juga masuk ke galeri ponsel, dengan resolusi layar penuh dan tanpa HUD.</string>
     <string name="ui_photo_failed">Foto tidak dapat disimpan ke galeri. Periksa ruang penyimpanan.</string>
+    <string name="ui_photos">Foto</string>
+    <string name="ui_photo_taken">Foto, %s</string>
+    <string name="ui_photos_empty">Foto yang diambil dengan kamera dalam game muncul di sini dan di galeri ponsel.</string>
+    <string name="ui_photo_wallpaper">Jadikan wallpaper</string>
+    <string name="ui_photo_background">Gunakan sebagai latar aplikasi</string>
+    <string name="ui_photo_background_set">Foto ini sekarang menjadi latar aplikasi. Hapus di Pengaturan.</string>
+    <string name="ui_photo_background_clear">Hapus latar foto</string>
+    <string name="ui_photo_delete_title">Hapus foto ini?</string>
+    <string name="ui_photo_delete_text">Foto dihapus dari galeri ponsel. Foto di album game tetap ada.</string>
+    <string name="ui_photo_delete_failed">Foto tidak dapat dihapus.</string>
     <string name="ui_set_automatic">Otomatis</string>
     <string name="ui_set_gameplay">Gameplay</string>
     <string name="ui_set_gameplay_note">Cara bermain baru: nyalakan atau matikan masing-masing di sini. Berlaku saat game dijalankan berikutnya, dan membutuhkan game dibangun dengan versi ini (jalankan Siapkan ulang sekali setelah pembaruan).</string>

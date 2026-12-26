@@ -336,6 +336,16 @@
     <string name="ui_set_photos">Save photos to the gallery</string>
     <string name="ui_set_photos_note">Photos taken with the in-game camera also go into the phone\'s gallery, in the screen\'s full resolution and without the HUD.</string>
     <string name="ui_photo_failed">The photo could not be saved to the gallery. Check the free storage.</string>
+    <string name="ui_photos">Photos</string>
+    <string name="ui_photo_taken">Photo, %s</string>
+    <string name="ui_photos_empty">Photos taken with the in-game camera appear here and in the phone\'s gallery.</string>
+    <string name="ui_photo_wallpaper">Set as wallpaper</string>
+    <string name="ui_photo_background">Use as app background</string>
+    <string name="ui_photo_background_set">This photo is now the app\'s background. Remove it in Settings.</string>
+    <string name="ui_photo_background_clear">Remove the photo background</string>
+    <string name="ui_photo_delete_title">Delete this photo?</string>
+    <string name="ui_photo_delete_text">It is deleted from the phone\'s gallery. The photo in the game\'s own album stays.</string>
+    <string name="ui_photo_delete_failed">The photo could not be deleted.</string>
     <string name="ui_set_automatic">Automatic</string>
     <string name="ui_set_gameplay">Gameplay</string>
     <string name="ui_set_gameplay_note">New ways of playing: switch each one on or off here. They take effect the next time the game starts, and they need the game built with this version (Set up again once after an update).</string>

@@ -4,6 +4,7 @@
 
 ### Android
 - Photos taken with the in-game camera now also go into the phone's gallery (Pictures/Recompia), at the screen's full resolution and shape and without the HUD. For the shot the 3D picture is drawn at the highest resolution the phone's settings allow. The game's own album keeps its photo as before. On by default, no permission needed; **Save photos to the gallery** in the launcher's Settings turns it off.
+- The launcher shows these photos: a stack of the newest prints on Home (a new one drops onto it when you come back from the game), a Photos page by day, and a full-screen viewer with zoom, share, delete, **Set as wallpaper** and **Use as app background**. Everything also works with a controller.
 
 ## 0.27.0 (build E: Echidna)
 
