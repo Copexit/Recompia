@@ -175,7 +175,7 @@ pub fn sync_to_game_dir(game_dir: &Path) -> bool {
     match activate_in_game_dir(&version_dir, game_dir, &rec.tag) {
         Ok(active) => active,
         Err(e) => {
-            eprintln!("modtopia_component sync failed: {e}");
+            diagnostic!("modtopia_component sync failed: {e}");
             false
         }
     }
@@ -188,7 +188,7 @@ fn on_installed(version_dir: &Path, game_dir: &Path, tag: &str) -> Result<(), St
     if game_dir.join("mods").is_dir() {
         // Recompute the hook plan with the new core/mappings using direct embedded fallback check to avoid recursive activation.
         if let Err(e) = crate::mods::refresh_plan_without_component_sync(game_dir) {
-            eprintln!("modtopia_component: could not refresh hook plan: {e}");
+            diagnostic!("modtopia_component: could not refresh hook plan: {e}");
         }
     }
     Ok(())

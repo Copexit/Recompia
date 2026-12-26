@@ -33,9 +33,9 @@ export function folderName(path) {
 /** Own worlds from worldServerWorlds(), plus a custom folder if the player picked one outside the default directory. */
 export function allOwnWorlds(coop) {
   const list = Array.isArray(coop?.worlds) ? [...coop.worlds] : [];
-  const custom = String(coop?.host?.world_dir ?? '').trim();
-  if (custom && !list.some((w) => w.path === custom)) {
-    list.push({ name: folderName(custom), path: custom, has_save: true, game: null, custom: true });
+  const picked = coop?.externalWorld;
+  if (picked && picked.path === coop?.host?.world_dir && !list.some((w) => w.path === picked.path)) {
+    list.push({ ...picked, custom: true });
   }
   return list;
 }

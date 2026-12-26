@@ -28,7 +28,7 @@ pub fn get_in(dir: &Path) -> Result<String, String> {
         if is_v4(kept) {
             return Ok(kept.to_ascii_lowercase());
         }
-        eprintln!("ratings: {} does not hold an id, a new one is made", path.display());
+        diagnostic!("ratings: {} does not hold an id, a new one is made", path.display());
     }
     let id = new_v4()?;
     std::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;

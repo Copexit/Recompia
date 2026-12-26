@@ -283,7 +283,7 @@ pub fn acquire(version: &str, updated_flag: bool) -> Option<PrimaryGuard> {
             std::process::exit(0);
         }
         Err(e) => {
-            eprintln!("single_instance: {e}");
+            diagnostic!("single_instance: {e}");
             None
         }
     }

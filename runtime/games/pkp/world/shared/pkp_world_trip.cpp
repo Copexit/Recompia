@@ -322,6 +322,10 @@ uint64_t game_state(uint64_t base) {
     return guest::ok(gm, L::kTripRecord + 4) ? gm : 0;
 }
 
+bool closed_island(uint8_t stage, bool dream) {
+    return stage == L::kStageCloudIsland || stage == L::kStageDreamIsland || (stage == L::kStageDreamOffline && dream);
+}
+
 int stage(uint64_t base) {
     const uint64_t gm = game_state(base);
     return gm ? guest::rd<uint8_t>(gm + L::kStateStage) : -1;

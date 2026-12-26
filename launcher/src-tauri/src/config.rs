@@ -249,7 +249,7 @@ pub fn for_game(raw: Config, game_dir: &Path) -> Config {
         None => {
             let shared = player_part(&raw);
             if let Err(e) = profile_store::take_over_launcher(game_dir, &shared) {
-                eprintln!("profiles: the launcher settings could not be given to the profiles: {e}");
+                diagnostic!("profiles: the launcher settings could not be given to the profiles: {e}");
             }
             shared
         }

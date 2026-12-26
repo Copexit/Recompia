@@ -41,7 +41,7 @@ impl<B: Backend> Controller<B> {
         if g.count == 1 {
             match self.backend.acquire(reason) {
                 Ok(tok) => g.token = Some(tok),
-                Err(e) => eprintln!("keep_awake: could not inhibit sleep ({reason}): {e}"),
+                Err(e) => diagnostic!("keep_awake: could not inhibit sleep ({reason}): {e}"),
             }
         }
     }

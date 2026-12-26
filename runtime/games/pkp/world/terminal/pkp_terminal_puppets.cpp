@@ -86,7 +86,7 @@ void form_settle(::Ctx* c, uint64_t base, uint64_t actor, uint16_t asked) {
 // sub-components; omits OOB respawn warp (0x265844), online-session fade (0x26590c), and deferred warp
 // FSM (0x268490 -> 0x275760) which read/write R.
 // Another player's form change, which the native step does around this one, is form_step and form_settle (tick).
-void puppet_pre_step(::Ctx* c, uint64_t base, uint64_t pm, uint64_t gm, uint64_t actor, float dt) {
+void puppet_pre_step(::Ctx* c, uint64_t base, uint64_t pm, uint64_t gm, uint64_t actor, float dt, bool creature) {
     if (!actor || !guest::ok(actor + L::kActorOffExtraTimer + 4, 4)) return;
 
     // 1. Fade-out timer countdown (actor + 0x2438)
@@ -187,9 +187,12 @@ void puppet_pre_step(::Ctx* c, uint64_t base, uint64_t pm, uint64_t gm, uint64_t
         set_s0(c, dt);
         guest::call(c, base + L::kActorAttachStep, slot);
     }
-    // Visual model visibility channel 2 from tail of 0x26944c (L_7100269720..L_7100269784);
-    // omits 0x26944c's carry/emote/Link Play logic (-> 0x6cb830 -> 0x276950 -> R writes).
-    {
+    // #1529: the native step consumes the budget's pending requests before fading. Without its givebacks a crowded area
+    // keeps its first models forever. The client lift leaves creature actions to the server.
+    if (L::kActorModelDataStep != 0 && creature) {
+        guest::call(c, base + L::kActorModelDataStep, actor);
+    } else {
+        // Only the channel 2 fade for other puppets. The full step can start actions.
         float fade_sec = 0.25f;
         if (const uint64_t cfg_root = guest::deref(guest::deref(base + L::kGotVisCfg))) {
             if (guest::ok(cfg_root + L::kVisCfgPtrOff, 8)) {
@@ -212,7 +215,7 @@ void puppet_pre_step(::Ctx* c, uint64_t base, uint64_t pm, uint64_t gm, uint64_t
         set_s0(c, dt);
         guest::call(c, base + L::kActorModelPostC, actor + L::kActorOffModelPostC, actor);
     }
-    if (guest::rd<uint32_t>(actor + L::kActorOffModelPostDGate) == 0 && model_flag != 0) {
+    if (guest::rd<uint32_t>(actor + L::kActorOffModelPostDGate) == 0 && guest::rd<uint8_t>(actor + L::kActorModelFlag) != 0) {
         guest::call(c, base + L::kActorModelPostD, actor + L::kActorOffAnimPlay, actor);
     }
     // Intentionally OMIT 0x26a81c (actor + 0x1eb0 gameplay action/behavior component -> 0x276950/0x275760/0x3ee8fc/0x2b7a7c)
@@ -440,9 +443,11 @@ void log_creature_data(const std::vector<ActorEntry>& actors, float dt) {
         s.missing = 0.0f;
         if (++missing <= 100 || missing % 50 == 0)
             NXLOG_W(kTag, "puppets: creature %u is %.0f blocks from the own player and NOT DRAWN for %.0f s: choice %u, wait %.2f s, model %u, "
-                          "flags 0x%x (%u so far)", chara, away / 100.0f, kMissingSeconds, guest::rd<uint8_t>(e.actor + L::kActorVisChoice),
-                    guest::rd<float>(e.actor + L::kResidentVisWait), guest::rd<uint8_t>(e.actor + L::kActorModelFlag),
-                    guest::rd<uint32_t>(e.actor + L::kActorOffEdgeFlags), missing);
+                          "flags 0x%x, pending 0x%x, cooldown %.2f s (%u so far)", chara, away / 100.0f, kMissingSeconds,
+                    guest::rd<uint8_t>(e.actor + L::kActorVisChoice), guest::rd<float>(e.actor + L::kResidentVisWait),
+                    guest::rd<uint8_t>(e.actor + L::kActorModelFlag),
+                    guest::rd<uint32_t>(e.actor + L::kActorOffEdgeFlags), guest::rd<uint8_t>(e.actor + L::kActorVisPending),
+                    guest::rd<float>(e.actor + L::kActorOffExtraTimer), missing);
     }
 }
 
@@ -484,7 +489,7 @@ void tick(::Ctx* c, uint64_t base, uint64_t gm, float dt) {
             log_figure(e.actor);
         } else {
             const uint16_t asked = e.is_player ? form_step(c, base, e.actor) : uint16_t{0};
-            puppet_pre_step(c, base, pm, gm, e.actor, dt);
+            puppet_pre_step(c, base, pm, gm, e.actor, dt, is_creature(e));
             form_settle(c, base, e.actor, asked);
             if (e.is_player && guest::ok(e.actor + L::kPlayerLook, 0x110))
                 guest::call(c, base + L::kLookApply, e.actor + L::kPlayerLook);

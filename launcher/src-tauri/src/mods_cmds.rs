@@ -123,7 +123,7 @@ pub async fn mods_auto_update(app: AppHandle) -> Result<Vec<Updated>, String> {
     let dir = match idle_game_dir(&app) {
         Ok(dir) => dir,
         Err(why) => {
-            eprintln!("mods: update by itself skipped: {why}");
+            diagnostic!("mods: update by itself skipped: {why}");
             return Ok(Vec::new());
         }
     };
@@ -142,16 +142,16 @@ pub async fn mods_keep_locked(app: AppHandle) -> Result<Vec<Step>, String> {
     let dir = match idle_game_dir(&app) {
         Ok(dir) => dir,
         Err(why) => {
-            eprintln!("mods: keeping the locked mod skipped: {why}");
+            diagnostic!("mods: keeping the locked mod skipped: {why}");
             return Ok(Vec::new());
         }
     };
     off_thread(move || {
         if let Err(e) = mods_lock::mirror(&dir, locks) {
-            eprintln!("mods: the locks were not written to pkp.ini: {e}");
+            diagnostic!("mods: the locks were not written to pkp.ini: {e}");
         }
         if let Err(e) = crate::mods_carried::refresh(&dir) {
-            eprintln!("mods: the launcher's own mod copies were not checked: {e}");
+            diagnostic!("mods: the launcher's own mod copies were not checked: {e}");
         }
         mods_lock::keep(&dir, locks, || mods_catalog::load(&app.mod_catalog(), &catalog_cache(&app), false))
     })

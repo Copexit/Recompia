@@ -150,6 +150,17 @@ void stop() {
     g_shown = SIZE_MAX;
 }
 
+bool name_and_sex(uint8_t member, std::string& name, uint8_t& sex) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    for (const auto& p : g_list.players) {
+        if (p.member != member || p.name.empty()) continue;
+        name = p.name;
+        sex = p.sex;
+        return true;
+    }
+    return false;
+}
+
 void on_incoming(proto::Roster msg) {
     std::string names;
     for (const proto::Roster::Player& p : msg.players) {

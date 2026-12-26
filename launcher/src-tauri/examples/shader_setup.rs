@@ -6,6 +6,9 @@
 //!   cargo run --example shader_setup -- --native <harness dll> <corpus> <out> [--gentle]
 
 // host.rs reaches the launcher's own modules, so an example carries the same set the binary declares (main.rs), by path.
+#[macro_use]
+#[path = "../src/diagnostics.rs"]
+mod diagnostics;
 #[path = "../src/child_lines.rs"]
 mod child_lines;
 #[allow(dead_code, clippy::all)]

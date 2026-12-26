@@ -64,12 +64,12 @@ pub fn load_summary(store: &RatingsStore, cache: &Path, refresh: bool) -> Option
     let got = match fetched {
         Ok((body, s)) => {
             if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(&body)) {
-                eprintln!("ratings not kept: {e}");
+                diagnostic!("ratings not kept: {e}");
             }
             Some((s, false))
         }
         Err(e) => {
-            eprintln!("ratings: {e}");
+            diagnostic!("ratings: {e}");
             let kept = std::fs::read(cache).ok().and_then(|b| parse_summary(&b).ok());
             kept.or_else(|| mem.take().map(|(s, _)| s)).map(|s| (s, true))
         }
@@ -136,7 +136,7 @@ pub fn check(store: &RatingsStore, listed: bool, key: &str, vote: i8, now: Insta
 
 /// Opens the rating issue. The token is only the Authorization header; an error names the answer, never the request.
 pub fn send(token: &str, body: &str) -> Result<(), String> {
-    eprintln!("ratings: sending {body}");
+    diagnostic!("ratings: sending {body}");
     let answer = download::agent(false)
         .post(ISSUES_URL)
         .set("Authorization", &format!("Bearer {token}"))
@@ -147,11 +147,11 @@ pub fn send(token: &str, body: &str) -> Result<(), String> {
     match answer {
         Ok(_) => Ok(()),
         Err(ureq::Error::Status(code, _)) => {
-            eprintln!("ratings: GitHub answered {code}");
+            diagnostic!("ratings: GitHub answered {code}");
             Err(format!("The rating could not be sent: GitHub answered {code}."))
         }
         Err(e) => {
-            eprintln!("ratings: {}", e.kind());
+            diagnostic!("ratings: {}", e.kind());
             Err("The rating could not be sent. Check the internet connection and try again.".into())
         }
     }

@@ -903,5 +903,34 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   host.remove();
 }
 
+// 12. A picked world keeps its own version even outside the managed library.
+{
+  const path = 'E:/Other worlds/Demo World';
+  api.pickFolder = async () => path;
+  for (const game of ['2.0.1a', '3.0.0', 'newer', null]) {
+    api.worldServerFolder = async ({ worldDir }) => ({ name: 'Demo World', path: worldDir, has_save: game !== null, game });
+    await coopStore.pickWorldFolder();
+    const selected = () => shared.allOwnWorlds(coopStore.state).find((w) => w.path === path);
+    check(selected()?.custom && selected().game === game, 'Picked folder keeps exact path and version: ' + game);
+    await coopStore.reload();
+    check(selected()?.custom && selected().game === game && !coopStore.state.worlds.some((w) => w.path === path),
+      'Reload keeps picked folder separate from library: ' + game);
+    const host = fakeDocument.createElement('div');
+    bodyEl.appendChild(host);
+    const { ctx, cleanup } = makeCtx({ subpage: 'world', params: { path } });
+    const dispose = worldMod.render(host, ctx);
+    await tick();
+    const start = host.querySelector('[data-w-act="start"]');
+    const copy = host.querySelector('[data-w-act="copy-newer"]');
+    if (game === '2.0.1a') check(copy && !start, 'Older external world offers Copy instead of Start');
+    if (game === '3.0.0') check(start && !start.disabled && !copy, 'Current external world can start');
+    if (game === 'newer') check(start?.disabled && !copy, 'Newer external world cannot start or copy');
+    if (!game) check(host.querySelector('[data-w-act="init-world"]') && !start, 'Uninitialized external folder needs setup');
+    dispose?.();
+    cleanup();
+    host.remove();
+  }
+}
+
 console.log(bad ? `WORLDS PAGE TESTS FAILED (${bad})` : 'worlds page tests passed');
 process.exit(bad ? 1 : 0);

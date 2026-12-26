@@ -218,13 +218,13 @@ pub fn load(store: &CatalogStore, cache: &Path, refresh: bool) -> Result<(Catalo
     let got = match fetched {
         Ok((body, c)) => {
             if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(&body)) {
-                eprintln!("mod list not cached: {}", e);
+                diagnostic!("mod list not cached: {}", e);
             }
-            eprintln!("mod list: {} mods read from the hub", c.mods.len());
+            diagnostic!("mod list: {} mods read from the hub", c.mods.len());
             (c, false)
         }
         Err(e) => {
-            eprintln!("mod list: {}", e);
+            diagnostic!("mod list: {}", e);
             let cached = std::fs::read(cache).ok().and_then(|b| parse(&b).ok());
             match cached.or_else(|| mem.take().map(|(c, _)| c)) {
                 Some(c) => (c, true),

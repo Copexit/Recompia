@@ -20,8 +20,8 @@ pub fn run_headless(args: &[String]) -> i32 {
     let mut a = match relay::cli::parse(args) {
         Ok(a) => a,
         Err(e) => {
-            eprintln!("{}", e);
-            eprintln!("Usage: Recompia --host {}", relay::cli::OPTIONS);
+            diagnostic!("{}", e);
+            diagnostic!("Usage: Recompia --host {}", relay::cli::OPTIONS);
             return 2;
         }
     };
@@ -35,7 +35,7 @@ pub fn run_headless(args: &[String]) -> i32 {
     let mut srv = match relay::RelayServer::start(a.addr, a.cfg, a.stats_s) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("cannot listen on {}: {}", a.addr, e);
+            diagnostic!("cannot listen on {}: {}", a.addr, e);
             return 1;
         }
     };
@@ -157,8 +157,8 @@ pub fn dispatch(args: &[String]) -> Option<i32> {
     let options = match parse_install(mode, options) {
         Ok(options) => options,
         Err(e) => {
-            eprintln!("{e}");
-            eprintln!("Usage: Recompia {}", mode.options());
+            diagnostic!("{e}");
+            diagnostic!("Usage: Recompia {}", mode.options());
             return Some(2);
         }
     };
@@ -179,7 +179,7 @@ pub fn dispatch(args: &[String]) -> Option<i32> {
         Mode::Play => match play(options) {
             Ok(code) => code,
             Err(e) => {
-                eprintln!("{e}");
+                diagnostic!("{e}");
                 1
             }
         },
@@ -211,7 +211,7 @@ pub fn select_window_profile(args: &[String]) -> Result<(), String> {
     profiles::select_named(&dir, &name)?;
     // as profile_cmds profile_select: the mods' hook plan follows the profile (the page's readiness check writes it again)
     if let Err(e) = mods::refresh_plan(&dir) {
-        eprintln!("mods plan: {e}");
+        diagnostic!("mods plan: {e}");
     }
     Ok(())
 }
@@ -292,7 +292,7 @@ fn play(options: InstallArgs) -> Result<i32, String> {
     play_run::prepare_singleplayer(&dir)?;
     // as at every window start (main.rs, #239): nothing left from an earlier Link Play session decides this one
     if let Err(e) = settings::reset_link_play(&dir) {
-        eprintln!("Link Play reset: {e}");
+        diagnostic!("Link Play reset: {e}");
     }
     let run = play_run::Run::new(&dir, &cfg, false, false)?;
     println!("{}", run.initial_status().message);

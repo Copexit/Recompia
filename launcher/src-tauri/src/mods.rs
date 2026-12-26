@@ -41,7 +41,7 @@ pub fn ensure_mods_dir(game_dir: &Path) -> Result<PathBuf, String> {
     let readme = dir.join(README_NAME);
     if !readme.exists() {
         if let Err(e) = fs::write(&readme, README) {
-            eprintln!("mods: {} not written: {}", readme.display(), e);
+            diagnostic!("mods: {} not written: {}", readme.display(), e);
         }
     }
     Ok(dir)
@@ -97,7 +97,7 @@ fn scan(game_dir: &Path) -> Core {
 /// Global configuration. Trusted-only planning holds unknown code off without modifying preferences.
 fn open(game_dir: &Path) -> Core {
     if let Err(e) = write_mappings(game_dir) {
-        eprintln!("mods: {e}");
+        diagnostic!("mods: {e}");
     }
     scan(game_dir)
 }

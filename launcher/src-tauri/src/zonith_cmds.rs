@@ -131,7 +131,7 @@ fn fetch(app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
         }
         Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
         Err(e) => {
-            eprintln!("zonith: release check failed: {e}");
+            diagnostic!("zonith: release check failed: {e}");
             Err("offline".into())
         }
     }
@@ -174,7 +174,7 @@ fn releases(app: &AppHandle, refresh: bool) -> (Vec<zonith::GhRelease>, Option<S
             if let Some(c) = &cache {
                 let _ = std::fs::create_dir_all(c.parent().unwrap());
                 if let Err(e) = crate::settings::write_atomic(c, &String::from_utf8_lossy(&body)) {
-                    eprintln!("zonith: release list not cached: {e}");
+                    diagnostic!("zonith: release list not cached: {e}");
                 }
             }
             (list, None)
@@ -213,7 +213,7 @@ fn game(app: &AppHandle) -> Option<zonith::Game> {
     let known = zonith_dir(app).ok()?.join(zonith::KNOWN_GAME_FILE);
     let g = zonith::find_game(zonith::recent_file().as_deref(), &known)?;
     if let Err(e) = zonith::remember_game(&known, &g) {
-        eprintln!("zonith: the game's folder is not remembered: {e}");
+        diagnostic!("zonith: the game's folder is not remembered: {e}");
     }
     Some(g)
 }

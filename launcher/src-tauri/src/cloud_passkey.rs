@@ -58,11 +58,11 @@ fn learned(key: &str, dir: &Path, portal: &str, answer: Result<recover::Need, St
             // a sign-in the portal knows, and that is fine, belongs to today's portal from here on (not a stranger's)
             if need == recover::Need::Nothing && device::summary(dir).is_ok_and(|s| s.portal.trim_end_matches('/') != portal) {
                 if let Err(e) = device::set_portal(dir, portal) {
-                    eprintln!("cloud account: {e}");
+                    diagnostic!("cloud account: {e}");
                 }
             }
         }
-        Err(e) => eprintln!("cloud account: could not ask the portal about the passkey: {e}"),
+        Err(e) => diagnostic!("cloud account: could not ask the portal about the passkey: {e}"),
     }
 }
 

@@ -192,14 +192,14 @@ fn take_over_shared(dir: &Path, s: &Store) -> Result<(), String> {
     // (an id that cannot be a folder name is only there while a version 1 list could not be migrated: no files for it then)
     for p in s.profiles.iter().filter(|p| store::safe_id(&p.id) && !player_settings::has_player_ini(dir, &p.id)) {
         player_settings::migrate_first_player(dir, &p.id)?;
-        eprintln!("profiles: profile {} got copies of the shared settings files' player keys.", p.id);
+        diagnostic!("profiles: profile {} got copies of the shared settings files' player keys.", p.id);
     }
     if let Some(first) = s.get(DEFAULT_ID) {
         // not a reason to stop: the mod copies them itself at its first start, for whoever plays then
         match crate::achievements::copy_global_to_player(dir, &crate::saveimport::account_key_of(&first.uid)) {
-            Ok(true) => eprintln!("profiles: the achievements so far were copied to the first profile."),
+            Ok(true) => diagnostic!("profiles: the achievements so far were copied to the first profile."),
             Ok(false) => {}
-            Err(e) => eprintln!("profiles: the achievements so far were not copied to the first profile: {e}"),
+            Err(e) => diagnostic!("profiles: the achievements so far were not copied to the first profile: {e}"),
         }
     }
     Ok(())

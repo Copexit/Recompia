@@ -995,7 +995,7 @@ void Server::on_intent(Slot& s, const uint8_t* body, size_t n) {
             NXLOG_I(kTag, "server: intent %u craft from %s (slot %d): recipe %u x%u", in.seq, s.name.c_str(), slot, in.menu[0], in.menu[1]);
             break;
         case proto::IntentType::HabitatFound:
-            return habitat_sync::found(static_cast<unsigned>(slot), in.menu[0], in.menu[1]);
+            return habitat_sync::found(static_cast<unsigned>(slot), in.menu[0], in.menu[1], in.menu[2] == 1);
     }
     actions::push(static_cast<unsigned>(slot), in);
 }

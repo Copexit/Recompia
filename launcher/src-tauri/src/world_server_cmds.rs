@@ -21,6 +21,11 @@ pub fn world_server_worlds(app: AppHandle) -> Vec<WorldFolder> {
 }
 
 #[tauri::command]
+pub fn world_server_folder(world_dir: String) -> WorldFolder {
+    world_server::world_folder(Path::new(&world_dir))
+}
+
+#[tauri::command]
 pub async fn world_server_create_from_save(
     app: AppHandle,
     state: WorldServerArg<'_>,

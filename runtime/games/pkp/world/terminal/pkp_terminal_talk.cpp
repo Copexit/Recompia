@@ -238,6 +238,14 @@ bool show_message(::Ctx* c, uint64_t base, const proto::Present& p) {
     guest::wr<uint8_t>(m + L::kMsgClosable, 1);   // the server's Close and End must be able to take it down
     const TextPlace pre = text_place(c, base);
     const unsigned can_next = up ? static_cast<unsigned>(guest::call(c, base + L::kWinCanNext, 0, m, 0, 0, 0, sp) & 1) : 0u;
+    if (up && !can_next) {
+        NXLOG_I(kTag, "talk: talk %u message %u cannot continue: style %u, window style %u saw %u; retrying in a new window",
+                p.talk, p.seq, guest::rd<uint8_t>(m + kMsgStyle),
+                pre.window ? guest::rd<uint8_t>(pre.window + kTalkWindowStyle) : 0u,
+                pre.window ? guest::rd<uint16_t>(pre.window + L::kTalkWindowSaw) : 0u);
+        close_window(c, base, 0, "the window cannot take the next text");
+        return false;
+    }
     uint64_t win_ret = 0;
     if (up) win_ret = guest::call(c, base + L::kWinNext, 0, m, 0, 0, 0, sp);
     else if (p.mode == 2) win_ret = guest::call_nf<4, 1>(c, base + L::kWinOpenTimed, {0, m, 1, 1}, {L::kWinTimedSeconds}, nullptr, sp);

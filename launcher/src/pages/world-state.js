@@ -80,6 +80,7 @@ function current() {
       },
       servers: [],
       worlds: [],
+      externalWorld: null,
       v2Saves: [],
       game: null,
       hasStarter: false,
@@ -158,14 +159,20 @@ export function isStopping(coop = current()) {
   return Boolean(coop.status?.running && (coop.stopPending || coop.status?.stopping));
 }
 
+// Keep picked folders out of the managed library used by the Saves page.
+async function externalWorldFor(worldDir, worlds) {
+  if (!worldDir || worlds.some((w) => w.path === worldDir)) return null;
+  return api.worldServerFolder({ worldDir });
+}
+
 function worldNeedsInit(worldDir, coop = current()) {
   if (!worldDir) return false;
-  const match = (coop.worlds ?? []).find((w) => w.path === worldDir);
+  const match = allOwnWorlds(coop).find((w) => w.path === worldDir);
   return Boolean(match && !match.has_save);
 }
 
 function worldFitFor(worldDir, coop = current()) {
-  const match = (coop.worlds ?? []).find((w) => w.path === worldDir);
+  const match = allOwnWorlds(coop).find((w) => w.path === worldDir);
   return worldFit(match?.game, coop.game);
 }
 
@@ -242,6 +249,7 @@ export const coopStore = {
       host,
       servers,
       worlds,
+      externalWorld: await externalWorldFor(host.world_dir, worlds).catch(() => null),
       v2Saves,
       game,
       hasStarter: Boolean(hasStarter),
@@ -273,6 +281,12 @@ export const coopStore = {
     const prevRelay = prior.relayState;
 
     let worlds = current().worlds;
+    const selected = current().host.world_dir;
+    const external = current().externalWorld;
+    if (!merged.running && external && external.path === selected && !external.has_save) {
+      const updated = await externalWorldFor(selected, worlds).catch(() => null);
+      if (updated && current().externalWorld === external) patch({ externalWorld: updated });
+    }
     if (!merged.running && worlds.some((w) => !w.has_save)) {
       const updated = await api.worldServerWorlds().catch(() => null);
       if (updated) worlds = updated;
@@ -582,7 +596,7 @@ export const coopStore = {
 
   async copyForNewerGame(worldDir) {
     const c = current();
-    const source = c.worlds.find((w) => w.path === worldDir)?.name ?? worldDir;
+    const source = allOwnWorlds(c).find((w) => w.path === worldDir)?.name ?? worldDir;
     const names = [
       t('World to copy: {name}', { name: source }),
       t('New world: {name}', { name: copyName(c.worlds, source, c.game) }),
@@ -716,7 +730,8 @@ export const coopStore = {
     try {
       await api.worldServerRestoreBackup({ worldDir, name });
       const worlds = await api.worldServerWorlds().catch(() => current().worlds);
-      patch({ worlds });
+      const externalWorld = await externalWorldFor(current().host.world_dir, worlds).catch(() => current().externalWorld);
+      patch({ worlds, externalWorld });
       await coopStore.refreshBackups(worldDir);
       toast(t('World restored'), 'ok');
       return true;
@@ -772,7 +787,8 @@ export const coopStore = {
     const picked = await api.pickFolder({ title: t('Choose a world folder'), start: c.host.world_dir || null });
     if (!picked) return null;
     const host = { ...c.host, world_dir: picked };
-    patch({ host });
+    const externalWorld = await externalWorldFor(picked, c.worlds);
+    patch({ host, externalWorld });
     coopStore.rememberLastWorld({ kind: 'own', path: picked });
     await coopStore.refreshBackups(picked);
     await coopStore.persistConfig({ host });

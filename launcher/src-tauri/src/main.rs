@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+mod diagnostics;
+
 mod backup_cmds;
 mod branding;
 mod branding_cmds;
@@ -163,7 +166,7 @@ fn main() {
     single_instance::record_startup_binary(env!("CARGO_PKG_VERSION"));
     // --profile (Steam's per-profile shortcuts) is selected before the page loads; a refusal is shown on the page
     if let Err(why) = cli::select_window_profile(&args) {
-        eprintln!("--profile: {why}");
+        diagnostic!("--profile: {why}");
         readiness::refuse_start_profile(why);
     }
     // WebKitGTK's DMA-BUF renderer leaves the window blank or kills it ("Error 71 (Protocol error)") on NVIDIA's driver
@@ -192,7 +195,7 @@ fn main() {
             branding::apply_window(app.handle(), &branding::Branding::of(&load_config(app.handle())));
             // Link Play starts from its defaults on every launcher start: nothing left from an earlier session decides the next one (#239)
             if let Err(e) = settings::reset_link_play(&game_dir(app.handle())) {
-                eprintln!("Link Play reset: {e}");
+                diagnostic!("Link Play reset: {e}");
             }
             // what the last update left: its folder, the old launcher (still exiting after a restart), a cut-off swap; then the first
             // start under the launcher's new file name
@@ -362,6 +365,7 @@ fn main() {
             pad::pad_poll,
             world_server_cmds::world_server_status,
             world_server_cmds::world_server_worlds,
+            world_server_cmds::world_server_folder,
             world_server_cmds::world_server_create_from_save,
             world_server_cmds::world_server_v2_saves,
             world_server_cmds::world_server_game,

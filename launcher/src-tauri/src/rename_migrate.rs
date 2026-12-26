@@ -30,20 +30,20 @@ pub fn on_start(app: &AppHandle, launcher: &Path) {
     }
     match steam::repoint_here() {
         Ok(Repointed::Accounts(0)) => {}
-        Ok(Repointed::Accounts(n)) => eprintln!("rename: Steam shortcuts now start {} ({n} account(s))", launcher.display()),
-        Ok(Repointed::SteamRunning) => eprintln!("rename: Steam runs, its shortcuts keep starting the old name until Update in Settings > Steam"),
-        Err(e) => eprintln!("rename: Steam shortcuts: {e}"),
+        Ok(Repointed::Accounts(n)) => diagnostic!("rename: Steam shortcuts now start {} ({n} account(s))", launcher.display()),
+        Ok(Repointed::SteamRunning) => diagnostic!("rename: Steam runs, its shortcuts keep starting the old name until Update in Settings > Steam"),
+        Err(e) => diagnostic!("rename: Steam shortcuts: {e}"),
     }
     for p in leftovers(root, Host::HERE) {
         if let Err(e) = fs::remove_file(&p) {
-            eprintln!("rename: {}: {e}", p.display());
+            diagnostic!("rename: {}: {e}", p.display());
         }
     }
     // read again: the page may have saved its own options meanwhile
     let mut cfg = load_config(app);
     cfg.renamed_in = here;
     if let Err(e) = store_config(app, &cfg) {
-        eprintln!("rename: {e}");
+        diagnostic!("rename: {e}");
     }
 }
 

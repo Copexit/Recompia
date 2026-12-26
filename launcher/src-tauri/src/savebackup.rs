@@ -530,7 +530,7 @@ impl Watch {
                     None
                 }
                 Err(e) => {
-                    eprintln!("Save backup at exit: {}", e);
+                    diagnostic!("Save backup at exit: {}", e);
                     set_last_error(&self.dir, Some(e.clone()));
                     Some(e)
                 }
@@ -566,7 +566,7 @@ fn run(dir: &Path, stop: &AtomicBool, tick: Duration, retry_wait: Duration, minu
         if last.elapsed() >= minute * s.minutes {
             last = Instant::now();
             if let Err(e) = snapshot_with(dir, KIND_AUTO, retry_wait) {
-                eprintln!("Save backup: {}", e);
+                diagnostic!("Save backup: {}", e);
                 set_last_error(dir, Some(e));
             }
         }

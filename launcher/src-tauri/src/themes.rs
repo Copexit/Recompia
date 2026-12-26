@@ -45,7 +45,7 @@ pub fn init_default() {
         let _ = DIR.set(dir.join("themes"));
         let community = dir.join("themes-community");
         if let Err(e) = crate::themes_bundled::put_in_place(&community) {
-            eprintln!("themes: the community packs are not all in place: {e}");
+            diagnostic!("themes: the community packs are not all in place: {e}");
         }
         let _ = COMMUNITY_DIR.set(community);
     }

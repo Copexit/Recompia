@@ -128,7 +128,7 @@ impl GhProduct {
             }
             Err(ureq::Error::Status(404, _)) => Err("not_public".into()),
             Err(e) => {
-                eprintln!("{}: release check failed: {e}", self.id);
+                diagnostic!("{}: release check failed: {e}", self.id);
                 Err("offline".into())
             }
         }
@@ -173,7 +173,7 @@ impl GhProduct {
                 if let Some(c) = &cache {
                     let _ = std::fs::create_dir_all(c.parent().unwrap_or(Path::new(".")));
                     if let Err(e) = crate::settings::write_atomic(c, &String::from_utf8_lossy(&body)) {
-                        eprintln!("{}: release list not cached: {e}", self.id);
+                        diagnostic!("{}: release list not cached: {e}", self.id);
                     }
                 }
                 (list, None)
@@ -206,7 +206,7 @@ impl GhProduct {
             let end = match self.run(&app, &root, &l, place) {
                 Ok(()) => Progress::end("done", None),
                 Err(e) if self.cancelled() => {
-                    eprintln!("{}: download stopped: {e}", self.id);
+                    diagnostic!("{}: download stopped: {e}", self.id);
                     Progress::end("cancelled", None)
                 }
                 Err(e) => Progress::end("error", Some(e)),
@@ -245,7 +245,7 @@ impl GhProduct {
         place(&top, &self.cancel)?;
         // the package is in place: the archive and what is left of it go
         if let Err(e) = std::fs::remove_dir_all(&dir) {
-            eprintln!("{}: {} not cleaned up: {e}", self.id, fwd(&dir));
+            diagnostic!("{}: {} not cleaned up: {e}", self.id, fwd(&dir));
         }
         Ok(())
     }

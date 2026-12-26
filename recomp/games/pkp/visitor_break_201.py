@@ -73,6 +73,11 @@ lift.once(0x14a5a0, "nx_site_midhook(c, 0x710014ae00ULL)")
 EDITED = (0x149d80, 0x14a5a0, 0x14ae00, 0x190680, 0x1936f8, 0x193b78, 0x1b4420, 0x209084, 0x229b20, 0x39dd20, 0x471900, 0x472260,
           0x476708, 0x604ac0, 0x605378, 0x606700, 0x608700, 0x74d614, 0x77d814, 0x7edd00, 0x7ee5d4, 0xa99c70, 0xa9a9f0)
 
+if lift.version == 300:
+    # The feather's Water Gun callback has only been traced in 3.0.0.
+    lift.moved.append((0x852018, 0x8521d8, 0x852018))
+    EDITED += (0x852018,)
+
 # The static terminal target supplies these functions. Never use this archive
 # for the dedicated server, solo executable, or a shared runtime DLL.
 lift.top(EDITED, """#include <nxrecomp/ctx.h>
@@ -263,12 +268,18 @@ lift.change(0x608700, "f_710039dd20(c);", "f_710039dd20(c); goto L_71006087e8;")
 for function in (0x39dd20, 0x190680):
     lift.enter(function, "\n  const bool water = pkp_in_water(c);")
 
-# Both dry and live Water Gun may enter only the
-# verified campfire callback, then continue via the original no-object path.
+# Only admit callbacks whose activation goes through the visitor sender below.
 call = "x30 = 0x710039e194ULL;"
 lift.change(0x39dd20, call, "if (water && !pkp_probe_water(c)) goto L_710039e79c;\n  " + call)
 callback = "uint64_t t = x8; x30 = 0x710039e234ULL;"
-lift.change(0x39dd20, callback, "if (water && x8 != 0x71007ee5d4ULL) goto L_710039e79c; " + callback)
+other = "x8 != 0x71007ee5d4ULL"
+if lift.version == 300:
+    other += " && x8 != 0x7100852018ULL"
+    # The feather checks its own anchor and flames, then asks for the same activation change as a campfire.
+    # A visitor skips both host-only effects after the request and returns through the normal success path.
+    lift.after(0x852018, "x30 = 0x7100852190ULL;", " if (pkp_probe_water(c)) goto water_sent;")
+    lift.after(0x852018, "x30 = 0x71008521d8ULL;", "\nwater_sent:")
+lift.change(0x39dd20, callback, "if (water && " + other + ") goto L_710039e79c; " + callback)
 # From there the worker goes on as it is: an object in the way passes the water to the ground below it, and is watered itself when that
 # ground takes none.
 

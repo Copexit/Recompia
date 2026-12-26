@@ -79,11 +79,11 @@ fn claim_once(flag: &AtomicBool) -> bool {
 pub fn reload_fresh_page(app: AppHandle, build_version: String, storage: BTreeMap<String, String>) -> Result<bool, String> {
     let rust_version = app.package_info().version.to_string();
     if !claim_once(&RELOADED_ONCE) {
-        eprintln!("page_fresh: version mismatch persisted after reload (page={build_version}, launcher={rust_version}); stopping to avoid loop");
+        diagnostic!("page_fresh: version mismatch persisted after reload (page={build_version}, launcher={rust_version}); stopping to avoid loop");
         return Ok(false);
     }
     let msg = format!("=== Stale page detected (page={build_version}, launcher={rust_version}): clearing webview cache and reloading once");
-    eprintln!("{msg}");
+    diagnostic!("{msg}");
     SetupLog::open(&game_dir(&app)).line(&msg);
 
     *PRESERVED_STORAGE.lock().unwrap_or_else(|e| e.into_inner()) = Some(storage.clone());
@@ -92,7 +92,7 @@ pub fn reload_fresh_page(app: AppHandle, build_version: String, storage: BTreeMa
         return Err("Main window not found.".into());
     };
     if let Err(e) = win.clear_all_browsing_data() {
-        eprintln!("page_fresh: clear_all_browsing_data failed (navigating with cache-bust anyway): {e}");
+        diagnostic!("page_fresh: clear_all_browsing_data failed (navigating with cache-bust anyway): {e}");
     }
     let target = versioned_index_url(&rust_version, true);
     let script = build_restore_and_reload_js(&storage, &target);
@@ -101,7 +101,7 @@ pub fn reload_fresh_page(app: AppHandle, build_version: String, storage: BTreeMa
         // rewriting localStorage and navigating.
         std::thread::sleep(Duration::from_millis(300));
         if let Err(e) = win.eval(&script) {
-            eprintln!("page_fresh: reload eval failed: {e}");
+            diagnostic!("page_fresh: reload eval failed: {e}");
         }
     });
     Ok(true)

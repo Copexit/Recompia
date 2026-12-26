@@ -129,7 +129,7 @@ impl Run {
         }
         // the in-game Mods tab shows the launcher's locks (pkp.ini [mods]); a pkp.ini that cannot be written does not stop the start
         if let Err(e) = mods_lock::mirror(dir, mods_lock::Locks::of(cfg)) {
-            eprintln!("mods: the locks were not written to pkp.ini: {e}");
+            diagnostic!("mods: the locks were not written to pkp.ini: {e}");
         }
         Ok(Self { dir: dir.to_path_buf(), exe, cfg: cfg.clone(), without_mods, safe_graphics })
     }
@@ -176,7 +176,7 @@ impl Run {
         };
         // Set up and updates write pkp.exe with no icon of ours; the game window takes the exe's icon
         if let Err(e) = branding::ensure_game_icon(&dir, &branding::Branding::of(&cfg)) {
-            eprintln!("branding: {e}");
+            diagnostic!("branding: {e}");
         }
         // Calculate after shader preparation, immediately before the process starts, so a long preparation cannot age the offset.
         let name = host::game_exe_name();
@@ -250,7 +250,7 @@ impl Run {
         let player_note = match player_session.as_ref().map(|session| session.finish(&dir, !crashed)) {
             Some(Ok(Some(note))) => format!(" {note}"),
             Some(Err(e)) => {
-                eprintln!("player session: {e}");
+                diagnostic!("player session: {e}");
                 format!(" Could not select the next player: {e}")
             }
             _ => String::new(),
@@ -374,7 +374,7 @@ fn wait_with_memory_guard(child: &mut std::process::Child, stderr: Option<&GameS
             return Ok(s);
         }
         if crate::host::memory_is_short() {
-            eprintln!("the system is out of memory: stopping the game");
+            diagnostic!("the system is out of memory: stopping the game");
             let _ = child.kill();
             return child.wait();
         }

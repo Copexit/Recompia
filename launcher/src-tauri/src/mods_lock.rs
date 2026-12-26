@@ -167,10 +167,10 @@ fn share_on(game_dir: &Path) -> Result<(), String> {
 /// for it, switches it on and sharing on. False: neither has it now (offline and nothing carried, not on the hub's list for this game) or
 /// the download failed (logged; the next launcher start tries again).
 fn install(game_dir: &Path, load: impl FnOnce() -> Result<(Catalog, bool), String>) -> Result<bool, String> {
-    let loaded = load().map_err(|e| eprintln!("mods: the mod hub's list for {MOD_ID}: {e}")).ok();
+    let loaded = load().map_err(|e| diagnostic!("mods: the mod hub's list for {MOD_ID}: {e}")).ok();
     let hub = loaded.as_ref().and_then(|(catalog, offline)| crate::mods_install::hub_entry(catalog, *offline, MOD_ID));
     if let Err(e) = crate::mods_install::install_best(game_dir, hub, MOD_ID, true) {
-        eprintln!("mods: {MOD_ID} not installed now: {e}");
+        diagnostic!("mods: {MOD_ID} not installed now: {e}");
         return Ok(false);
     }
     mods::set_enabled(game_dir, MOD_ID, true, true)?;

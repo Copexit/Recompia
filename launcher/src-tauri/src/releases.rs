@@ -351,7 +351,7 @@ fn cache_fallback(cache: &Path, prev: Option<Vec<GhRelease>>) -> Vec<GhRelease> 
 
 fn save_cache(cache: &Path, body: &[u8]) {
     if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(body)) {
-        eprintln!("release list not cached: {}", e);
+        diagnostic!("release list not cached: {}", e);
     }
 }
 
@@ -422,10 +422,10 @@ pub fn load_releases(store: &ReleaseStore, cache: &Path, version: &str, refresh:
                     save_cache(cache, &body);
                     list
                 }
-                Err(e) => { eprintln!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
+                Err(e) => { diagnostic!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
             }
         }
-        Err(e) => { eprintln!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
+        Err(e) => { diagnostic!("release check skipped: {e}"); cache_fallback(cache, mem.news.clone()) }
     };
     mem.news = Some(list.clone());
     for_channel(list, channel)
@@ -448,7 +448,7 @@ pub fn load_all_releases(store: &ReleaseStore, cache: &Path, version: &str, refr
             list
         }
         Err(e) => {
-            eprintln!("full release list skipped: {e}");
+            diagnostic!("full release list skipped: {e}");
             mem.all.clone().unwrap_or_else(|| cache_fallback(cache, mem.news.clone()))
         }
     };

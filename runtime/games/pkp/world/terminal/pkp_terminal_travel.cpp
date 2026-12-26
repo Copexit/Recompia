@@ -400,7 +400,7 @@ void on_message(proto::Travel t) {
             const bool own = t.requester != proto::kTravelByServer && t.requester == tunnel_session::member();
             NXLOG_I(kTag, "travel %u: accepted, to stage %u (%s, asked by %s)", t.id, t.stage, proto::reason_name(t.reason), own ? "this player" : "someone else");
             if (own) g_accepted = true;
-            else if (t.stage) notice::travelling(t.stage, "another player's trip");
+            else if (t.stage) notice::travelling(t.stage, t.requester);
             return;
         }
         default: NXLOG_W(kTag, "travel: a '%s' message has no use here", proto::travel_name(t.type)); return;

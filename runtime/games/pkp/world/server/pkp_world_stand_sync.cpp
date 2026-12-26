@@ -9,6 +9,7 @@
 #include "core/pkp_guest.h"
 #include "core/pkp_layout.h"
 #include "nxrt/log.h"
+#include "nxrt/qpc.h"
 #include "world/server/pkp_world_tunnel.h"
 #include "world/shared/pkp_world_residents.h"
 #include "world/shared/pkp_world_stands.h"
@@ -68,10 +69,27 @@ void game_frame(::Ctx* c, bool stage_up) {
     if (!residents::present(g_base, &creatures)) return;
     const bool first = !g_was_active;   // the area's first frame that has its creatures
     g_was_active = true;
+    // A specialty does not mean the creature is free. Observe the game's answer alongside the stands it actually opened.
+    static double next_report = 0;
+    const double now_s = qpc::seconds();
+    const bool report = L::kActorHasSpecialty && (first || now_s >= next_report);
+    const uint64_t root = report ? guest::deref(g_base + L::kSaveRoot) : 0;
+    unsigned traders = 0;
     Open now;
     for (const auto& [chara, id] : creatures) {
-        const stands::Record r = stands::read(g_base, residents::actor_by_id(g_base, id));
+        const uint64_t actor = residents::actor_by_id(g_base, id);
+        const stands::Record r = stands::read(g_base, actor);
         if (r.open) now[id] = r;
+        if (!report || !actor || chara >= L::kCharaCount) continue;
+        if (!(guest::call_n<2>(c, g_base + L::kActorHasSpecialty, {actor + L::kPlayerActorId, L::kTradeSpecialty}, guest::scratch(c, 0x400)) & 1)) continue;
+        ++traders;
+        uint8_t mode = 0;
+        const bool read = root && guest::read(root + L::kAiState + chara * L::kAiStateSize + L::kAiStateMode, mode);
+        NXLOG_I(kTag, "stand: trade specialty, creature %u actor 0x%x, AI mode %d, open %d", chara, unsigned(id), read ? int(mode) : -1, int(r.open));
+    }
+    if (report) {
+        next_report = now_s + 30.0;
+        NXLOG_I(kTag, "stand: %u of %zu residents have the trade specialty, %zu stands open", traders, creatures.size(), now.size());
     }
     std::lock_guard<std::mutex> lk(g_mu);
     if (first) {   // another area, other creatures

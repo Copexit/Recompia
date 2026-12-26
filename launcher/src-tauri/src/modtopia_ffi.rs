@@ -431,7 +431,7 @@ pub fn reload_dynamic(dir: &Path) -> Result<String, String> {
 }
 
 extern "C" fn log_line(_user: *mut c_void, _level: c_int, line: *const c_char) {
-    eprintln!("{}", text(line));
+    diagnostic!("{}", text(line));
 }
 
 fn text(p: *const c_char) -> String {

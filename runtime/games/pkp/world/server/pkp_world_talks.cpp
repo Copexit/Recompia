@@ -33,6 +33,7 @@
 #include "world/server/pkp_world_talk_window.h"
 #include "world/shared/pkp_world_players.h"
 #include "world/shared/pkp_world_residents.h"
+#include "world/shared/pkp_world_trip.h"
 
 namespace nxrt::games::pkp::world::server::talks {
 namespace {
@@ -719,6 +720,9 @@ void start(::Ctx* c, const Ask& ask, bool up) {
     if (!ctx || (!newcomer && !actor)) return refuse(slot, in, "that creature is not there");
     if (in.swap == proto::Intent::kTalkCraftInspect && !L::kCraftInspectStart)
         return refuse(slot, in, "this game version has no craft-station inspect");
+    // The doll summons Drifloon before the trip reaches the closed vote (#1270).
+    if (in.swap == proto::Intent::kTalkCraftInspect && trip::closed_island(L::kStageDreamIsland, true))
+        return refuse(slot, in, "Dream Island trips are closed");
     if (in.swap == proto::Intent::kTalkWornTake && !L::kWornTakeStart)
         return refuse(slot, in, "this game version has no worn-item take");
     if (in.swap && in.swap != proto::Intent::kTalkCraftInspect && in.swap != proto::Intent::kTalkWornTake && !L::kSwapStart)

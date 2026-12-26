@@ -352,6 +352,17 @@ pub fn has_world_save(dir: &Path) -> bool {
     false
 }
 
+/// Read the same metadata for a picked folder as for a world in the library.
+pub fn world_folder(path: &Path) -> WorldFolder {
+    WorldFolder {
+        name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+        has_save: has_world_save(path),
+        game: world_version::world_game(path).map(Game::name),
+        path: path.display().to_string(),
+        album: None,
+    }
+}
+
 /// Lists world folders under `worlds_root(game_dir)`.
 pub fn list_worlds(game_dir: &Path) -> Vec<WorldFolder> {
     let root = worlds_root(game_dir);
@@ -364,14 +375,7 @@ pub fn list_worlds(game_dir: &Path) -> Vec<WorldFolder> {
         if !path.is_dir() {
             continue;
         }
-        let name = entry.file_name().to_string_lossy().to_string();
-        list.push(WorldFolder {
-            name,
-            has_save: has_world_save(&path),
-            game: world_version::world_game(&path).map(Game::name),
-            path: path.display().to_string(),
-            album: None,
-        });
+        list.push(world_folder(&path));
     }
     list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     list
@@ -724,7 +728,7 @@ fn copy_into_new_world(game_dir: &Path, name: &str, source_dir: Option<&str>) ->
         if let Some((group, _)) = &v2 {
             // It goes into a text file as it stands, so nothing but the letters and digits it is made of.
             if group.is_empty() || !group.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
-                eprintln!("world: the co-op save {} has no usable group ID, so {} does not keep one", src.display(), dst.display());
+                diagnostic!("world: the co-op save {} has no usable group ID, so {} does not keep one", src.display(), dst.display());
                 return Ok(());
             }
             world_version::set_line(&dst, "v2_group", group).map_err(|e| format!("Cannot write server.toml in {}: {e}", dst.display()))?;
@@ -1415,21 +1419,21 @@ fn copy_world_album_to_player(world_dir: &Path, player: &JoiningProfile, client_
     let player_key = saveimport::account_key_of(&player.uid);
     let dst = player.client_save.join("account").join(player_key).join("G00").join("SCSHDAT.BIN");
     if world_album::inspect(&dst) != world_album::AlbumState::Empty {
-        eprintln!("world album: keeping existing non-empty album at {}", dst.display());
+        diagnostic!("world album: keeping existing non-empty album at {}", dst.display());
         return world_album::CopyOutcome::KeptExisting;
     }
     if let Err(e) = ensure_client_system_data(player) {
-        eprintln!("world album: failed preparing client save folder {}: {e}", player.client_save.display());
+        diagnostic!("world album: failed preparing client save folder {}: {e}", player.client_save.display());
         return world_album::CopyOutcome::Failed;
     }
     match world_album::copy_atomic(&src, &dst) {
         Ok(()) => {
             world_album::mark_copied(world_dir);
-            eprintln!("world album: copied {} to {}", src.display(), dst.display());
+            diagnostic!("world album: copied {} to {}", src.display(), dst.display());
             world_album::CopyOutcome::Copied
         }
         Err(e) => {
-            eprintln!("world album: failed copying {} to {}: {e}", src.display(), dst.display());
+            diagnostic!("world album: failed copying {} to {}: {e}", src.display(), dst.display());
             world_album::CopyOutcome::Failed
         }
     }
@@ -1565,7 +1569,8 @@ pub fn join_server(
             return Err(format!("Could not start game client: {e}"));
         }
     };
-    eprintln!(
+    // A closed stderr must not interrupt registration of the client watcher.
+    diagnostic!(
         "world client: started {} (pid {}) run {seq} profile {}, log {}",
         exe.display(),
         child.id(),
@@ -1586,7 +1591,7 @@ pub fn join_server(
             on_last_closed();
         }
         let run_secs = began.elapsed().as_secs();
-        eprintln!("world client: run {seq} (profile {running_profile_id}) ended (code {code:?}) after {run_secs} s");
+        diagnostic!("world client: run {seq} (profile {running_profile_id}) ended (code {code:?}) after {run_secs} s");
         let reason = client_end_reason(&read_tail(&log_path, CLIENT_REASON_TAIL_LINES));
         if own_server && reason == "server_stopped" || reason.is_empty() && !client_exit_is_failure(code, run_secs) {
             return;

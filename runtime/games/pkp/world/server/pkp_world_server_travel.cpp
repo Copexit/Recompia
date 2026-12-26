@@ -48,7 +48,7 @@ std::string Server::travel_ask(const trip::Move& m, proto::TravelReason reason, 
     else if (trip_.state != Trip::None) why = "another trip is under way";
     else if (stop_saving_) why = "the server is stopping";
     else if (m.filer == trip::Filer::ByStage && (!m.stage || m.stage > trip::kMaxStage)) why = "there is no such area";
-    else if (m.stage == layout::kStageCloudIsland || m.stage == layout::kStageDreamIsland || (m.stage == layout::kStageDreamOffline && dream))
+    else if (trip::closed_island(m.stage, dream))
         why = "that island cannot be visited together yet";
     else if (dream && (!dream_in || dream_in->seed == 0))
         why = "Dream Island trip has no island data";

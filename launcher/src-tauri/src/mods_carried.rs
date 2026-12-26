@@ -72,10 +72,10 @@ pub fn refresh(game_dir: &Path) -> Result<Vec<&'static str>, String> {
         }
         match c.put_in_place(game_dir, have.code) {
             Ok(()) => {
-                eprintln!("mods: {} {} replaced by the launcher's {}", c.id, have.version, c.version);
+                diagnostic!("mods: {} {} replaced by the launcher's {}", c.id, have.version, c.version);
                 done.push(c.id);
             }
-            Err(e) => eprintln!("mods: {} not replaced by the launcher's {}: {e}", c.id, c.version),
+            Err(e) => diagnostic!("mods: {} not replaced by the launcher's {}: {e}", c.id, c.version),
         }
     }
     if !done.is_empty() {

@@ -29,4 +29,19 @@ if lift.version == 300:
     lift.change(update, "  x22 = (uint32_t)(0x58ULL);\n  goto L_71002b0a0c;\n", "  goto L_71002b0ba0; /* client_creature_models_300 */\n")
     for function in (update, Only(0x2b3ca0)):
         lift.change(function, "f_7100039f44(c);", "c->x[0] = 0; /* client_creature_models_300: not a visitor */")
+
+    # #1529: the original pre-step consumes model requests and then fades. In between it runs actions and Link Play,
+    # which belong to the server. Keep just the model work on creatures (actor id kind 2). Players still run all of it.
+    lift.moved.extend([(0x28f9a4, 0x28fd28, 0), (0x2a1880, 0x2a1d78, 0)])  # labels in this version only
+    creature = "(rd16(x19 + 0x2a10ULL) >> 12) == 2"
+    # Keep the data bit and virtual readiness checks ahead of the native cleanup of the old model's handles.
+    after_load = "if (((x8 >> 7) & 1) == 0) goto L_710028faf8;"
+    ready = "x0 = c->x[0]; if ((uint32_t)x0 == 0) goto L_710028fcb0;"
+    lift.change(0x28f9a4, after_load, f"if ({creature}) goto L_710028fa20;\n  " + after_load)
+    lift.change(0x28f9a4, ready, ready + f"\n  if ({creature}) goto L_710028fca8;")
+
+    # Load would also restart the previous action. Giveback would update the mode 13 record in the game manager.
+    for function, condition, target in ((0x2a1880, 8, "L_71002a1920"), (0x2a1a80, 1, "L_71002a1cf8")):
+        branch = f"fx_cc_sub32(F, {condition})"
+        lift.change(function, f"if ({branch}) goto {target};", f"if ({creature} || {branch}) goto {target};")
 lift.save()

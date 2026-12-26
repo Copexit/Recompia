@@ -167,7 +167,7 @@ pub fn apply_window(app: &AppHandle, b: &Branding) {
         Ok(image) => {
             let _ = window.set_icon(image);
         }
-        Err(e) => eprintln!("branding: the window icon could not be read: {e}"),
+        Err(e) => diagnostic!("branding: the window icon could not be read: {e}"),
     }
 }
 
@@ -232,7 +232,7 @@ pub fn on_start(cfg: &Config) {
     let b = Branding::of(cfg);
     for result in [ensure_game_icon(&crate::paths::game_dir_of(cfg), &b), ensure_launcher_icon(&b), crate::steam::refresh_art(&b)] {
         if let Err(e) = result {
-            eprintln!("branding: {e}");
+            diagnostic!("branding: {e}");
         }
     }
 }

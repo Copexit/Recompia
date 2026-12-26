@@ -1874,6 +1874,9 @@ constexpr uint32_t kComfortEnd = kComfortOwn + kCharaCount * kComfortSize;
 constexpr uint32_t kComfortHostCopy = V300(0x1535028u, 0x1564d58u);
 inline constexpr SharedRegion kSharedRegions[] = {
     {kFriendOwn, kFriendOwn + kFriendCount * kFriendSize, "friendship (one record per creature)", true},
+#if PKP_GAME_BUILD == 300
+    {kCraftWorkOwn, kCraftWorkOwn + kCharaCount * kCraftWorkSize, "material jobs", true},
+#endif
     {0x8b860, 0x93ba0, "homes (m_Home: which habitat or house each creature lives in, P7w)"},
     {kTalkRecOwn, kTalkRecEnd, "story talks (one record per creature)", true},   // what the story lets a creature say: its bubble
     {kComfortOwn, kComfortEnd, "resident comfort (one record per creature)"},
@@ -1951,6 +1954,9 @@ struct HostCopy {
 };
 inline constexpr HostCopy kHostCopies[] = {
     {kFriendOwn, kFriendOwn + kFriendCount * kFriendSize, kFriendHostCopy, kFriendSize, "friendship"},
+#if PKP_GAME_BUILD == 300
+    {kCraftWorkOwn, kCraftWorkOwn + kCharaCount * kCraftWorkSize, kCraftWorkHostCopy, kCraftWorkSize, "material jobs"},
+#endif
     {kComfortOwn, kComfortEnd, kComfortHostCopy, kComfortSize, "resident comfort"},
     {kGeneralRequests, kGeneralRequests + kGeneralRequestCount * kGeneralRequestSize, kGeneralRequestsHostCopy, kGeneralRequestSize, "daily requests"},
     {kTalkRecOwn, kTalkRecEnd, kTalkRecHostCopy, kTalkRecSize, "story talks"},
@@ -2151,7 +2157,7 @@ constexpr uint64_t kStoryFollowers = V300(0x54a4e0, 0x4e7a40);
 constexpr uint64_t kNoticeLine = V300(0xb737c0, 0xa8fba0), kNoticeById = V300(0x9a580, 0x92520), kNoticeTextWordGot = V300(0x35fa8b8, 0x3483e98);
 constexpr uint64_t kNoticeTextWord = 8, kNoticeTextArgList = 0x10, kNoticeTextArgCount = 0x18, kNoticeTextArgRoom = 0x20, kNoticeTextArgs = 0x28;
 constexpr uint64_t kNoticeTextArgSize = 0x88, kNoticeTextArgMost = 6, kNoticeTextSize = kNoticeTextArgs + kNoticeTextArgMost * kNoticeTextArgSize;
-constexpr uint32_t kNoticeTextBankMenu = 0, kNoticeTextArgNone = 0xffffffffu, kNoticeTextArgNumber = 0;
+constexpr uint32_t kNoticeTextBankMenu = 0, kNoticeTextArgNone = 0xffffffffu, kNoticeTextArgNumber = 0, kNoticeTextArgInline = 7;
 // kNoticeTextBankMenu: "The host is going to <area>", the same for an area nobody has seen; the system lines: "You can't do that right now",
 // "Failed to save the game.", "They seem too busy to talk right now." (the talk press's own answer), "You can't break this while another
 // player is using it." (the break check's own answer, for this process's own player only).
@@ -2640,6 +2646,8 @@ constexpr uint64_t kActorPlayerPostBone = M(0x442340);      // (player + 0x28b0,
 constexpr uint64_t kActorSkelCommit = M(0x42b374);          // (actor + 0x5b8, dt): commits world render skeleton
 // (PM, dt): which bodies may ask for their movement data next. 3.0.0 has it at the end of the creature update, which the client's code
 // runs from there on (recomp/games/pkp/client_creature_models_300.py): never call it in a program without that change.
+constexpr uint64_t kActorModelDataStep = V300(0x28f9a4, 0);   // client lift keeps model requests and fade for resident puppets
+constexpr uint64_t kActorVisPending = V300(0x25d1, 0);         // actor +: load / give back
 constexpr uint64_t kActorVisBudget = V300(0x2b09a0, 0x288e80);
 constexpr uint64_t kActorVisListCount = V300(0x4ecull, 0ull), kActorVisCreated = V300(0x6880ull, 0ull);   // PM +: i32 bodies in its list, i32 bodies listed since their creation (not a waiting count)
 // Once a second 3.0.0 chooses which bodies get their data. Actor +: u8 the choice (2 = get it, 1 = give it back, 0 = done); creature +: f32
@@ -3525,6 +3533,9 @@ constexpr uint8_t kGameEventBubble = 0xf1;  // ours, the game has no such event 
 constexpr uint64_t kStandPart = V300(0x2f40, 0x2ce8), kStandChara = 0xc, kStandOpen = 0x1c, kStandCell = 0x1e, kStandTell = 0x28;
 constexpr uint64_t kTrades = V300(0x7722a8, 0x754188), kTradeSize = 0x48, kTradeCount = 8, kTradeWares = 0xa, kTradeWareSize = 4;
 constexpr uint64_t kTradeMark = V300(0x41, 0), kTradeWareSent = V300(4, 3);   // 0: this version has no such mark; bytes of a ware in the record
+// The native specialty check takes a pointer to the actor id and the specialty number.
+constexpr uint64_t kActorHasSpecialty = V300(0x2acc20, 0);
+constexpr uint32_t kTradeSpecialty = 12;
 constexpr uint64_t kStandRead = V300(0x2d44a0, 0x2aa4a0), kWaresRead = V300(0x2d8ec0, 0x2ae940), kStandStep = V300(0x2c2df8, 0x2998e4);
 constexpr uint8_t kStandChange = V300(0x1b, 0x1a), kWaresChange = 0x23;
 constexpr uint64_t kStandClass = V300(0x33d7830, 0x326aba8), kStandLeaveSlot = 0x138;
@@ -3737,6 +3748,7 @@ constexpr uint64_t kCampaignCreature = 4, kCampaignEndHour = 28, kCampaignEndMin
 constexpr uint64_t kCampaignStartDay = 35, kCampaignStartHour = 36, kCampaignStartMinute = 37, kCampaignStartMonth = 38;
 constexpr uint32_t kCampaignChara = 4;
 constexpr uint64_t kCampaignHistorySize = 6, kCampaignHistoryArea = 4;   // in kSaveCampaignHistory; byte 0 bit 0: the visitor was met
+constexpr uint64_t kCampaignSkipCenterSearch = V300(0x2bb280, 0);
 constexpr uint64_t kCampaignAreaOpen = V300(0x2fd3c0, 0), kCampaignCreatureHere = V300(0x400028, 0), kCampaignHidden = V300(0x51880, 0);
 // kCampaignSpot(0, &vec4, &f32) -> bit 0: the visitor has a spot in this area, written to the vec4 with its heading. It stays hidden without one.
 constexpr uint64_t kCampaignSpot = V300(0x3d7d58, 0);

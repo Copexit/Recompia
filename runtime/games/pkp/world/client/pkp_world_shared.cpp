@@ -50,7 +50,19 @@ void write_host_copy(uint64_t root, uint32_t at, const uint8_t* data, size_t n) 
     const uint32_t end = at + static_cast<uint32_t>(n);
     for (const L::HostCopy& h : L::kHostCopies) {   // a run can reach past either end of a copied record
         const uint32_t from = std::max(at, h.from), to = std::min(end, h.to);
-        if (from < to) write_root(root, h.copy + (from - h.from), data + (from - at), to - from);
+        if (from >= to) continue;
+        write_root(root, h.copy + (from - h.from), data + (from - at), to - from);
+        if (h.from == L::kCraftWorkOwn) {
+            static uint64_t changes = 0;
+            if (++changes <= 12 || changes % 300 == 0) {
+                const uint32_t row = (from - h.from) / h.row;
+                const uint64_t job = root + h.copy + row * h.row;
+                NXLOG_I(kTag, "shared: material job %u, recipe %u, %.2f s left, made %u of %u (change %llu)", row,
+                        unsigned(guest::rd<uint16_t>(job + L::kCraftWorkRecipe)), double(guest::rd<float>(job + L::kCraftWorkTimer)),
+                        unsigned(guest::rd<uint8_t>(job + L::kCraftWorkMade)), unsigned(guest::rd<uint8_t>(job + L::kCraftWorkCount)),
+                        static_cast<unsigned long long>(changes));
+            }
+        }
     }
 }
 

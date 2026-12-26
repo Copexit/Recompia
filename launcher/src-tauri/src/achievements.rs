@@ -68,7 +68,7 @@ fn read_list(text: &str) -> Result<List, String> {
 static LIST: LazyLock<Vec<Achievement>> = LazyLock::new(|| match read_list(include_str!("../carried/achievements.json")) {
     Ok(l) => l.list,
     Err(e) => {
-        eprintln!("achievements: {e}");
+        diagnostic!("achievements: {e}");
         Vec::new()
     }
 });
@@ -203,12 +203,12 @@ pub fn load_stats(store: &StatsStore, url: &str, cache: &Path, refresh: bool) ->
     let got = match fetched {
         Ok((body, s)) => {
             if let Err(e) = crate::settings::write_atomic(cache, &String::from_utf8_lossy(&body)) {
-                eprintln!("achievement counts not kept: {}", e);
+                diagnostic!("achievement counts not kept: {}", e);
             }
             Some((s, false))
         }
         Err(e) => {
-            eprintln!("achievement counts: {}", e);
+            diagnostic!("achievement counts: {}", e);
             let kept = std::fs::read(cache).ok().and_then(|b| parse_stats(&b).ok());
             kept.or_else(|| mem.take().map(|(s, _)| s)).map(|s| (s, true))
         }
@@ -270,13 +270,13 @@ fn picture_data(dir: &Path, url: &str, fetch: bool, down: &AtomicBool) -> String
         Ok(body) => {
             if std::fs::create_dir_all(dir).is_ok() {
                 if crate::fsutil::write_atomic(&kept, &body).is_err() {
-                    eprintln!("achievement picture {} not kept in {}", name, dir.display());
+                    diagnostic!("achievement picture {} not kept in {}", name, dir.display());
                 }
             }
             data_url(&body, mime)
         }
         Err(e) => {
-            eprintln!("achievement picture {}: {}", url, e);
+            diagnostic!("achievement picture {}: {}", url, e);
             down.store(true, Ordering::SeqCst);   // GitHub does not answer: the rest are not tried this time
             String::new()
         }

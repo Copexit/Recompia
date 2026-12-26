@@ -52,6 +52,7 @@ struct Found {
     unsigned slot = 0;
     uint16_t habitat = 0;
     uint16_t creature = 0;
+    bool created = false;
 };
 std::vector<Found> g_found;
 std::vector<items_sync::Outgoing> g_out;
@@ -114,6 +115,11 @@ void add_changes(::Ctx* c, const std::set<uint32_t>& raised, std::vector<items_s
         if (++g_changes <= 60 || g_changes % 20 == 0 || m.event == L::kGameEventTram)
             NXLOG_I(kTag, "habitats: change %llu: %s row %u, %zu bytes, to %u players", static_cast<unsigned long long>(g_changes),
                     hb::name(m.event), unsigned(m.row), m.data.size(), to);
+        if (m.event == L::kGameEventHabitat && m.parts == hb::kLive) {
+            const uint64_t root = guest::deref(g_base + L::kSaveRoot);
+            const uint64_t at = root + L::kHabitatRecords + (uint64_t{m.row} + 1) * L::kHabitatRecordSize + L::kHabitatRecordId;
+            if (root && guest::ok(at, 2)) NXLOG_I(kTag, "habitats: live row %u has type %u", unsigned(m.row), unsigned(guest::rd<uint16_t>(at)));
+        }
         if (m.event == L::kGameEventShelf)
             NXLOG_I(kTag, "shelves: row %u: item %u (0 = gone), to %u players", unsigned(m.row), unsigned(shelves::item_in(m.data)), to);
         if (m.event == L::kGameEventRoom)
@@ -166,7 +172,6 @@ void record_found(::Ctx* c, const std::vector<Found>& found) {
             const uint64_t hint_at = root + L::kHabitatHints + uint64_t{f.creature} * L::kHabitatHintSize + (f.habitat >> 3);
             const bool had_hint = root && ((guest::rd<uint8_t>(hint_at) >> (f.habitat & 7)) & 1);
             guest::call_n<1>(c, g_base + L::kDexSetters[3], {f.creature}, sp);
-            guest::call_n<1>(c, g_base + L::kHabitatSeen, {f.habitat}, sp);
             guest::call_n<1>(c, g_base + L::kHabitatFound, {f.habitat}, sp);
             guest::call_n<2>(c, g_base + L::kHintTold, {f.creature, f.habitat}, sp);
             const bool has_hint = root && ((guest::rd<uint8_t>(hint_at) >> (f.habitat & 7)) & 1);
@@ -174,10 +179,10 @@ void record_found(::Ctx* c, const std::vector<Found>& found) {
                     f.slot, had_hint ? "the world knew it" : "new to the world", int(had_hint), int(has_hint));
             continue;
         }
-        guest::call(c, g_base + L::kHabitatSeen, f.habitat);
-        guest::call(c, g_base + L::kHabitatFound, f.habitat);
-        NXLOG_I(kTag, "habitats: habitat %u discovered by slot %u: %s (record 0x%x -> 0x%x)", unsigned(f.habitat), f.slot,
-                was & 1 ? "the world knew it" : "new to the world", was, root ? unsigned(guest::rd<uint8_t>(at)) : 0u);
+        if (!(was & (f.created ? 2 : 1)))
+            guest::call(c, g_base + (f.created ? L::kHabitatSeen : L::kHabitatFound), f.habitat);
+        NXLOG_I(kTag, "habitats: habitat %u %s by slot %u (record 0x%x -> 0x%x)", unsigned(f.habitat),
+                f.created ? "created" : "discovered", f.slot, was, root ? unsigned(guest::rd<uint8_t>(at)) : 0u);
     }
 }
 
@@ -223,11 +228,11 @@ void request_snapshot(unsigned slot) {
     if (slot < g_asked.size()) g_asked[slot] = true;
 }
 
-void found(unsigned slot, uint32_t habitat, uint32_t creature) {
+void found(unsigned slot, uint32_t habitat, uint32_t creature, bool created) {
     if (!habitat || habitat > L::kHabitatMax) return;
     if (creature > L::kHintCreatureMax) creature = 0;
     std::lock_guard<std::mutex> lk(g_mu);
-    g_found.push_back({slot, static_cast<uint16_t>(habitat), static_cast<uint16_t>(creature)});
+    g_found.push_back({slot, static_cast<uint16_t>(habitat), static_cast<uint16_t>(creature), created});
 }
 
 void again(uint8_t event, uint16_t row) {

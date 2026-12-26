@@ -204,7 +204,7 @@ pub fn init_all(game_dir: &Path) {
         let Some(root) = component_root(spec) else { continue };
         let Some((dir, rec)) = active_version_dir(&root) else { continue };
         if let Err(e) = (spec.on_installed)(&dir, game_dir, &rec.tag) {
-            eprintln!("component {} ({}) activation failed: {e}", spec.id, rec.tag);
+            diagnostic!("component {} ({}) activation failed: {e}", spec.id, rec.tag);
         }
         prune_old_versions(&root, &rec.tag);
     }
@@ -218,11 +218,11 @@ pub fn update_all_async(app_version: String, game_dir: PathBuf) {
             let Some(root) = component_root(spec) else { continue };
             match fetch_latest(spec.latest_release_url, &app_version) {
                 Ok(release) => match install_if_newer(spec, &root, &game_dir, &release) {
-                    Ok(true) => eprintln!("component {}: updated in background to {}", spec.id, release.tag_name),
+                    Ok(true) => diagnostic!("component {}: updated in background to {}", spec.id, release.tag_name),
                     Ok(false) => {}
-                    Err(e) => eprintln!("component {}: background update to {} failed: {e}", spec.id, release.tag_name),
+                    Err(e) => diagnostic!("component {}: background update to {} failed: {e}", spec.id, release.tag_name),
                 },
-                Err(e) => eprintln!("component {}: {e}", spec.id),
+                Err(e) => diagnostic!("component {}: {e}", spec.id),
             }
         }
     });

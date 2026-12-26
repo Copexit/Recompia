@@ -37,7 +37,7 @@ EDITS = {
         'client_tutorial_history_201.py', 'client_map_reveal_201.py', 'client_strength_201.py', 'client_befriender_201.py',
         'client_pc_world_reads_201.py', 'client_actor_place_201.py', 'client_world_step_201.py', 'client_creature_plan_201.py',
         'client_arrival_201.py', 'client_rain_start_201.py', 'client_gate_road_201.py', 'client_daily_find_201.py',
-        'client_creature_models_300.py'],
+        'client_creature_models_300.py', 'client_event_ownership_300.py'],
 }
 GAME_DIR = 'games/pkp/'
 HOOKED = 'recompia-world'               # the program with the mods' hook points

@@ -60,7 +60,7 @@ pub fn start(app: AppHandle) {
             let mut gilrs = match Gilrs::new() {
                 Ok(g) => g,
                 Err(e) => {
-                    eprintln!("pad: no native controller input: {e}");
+                    diagnostic!("pad: no native controller input: {e}");
                     return;
                 }
             };

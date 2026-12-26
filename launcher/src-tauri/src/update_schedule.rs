@@ -482,7 +482,7 @@ pub fn run_once(app: &AppHandle, trigger: Trigger) -> UpdateCheckState {
         let notify_tag = match result {
             Ok(outcome) => g.schedule.record_outcome(outcome, now_m, now_w, jitter),
             Err(fail) => {
-                eprintln!("update_check: {} ({})", fail.message, fail.kind);
+                diagnostic!("update_check: {} ({})", fail.message, fail.kind);
                 g.schedule.record_failure(fail, now_m, now_w, manual);
                 None
             }

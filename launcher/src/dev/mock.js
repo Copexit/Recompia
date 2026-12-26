@@ -988,6 +988,7 @@ function handle(cmd, args) {
     case 'pad_poll': return { connected: false, buttons: Array(17).fill(false), axes: [0, 0, 0, 0] };
     case 'world_server_status': return structuredClone(mockWorldServer);
     case 'world_server_worlds': return structuredClone(mockWorldFolders);
+    case 'world_server_folder': return { name: args.worldDir.split(/[\\/]/).pop(), path: args.worldDir, has_save: true, game: '3.0.0' };
     case 'world_server_game': return mockCoop.state === 'none' || mockCoop.state === 'missing' ? null : '3.0.0';
     case 'world_server_copy_for_newer_game': {
       const src = mockWorldFolders.find((f) => f.path === args?.worldDir);

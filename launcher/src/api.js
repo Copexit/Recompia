@@ -174,6 +174,7 @@ export const api = {
   // World Server (co-op v3)
   worldServerStatus: (args = {}) => invoke('world_server_status', args),   // { tailLines }
   worldServerWorlds: () => invoke('world_server_worlds'),
+  worldServerFolder: (args) => invoke('world_server_folder', args),   // { worldDir }
   worldServerCreateFromSave: (args) => invoke('world_server_create_from_save', args),   // { name, sourceDir, profileId }
   worldServerV2Saves: (args = {}) => invoke('world_server_v2_saves', args),   // { dir }: null = this Recompia folder
   worldServerGame: () => invoke('world_server_game'),   // '2.0.1a' | '3.0.0' | null: the co-op programs' game version

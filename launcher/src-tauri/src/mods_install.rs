@@ -27,10 +27,10 @@ pub fn put_in_place(game_dir: &Path, entry: &Entry, trust: bool) -> Result<(), S
     let before = mods::installed(game_dir, &entry.id);
     let pin = Pinned { file: &dl.file, url: &dl.url, size: dl.size, sha256: &dl.sha256 };
     let changed = |file: &str, n: u64, got: &str| {
-        eprintln!("mods: {file} from {} is {n} bytes, SHA-256 {got}; the list says {} bytes, {}", entry.repo, dl.size, dl.sha256);
+        diagnostic!("mods: {file} from {} is {n} bytes, SHA-256 {got}; the list says {} bytes, {}", entry.repo, dl.size, dl.sha256);
         format!("{} cannot be installed: the release changed since the mod list was made. Try again later.", entry.name)
     };
-    eprintln!("mods: downloading {} {} from {}", entry.id, entry.version, dl.url);
+    diagnostic!("mods: downloading {} {} from {}", entry.id, entry.version, dl.url);
     download::fetch_worded(&download::agent(true), &pin, &dir, &AtomicBool::new(false), &mut |_| {}, &changed)?;
     drop_older(game_dir, before, &dl.file)?;
     if trust {

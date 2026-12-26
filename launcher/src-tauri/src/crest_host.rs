@@ -130,7 +130,7 @@ pub fn prepare(install: &Path, dump: &str, cancel: &AtomicBool, report: &mut dyn
             }
         }
         if asked.is_some_and(|t| t.elapsed() > CANCEL_GRACE) {
-            eprintln!("crest: prepare did not stop after cancel; ending it");
+            diagnostic!("crest: prepare did not stop after cancel; ending it");
             let _ = child.kill();
             break;
         }

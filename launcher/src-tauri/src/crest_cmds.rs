@@ -134,7 +134,7 @@ fn host_status(install: &Path, tag: &str, dump: &str, check: bool) -> Option<Res
     }
     let answer = crest_host::status(install, dump);
     if let Err(e) = &answer {
-        eprintln!("crest: --status: {e}");
+        diagnostic!("crest: --status: {e}");
     }
     *asked = Some(Asked { tag: tag.into(), dump: dump.into(), answer: answer.clone() });
     Some(answer)

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Co-op
+
+- Choose **Update co-op** in the launcher. No shader rebuild is needed.
+- Selecting an older world outside the launcher’s worlds folder now offers to copy it for the current game, leaving the original untouched.
+- Changes target stalled trading, cooking and conversations, missing residents in crowded areas, and using Water Gun on burning Rainbow Feathers.
+- Players share habitat creation records and machine job updates. Daily finds show what fit in your bag, and travel notices include the requesting player’s name where the language calls for it.
+- Inspecting a Dream Island doll warns you before summoning Drifloon while trips are closed.
+- Added logging to investigate a shop problem.
+- Fixed a crash at startup or when joining co-op if the launcher could no longer write diagnostic messages.
+
 ## 0.27.0 (build E: Echidna)
 
 **Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.

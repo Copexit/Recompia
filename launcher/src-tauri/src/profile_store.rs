@@ -151,7 +151,7 @@ fn find(dir: &Path) -> Found {
             .filter_map(|id| {
                 let r = read_record(dir, id);
                 if r.is_none() {
-                    eprintln!("profiles: {} of profile {:?} is missing or does not read; the profile is left out.", RECORD, id);
+                    diagnostic!("profiles: {} of profile {:?} is missing or does not read; the profile is left out.", RECORD, id);
                 }
                 r
             })
@@ -185,7 +185,7 @@ pub fn load(dir: &Path) -> Store {
         Found::V1(mut s) => match migrate(dir, &mut s) {
             Ok(()) => s,
             Err(e) => {
-                eprintln!("profiles: the move to one folder per profile failed ({}); profiles.json stays as it was.", e);
+                diagnostic!("profiles: the move to one folder per profile failed ({}); profiles.json stays as it was.", e);
                 s
             }
         },
@@ -200,7 +200,7 @@ fn migrate(dir: &Path, s: &mut Store) -> Result<(), String> {
         if !safe_id(&s.profiles[i].id) || s.profiles[..i].iter().any(|p| p.id == s.profiles[i].id) {
             let taken: Vec<&str> = s.profiles.iter().flat_map(|p| [p.uid.as_str(), p.net_uid.as_str()]).collect();
             let id = format!("p{}", &new_uid(&taken)?[..8]);
-            eprintln!("profiles: profile {:?} gets the id {} (its old one cannot be a folder name).", s.profiles[i].id, id);
+            diagnostic!("profiles: profile {:?} gets the id {} (its old one cannot be a folder name).", s.profiles[i].id, id);
             if s.active == s.profiles[i].id {
                 s.active = id.clone();
             }
@@ -208,7 +208,7 @@ fn migrate(dir: &Path, s: &mut Store) -> Result<(), String> {
         }
     }
     save(dir, s)?;
-    eprintln!("profiles: moved {} profile(s) to {}/<id>/{}.", s.profiles.len(), DIR, RECORD);
+    diagnostic!("profiles: moved {} profile(s) to {}/<id>/{}.", s.profiles.len(), DIR, RECORD);
     Ok(())
 }
 
@@ -230,7 +230,7 @@ fn keep_damaged(dir: &Path) -> Result<(), String> {
         .find(|p| !p.exists())
         .ok_or("Too many damaged copies of profiles.json.")?;
     fs::copy(&path, &target).map_err(|e| format!("profiles.json is damaged and could not be copied aside ({}), so nothing was changed.", e))?;
-    eprintln!("profiles.json was damaged: a copy is kept as {}.", target.display());
+    diagnostic!("profiles.json was damaged: a copy is kept as {}.", target.display());
     Ok(())
 }
 

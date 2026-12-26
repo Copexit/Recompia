@@ -302,8 +302,10 @@ static std::string own_events(uint64_t base) {
         const auto r = runners + lane * L::kRunnerSize;
         const auto now = guest::rd<uint32_t>(r + L::kRunnerNow), next = guest::rd<uint32_t>(r + L::kRunnerNext);
         if (now >= L::kRunnerIdleFrom && next >= L::kRunnerIdleFrom) continue;
-        std::snprintf(b, sizeof b, "%slane %u event %u scene %d state %u/%u, waits for the answer about its items: %u", s.empty() ? "" : "; ", lane,
-                      unsigned(guest::rd<uint16_t>(r + L::kRunnerEvent)), int(guest::rd<uint32_t>(r + L::kRunnerScene)), now, next,
+        std::snprintf(b, sizeof b, "%slane %u event %u scene %d state %u/%u, actors %llu, waits for the answer about its items: %u",
+                      s.empty() ? "" : "; ", lane, unsigned(guest::rd<uint16_t>(r + L::kRunnerEvent)),
+                      int(guest::rd<uint32_t>(r + L::kRunnerScene)), now, next,
+                      static_cast<unsigned long long>(guest::rd<uint64_t>(r + L::kRunnerActorCount)),
                       L::kRunnerAnswerWait ? unsigned(guest::rd<uint8_t>(r + L::kRunnerAnswerWait)) : 0u);
         s += b;
         const auto n = std::min(guest::rd<uint32_t>(r + L::kRunnerTrackCount), L::kRunnerTrackMax);

@@ -136,7 +136,7 @@ impl Watch {
         let options = |tls_port, plain_port| Options { device_dir: device_dir.clone(), server: server(on, &pkp), tls_port, plain_port, ca_file: None, log: log.clone() };
         // the wanted ports first; taken (another game's gateway): any free ones
         let started = recompia_cloud_gateway::start(options(want.tls_port, want.plain_port)).or_else(|first| {
-            eprintln!("cloud account: {first}; trying free ports");
+            diagnostic!("cloud account: {first}; trying free ports");
             recompia_cloud_gateway::start(options(0, 0))
         });
         match started {
@@ -145,7 +145,7 @@ impl Watch {
                 Watch { gateway: Some(g) }
             }
             Err(e) => {
-                eprintln!("cloud account: the gateway did not start: {e}");
+                diagnostic!("cloud account: the gateway did not start: {e}");
                 Watch { gateway: None }
             }
         }

@@ -147,20 +147,20 @@ void rooms_frame(::Ctx* c) {
     }
 }
 
-// The two writers of the discovery record (w0 = the habitat). The server runs both for a find; here only the find is told.
-int on_seen(::Ctx*, uint64_t, void*) { return tunnel_session::active() ? 1 : 0; }
-
-int on_found(::Ctx* c, uint64_t, void*) {
+// Creation and discovery are separate. A trace can reveal a habitat before anyone creates it.
+int on_history(::Ctx* c, uint64_t addr, void*) {
+    const bool created = addr == g_base + L::kHabitatSeen;
     if (!tunnel_session::active()) return 0;
     const uint32_t id = static_cast<uint32_t>(c->x[0] & 0xffff);
     const uint64_t root = guest::deref(g_base + L::kSaveRoot);
     if (!id || id > L::kHabitatMax || !root) return 1;
-    if (guest::rd<uint8_t>(root + L::kHabitatHistory + uint64_t{id} * L::kHabitatHistorySize) & 1) return 1;   // the world knows it
+    if (guest::rd<uint8_t>(root + L::kHabitatHistory + uint64_t{id} * L::kHabitatHistorySize) & (created ? 2 : 1)) return 1;
     proto::Intent in;
     in.type = proto::IntentType::HabitatFound;
     in.menu[0] = id;
+    in.menu[2] = created;
     input::queue_intent(in);
-    NXLOG_I(kTag, "habitats: this player discovered habitat %u: told to the server", id);
+    NXLOG_I(kTag, "habitats: this player %s habitat %u: told to the server", created ? "created" : "discovered", id);
     return 1;
 }
 
@@ -221,8 +221,8 @@ int on_hint_told(::Ctx* c, uint64_t, void*) {
 void install(HookSet& hooks, uint64_t base) {
     g_base = base;
     if (!base) return;
-    hooks.add_entry(base + L::kHabitatSeen, &on_seen);
-    hooks.add_entry(base + L::kHabitatFound, &on_found);
+    hooks.add_entry(base + L::kHabitatSeen, &on_history);
+    hooks.add_entry(base + L::kHabitatFound, &on_history);
     hooks.add_entry(base + L::kDexSetters[3], &on_dex_hint);
     hooks.add_entry(base + L::kHintTold, &on_hint_told);
     if (L::kDexLevelReward) hooks.add_entry(base + L::kDexLevelReward, &on_dex_level_reward);

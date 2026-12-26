@@ -248,7 +248,7 @@ pub fn readiness(cfg: &Config, dir: &Path) -> Probe {
     // the mods' hook plan is part of what the build is checked against: written from the mods folder as it is now
     if builds_exe {
         if let Err(e) = mods::refresh_plan(dir) {
-            eprintln!("mods plan: {e}");
+            diagnostic!("mods plan: {e}");
         }
     }
     // the base game's files now fill in an update that lacks them (#128): its shaders were never extracted, so Set up runs once more

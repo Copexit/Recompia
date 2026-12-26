@@ -377,7 +377,7 @@ enum class IntentType : uint8_t {
     Stamp = 18,     // the stamp card: menu = {StampAction, the stamps of places 0..3 as the player saw them, that of place 4, 0}
     Mark = 19,      // a "looked at" mark of the PC's lists: menu = {where in the save, the value, the bits of it that count, 0}. No answer.
                     // The unlocked flag of a tip (value 1): this player's game unlocked it
-    HabitatFound = 20,  // this player's game discovered a habitat: menu[0] = the habitat id; the world's record is the server's
+    HabitatFound = 20,  // menu[0] habitat, menu[1] trace creature or zero, menu[2] creation (1) or discovery (0)
     TreeHit = 21,   // the player's swing hit a fruit tree: cell = the tree's key, block = the game's hit kind. No answer
     StoryNotice = 22,   // this player's game cut one of the game's notices to the story: menu = {StoryNoticeKind, its values}. No answer
     DailyFind = 23,     // this player took a daily find: menu = {its row, the item it saw in it, 0, 0}. The answer is the find's own event

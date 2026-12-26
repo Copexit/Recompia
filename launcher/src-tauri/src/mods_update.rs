@@ -77,7 +77,7 @@ pub fn run(game_dir: &Path, store: &CatalogStore, cache: &Path, update_all: bool
         }
         match mods_install::put_in_place(game_dir, entry, have.code) {
             Ok(()) => done.push(Updated { name: have.name.clone(), from: have.version.clone(), to: entry.version.clone() }),
-            Err(e) => eprintln!("mods: update of {} to {} failed: {e}", entry.id, entry.version),
+            Err(e) => diagnostic!("mods: update of {} to {} failed: {e}", entry.id, entry.version),
         }
     }
     if !done.is_empty() {
