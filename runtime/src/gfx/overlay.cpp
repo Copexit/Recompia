@@ -147,7 +147,7 @@ std::unique_ptr<Overlay> Overlay::create(const Context& ctx, std::string* error)
     ii.Queue = ctx.device->queue();
     ii.DescriptorPoolSize = 16;
     ii.MinImageCount = 2;
-    ii.ImageCount = std::max(2u, ctx.renderer->image_count());
+    ii.ImageCount = std::max(2u, ctx.renderer->image_count()) * (ctx.renderer->extra_frames() ? 2u : 1u);   // a generated frame records it once more
     ii.UseDynamicRendering = true;
     ii.PipelineInfoMain = s.pipeline_info();
     ii.CheckVkResultFn = [](VkResult r) { if (r != VK_SUCCESS) NXLOG_E(kTag, "ImGui Vulkan call failed (%d)", static_cast<int>(r)); };
@@ -166,6 +166,7 @@ Overlay::~Overlay() {
     if (!impl_) return;
     if (impl_->ctx.device) impl_->ctx.device->wait_idle();
     impl_->composite.shutdown();
+    impl_->composite_again.shutdown();
     if (impl_->backend_ready) ImGui_ImplVulkan_Shutdown();
     if (impl_->imgui) impl_->free_notice_textures();
     if (impl_->imgui) impl_->free_layer_textures();
@@ -307,6 +308,7 @@ void Overlay::apply_window_pending() {
 
 void Overlay::draw(const FrameInfo& f) {
     Impl& s = *impl_;
+    s.again_ok = false;
     s.px_per_mm(f);   // logged here, not only when a layer draws: the line says the scale before any control uses it
     const bool counter_on = s.counter_show.load(std::memory_order_relaxed);
     const auto now = std::chrono::steady_clock::now();
@@ -439,12 +441,47 @@ void Overlay::draw(const FrameInfo& f) {
     } else if (!s.hdr && (!facts::kPhone || drawn)) {
         render_into(f.view, VK_ATTACHMENT_LOAD_OP_LOAD, whole);   // a phone, nothing drawn: no pass (a LOAD/STORE pass without draws changes nothing)
     }
+    s.again_ok = drawn;
     s.drawn++;
+    ImGui::SetCurrentContext(prev);
+}
+
+// A generated frame (Renderer::begin_extra) gets the same overlay as the real frame before it: its draw data is recorded once more. The
+// ImGui backend takes the next of its vertex buffers per call (ImageCount of them, doubled when frame generation is on). On an HDR swapchain
+// it goes through a composite of its own, over the whole screen.
+void Overlay::draw_again(const FrameInfo& f) {
+    Impl& s = *impl_;
+    if (!s.again_ok || f.hdr_output != s.hdr) return;
+    if (s.hdr && ((!s.composite_again.initialised() && !s.composite_again.init(*s.ctx.device)) || !s.composite_again.ensure_target(f.extent))) return;
+    std::lock_guard<std::mutex> lk(s.mu);
+    ImGuiContext* prev = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(s.imgui);
+    if (ImDrawData* dd = ImGui::GetDrawData(); dd && dd->TotalVtxCount > 0) {
+        if (s.hdr) s.composite_again.begin_overlay(f.cmd);
+        VkRenderingAttachmentInfo att = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        att.imageView = s.hdr ? s.composite_again.target_view() : f.view;
+        att.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        att.loadOp = s.hdr ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        att.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO};
+        ri.renderArea = {{0, 0}, f.extent};
+        ri.layerCount = 1;
+        ri.colorAttachmentCount = 1;
+        ri.pColorAttachments = &att;
+        vkCmdBeginRendering(f.cmd, &ri);
+        ImGui_ImplVulkan_RenderDrawData(dd, f.cmd);
+        vkCmdEndRendering(f.cmd);
+        if (s.hdr) {
+            const extras::HdrState hs = extras::hdr_state();
+            s.composite_again.composite(f.cmd, f.view, f.format, f.extent, s.ctx.renderer->output_kind(), hs.paper_white_nits, hs.peak_nits, nullptr);
+        }
+    }
     ImGui::SetCurrentContext(prev);
 }
 
 void Overlay::install_on_renderer() {
     impl_->ctx.renderer->set_overlay_hook([this](const FrameInfo& f) { draw(f); });
+    if (impl_->ctx.renderer->extra_frames()) impl_->ctx.renderer->set_overlay_again_hook([this](const FrameInfo& f) { draw_again(f); });
 }
 
 }  // namespace nxrt::gfx

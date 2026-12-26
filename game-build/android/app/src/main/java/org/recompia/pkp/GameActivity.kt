@@ -117,6 +117,26 @@ class GameActivity : SDLActivity() {
     @Suppress("unused")
     fun takeAppMessage(): Long = org.recompia.pkp.overlay.TouchOverlay.takeMessage()
 
+    /** Android's memory warnings since the runtime's last poll: the worst onTrimMemory level, [LOW_MEMORY] for onLowMemory, 0 none. */
+    private val memoryWarning = java.util.concurrent.atomic.AtomicInteger(0)
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        Log.i(Paths.TAG, "memory warning: onTrimMemory $level")
+        memoryWarning.accumulateAndGet(level) { a, b -> maxOf(a, b) }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        Log.i(Paths.TAG, "memory warning: onLowMemory")
+        memoryWarning.accumulateAndGet(LOW_MEMORY) { a, b -> maxOf(a, b) }
+    }
+
+    /** The runtime's poll for them (runtime/src/os/os_android_memory.cpp, by name over JNI): frame generation frees its images. */
+    @Suppress("unused")
+    fun takeMemoryWarning(): Int = memoryWarning.getAndSet(0)
+
     /** The runtime's start-up phases (runtime/src/os/os_app_phase.h), on the UI thread. */
     override fun onUnhandledMessage(command: Int, param: Any?): Boolean {
         if (org.recompia.pkp.overlay.TouchOverlay.onRuntimeMessage(command, param as? Int ?: 0)) return true
@@ -252,5 +272,7 @@ class GameActivity : SDLActivity() {
     private companion object {
         const val RATES_ENV = "NXRT_ANDROID_DISPLAY_RATES"
         const val HAPTICS_ENV = "NXRT_ANDROID_HAPTICS"
+        /** onLowMemory in takeMemoryWarning, above every onTrimMemory level (os_android_memory.h kLowMemory). */
+        const val LOW_MEMORY = 100
     }
 }

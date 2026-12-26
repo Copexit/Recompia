@@ -4,6 +4,14 @@
 
 ### Graphics
 - Android: the Low Latency row is hidden in Settings on phones, where it did nothing (no phone graphics chip has Reflex or Anti-Lag 2). Frames Ahead stays: it is the setting that lowers input delay on a phone, and 0 is the most responsive.
+- Added **Frame Generation (Experimental)** for powerful phones only, off by default: in Settings > Performance in the game and in the launcher's Settings. It shows an extra picture between every two frames the game draws, so about twice the frames reach the screen (30 become 60); the game itself and your input still run at the real rate. Restart the game after changing it.
+  - **Fast** moves the newest frame half a frame ahead: no added input delay, but edges can look rough while the camera turns quickly.
+  - **Smooth** builds the picture halfway between the last two frames: clean edges while panning, and the character's own movement is followed, but each frame is shown about half a frame later (on a Snapdragon 8 Gen 3 at a 30 fps limit, about 31-34 ms of input delay instead of 7-14 ms).
+  - The screen runs at twice the frame limit while it is on. Works best with a steady frame limit such as 30 or 24.
+  - When the phone gets too hot to keep the frame limit, Smooth steps down to every other frame and then pauses by itself, and comes back when there is room again. While paused only the real frames are drawn, as with it off; the screen stays at twice the frame limit.
+  - The frame rate counter shows both rates, for example `60 FPS  30 real`.
+  - It uses more graphics memory while it runs, about 275 MB (Fast) or 310 MB (Smooth) on a 2160x1856 screen. While paused it gives all but about 48 MB of that back, and it pauses by itself for a minute when Android warns that memory is running low. On a phone close to its memory limit, Android can still close the game during a heavy load such as a fast travel: turn Frame Generation off if that happens.
+  - It costs GPU time and battery, fast arms and legs and thin edges can look slightly soft or smeared, and the HUD moves at the real rate. Phones only; on PC the Frame Generation setting stays NVIDIA DLSS Frame Generation.
 
 ### Android
 - The game keeps running when you switch to another app, or when another app (such as a controller's companion app) opens over it: it now runs as a foreground service with a notification while you play, so Android no longer closes it within a second of leaving the screen.

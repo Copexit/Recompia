@@ -306,6 +306,15 @@ constexpr Row kPerformance[] = {
                      phone_upscaler_choices), nxrt::host_is_phone),
     when(live_row(number("Sharpness", "How much SGSR 2 or FSR 3 sharpens its picture; SGSR does not use it. Higher is crisper, and fine detail can shimmer more.", 0,
                          20, "%.2f", 0, 0.05, ROW_STEP(extras.upscale.sharpness, 0.0, 0.05))), nxrt::host_is_phone),
+    // [upscale] frame_generation on a phone: our frame generation (one picture between two real frames; 3x counts as 2x there), Smooth =
+    // [upscale] frame_generation_smooth (runtime/docs/CONFIG.md, Frame generation on phones)
+    when(choice("Frame Generation (Experimental)", "Only for powerful phones: it needs extra graphics memory. Adds a picture between every two frames: about twice the frames on screen. Fast adds no delay, but "
+                "edges can look rough while the camera turns. Smooth keeps edges clean, adds about half a frame of delay and steps down when the "
+                "phone runs too hot. Uses more battery. Restart to apply.",
+                {"Off", "Fast", "Smooth"}, 3,
+                [](const S& s) { return s.extras.upscale.frame_generation == 0 ? 0 : s.extras.upscale.frame_generation_smooth ? 2 : 1; },
+                [](S& s, int v) { s.extras.upscale.frame_generation = v ? 1 : 0; s.extras.upscale.frame_generation_smooth = v == 2; }, true),
+         nxrt::host_is_phone),
     // [upscale] skip_game_fxaa: Off, Auto (only under a temporal upscaler) or On (every upscaler mode); applies live
     choice("Skip Game FXAA", "Auto skips the game's own FXAA under SGSR 2, FSR 3, DLSS and DLAA, which smooth edges themselves over several "
            "frames, for a sharper picture. On skips it in every mode; without a temporal upscaler edges look more jagged. Off keeps the game's look.",

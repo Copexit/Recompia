@@ -83,6 +83,7 @@ struct ImageDesc {
     const char* name = nullptr;           // debug name
     VkFormat view_formats[4] = {};        // a MUTABLE_FORMAT image: every format its views take (VkImageFormatListCreateInfo), unset: no list
     uint32_t view_format_count = 0;
+    bool dedicated = false;               // its own device memory, not a shared allocator block: freeing it gives the memory back at once
 };
 
 struct Image {
@@ -144,6 +145,7 @@ struct DeviceFeatures {
     // VK_KHR_present_id2 + VK_KHR_present_wait2 (features presentId2, presentWait2), the same for present_timing.h where VK_KHR_present_wait is
     // missing (Android 16 offers only these). A swapchain uses them only when its surface says so (surface_caps2, Renderer: PRESENT_WAIT_2 flags).
     bool present_wait2 = false;
+    bool display_timing = false;          // VK_GOOGLE_display_timing: a present can name its earliest display time (frame generation, Smooth)
     bool surface_caps2 = false;           // VK_KHR_get_surface_capabilities2 (instance): the surface's present id 2 / present wait 2 support
     bool low_latency2 = false;            // VK_NV_low_latency2 (NVIDIA Reflex)
     bool anti_lag = false;                // VK_AMD_anti_lag (AMD Anti-Lag 2)
@@ -183,6 +185,10 @@ public:
     // A second queue on a compute-only family, made only for [gfx] gpu_keepalive (extras/gpu_keepalive.h); null otherwise. One thread
     // (the keep-alive's) uses it, so it has no mutex.
     VkQueue aux_compute_queue() const { return aux_queue_; }
+    // The second queue of the main family, made only for our own frame generation (extras/framegen.h); null otherwise (generated frames
+    // then go on queue()). Hold frame_queue_mutex while calling vkQueueSubmit / vkQueuePresentKHR on it.
+    VkQueue frame_queue() const { return frame_queue_; }
+    std::mutex& frame_queue_mutex() { return frame_queue_mutex_; }
     uint32_t aux_compute_family() const { return aux_family_; }
     VmaAllocator allocator() const { return vma_; }
     VkSurfaceKHR surface() const { return surface_; }              // null when headless
@@ -236,6 +242,7 @@ public:
     VkResult create_buffer(VkDeviceSize size, VkBufferUsageFlags usage, MemoryUse use, Buffer* out, const char* name = nullptr);
     void destroy_buffer(Buffer& b);
     VkMemoryPropertyFlags memory_flags(const Buffer& b) const;   // the property flags of the memory the buffer got (0: none)
+    VkDeviceSize memory_size(const Image& img) const;            // the bytes of memory the image holds (0: none)
     void flush_buffer(const Buffer& b);         // after the CPU wrote an Upload buffer (non-coherent memory)
     void invalidate_buffer(const Buffer& b);    // before the CPU reads a Readback buffer the GPU wrote
 
@@ -266,6 +273,8 @@ private:
     VkQueue queue_ = VK_NULL_HANDLE;
     uint32_t queue_family_ = 0;
     VkQueue aux_queue_ = VK_NULL_HANDLE;
+    VkQueue frame_queue_ = VK_NULL_HANDLE;
+    std::mutex frame_queue_mutex_;
     uint32_t aux_family_ = UINT32_MAX;
     uint32_t timestamp_valid_bits_ = 0;
     std::mutex queue_mutex_;
@@ -357,10 +366,38 @@ public:
     // Runs the overlay hook, finishes and submits the command buffer (GPU timestamp 1), saves a requested screenshot and
     // presents.
     void end_frame(SubmitPrefix* prefix = nullptr);
+    // Frame generation: a command buffer of this frame that end_frame submits on its own, after the prefix and
+    // before the frame's command buffer, signalling FramePacer::early_timeline (no swapchain image wait): record there what the
+    // generated frame reads (framegen::picture()), so it no longer waits for the output pass and overlay. Begun on the first call of the
+    // frame. VK_NULL_HANDLE: not in a frame, or no frame generation: record into FrameInfo::cmd.
+    VkCommandBuffer early_cmd();
 
     // Called from end_frame, after the caller's drawing, with the image still in COLOR_ATTACHMENT_OPTIMAL: record draws that
     // go on top (the ImGui overlay) with a dynamic-rendering pass that loads the image.
     void set_overlay_hook(std::function<void(const FrameInfo&)> hook);
+    // Draws the overlay of this frame again, onto a generated frame (end_frame calls it after the overlay hook).
+    void set_overlay_again_hook(std::function<void(const FrameInfo&)> hook);
+
+    // Our frame generation (extras/framegen.h). Between begin_frame and end_frame: an image of its own (the pacer copies it into a swapchain
+    // image later), with its command buffer begun and the image in COLOR_ATTACHMENT_OPTIMAL; out->cmd records the generated picture. False: none free now, or
+    // frame generation is off. end_frame finishes it (the overlay drawn again, then the present layout) and, after this frame's present, the
+    // pacer submits it on Device::frame_queue and presents it (Fast: halfway to the next real frame; Smooth: before this frame); the
+    // next real present waits for that.
+    bool begin_extra(FrameInfo* out);
+    bool extra_frames() const;   // frame generation is on: two more swapchain images and the pacer
+    void drain_extras();         // every begun generated frame shown and done on the GPU: before images its commands read are freed
+    // Render thread. The pacer's GPU guard paused frame generation: the caller records none of its per-frame work and calls
+    // note_paused_frame instead of begin_extra, so the guard keeps judging the real frames (interval, GPU busy) and can step back up.
+    bool extras_paused() const;
+    void note_paused_frame();
+    // While paused (by the guard or by frame generation itself), every paused frame: frees the pacer's generated frame pictures whose
+    // last generated frame is done (polled, never waits); begin_extra makes them again
+    void release_extras();
+    // the generated frame begun in the real frame of FrameInfo::frame_number value - 1 is done on the GPU (true without frame generation)
+    bool extra_done(uint64_t value) const;
+    // the real frame of FrameInfo::frame_number value - 1 is done on the GPU, with everything submitted before it on its queue (false
+    // without frame generation's pacer: its timeline tells it)
+    bool frame_done(uint64_t value) const;
 
     // Present mode. The request is remembered; the mode in use is the closest the surface supports (Mailbox -> Immediate ->
     // Fifo, Immediate -> Mailbox -> Fifo, FifoRelaxed -> Fifo). Recreates the swapchain when the mode differs from the request in use
