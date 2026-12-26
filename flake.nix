@@ -18,27 +18,9 @@
         .${pkgs.stdenv.hostPlatform.system}
           or (throw "Unsupported system for dotnet RID: ${pkgs.stdenv.hostPlatform.system}");
 
-      # The launcher has its own repository; launcher.pin names the commit (tools/scripts/fetch-launcher.sh does the same elsewhere).
-      launcherRepo = builtins.fetchGit {
-        url = "https://github.com/Dittobyte/launcher";
-        ref = "main";
-        rev = lib.fileContents ./launcher.pin;
-      };
-      launcherSrc = "${launcherRepo}/launcher";
-      # Parts of launcher/ next to the files of this repository they are built with, as in a checkout.
-      withLauncher = parts: here:
-        pkgs.runCommand "source" { } ''
-          mkdir -p $out/launcher
-          cp -r --no-preserve=mode ${lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions here; }}/. $out/
-          for p in ${lib.concatStringsSep " " parts}; do
-            mkdir -p "$out/launcher/$(dirname "$p")"
-            cp -r ${launcherSrc}/$p "$out/launcher/$p"
-          done
-        '';
-
       version =
         let
-          conf = builtins.fromJSON (builtins.readFile "${launcherSrc}/src-tauri/tauri.conf.json");
+          conf = builtins.fromJSON (builtins.readFile ./launcher/src-tauri/tauri.conf.json);
         in
         conf.version;
 
@@ -89,8 +71,8 @@
         src = pokohexSrc;
         dotnet-sdk = pkgs.dotnet-sdk_10;
         dotnet-runtime = pkgs.dotnet-runtime_10;
-        nugetDeps = "${launcherSrc}/pokohex/deps.json";
-        patches = [ "${launcherSrc}/pokohex/launcher.patch" ];
+        nugetDeps = ./launcher/pokohex/deps.json;
+        patches = [ ./launcher/pokohex/launcher.patch ];
         projectFile = "PokoHex.Web/PokoHex.Web.csproj";
         executables = [];
         preConfigureNuGet = ''
@@ -135,8 +117,8 @@
         src = pokohexSrc;
         dotnet-sdk = pkgs.dotnet-sdk_10;
         dotnet-runtime = pkgs.dotnet-runtime_10;
-        nugetDeps = "${launcherSrc}/pokohex/deps.json";
-        patches = [ "${launcherSrc}/pokohex/launcher.patch" ];
+        nugetDeps = ./launcher/pokohex/deps.json;
+        patches = [ ./launcher/pokohex/launcher.patch ];
         projectFile = "PokoHex.Extract/PokoHex.Extract.csproj";
         executables = [];
         preConfigureNuGet = ''
@@ -179,11 +161,20 @@
       recompia-frontend = pkgs.buildNpmPackage {
         pname = "recompia-frontend";
         inherit version;
-        src = withLauncher
-          [ "package.json" "package-lock.json" "index.html" "vite.config.js" "src" "scripts" ]
-          [ ./runtime/docs ];
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./launcher/package.json
+            ./launcher/package-lock.json
+            ./launcher/index.html
+            ./launcher/vite.config.js
+            ./launcher/src
+            ./launcher/scripts
+            ./runtime/docs
+          ];
+        };
         sourceRoot = "source/launcher";
-        npmDepsHash = "sha256-o3VQXwDJbhFdRGHvhBjZVIcEPCGHtw+12PiA2KP+qG4=";
+        npmDepsHash = "sha256-QuFiy6pzrtYYYaGFfYPXmGB3pGaQGznoorOj+kFiAdU=";
         preBuild = ''
           mkdir -p public/pokohex
           cp -r ${pokohex-web}/wwwroot/* public/pokohex/
@@ -199,17 +190,22 @@
       recompia-launcher = pkgs.rustPlatform.buildRustPackage {
         pname = "recompia-launcher";
         inherit version;
-        src = withLauncher
-          [ "src-tauri" "relay" "cloud-gateway" "examples/theme-example" ]
-          [
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./launcher/src-tauri
+            ./launcher/relay
+            ./launcher/cloud-gateway
+            ./launcher/examples/theme-example
             ./runtime/third_party/modtopia
             ./runtime/docs/controls_schema.json
             ./runtime/docs/pkp_ini_schema.json
             ./docs/command-line.md
           ];
+        };
         cargoRoot = "launcher/src-tauri";
         buildAndTestSubdir = "launcher/src-tauri";
-        cargoLock.lockFile = "${launcherSrc}/src-tauri/Cargo.lock";
+        cargoLock.lockFile = ./launcher/src-tauri/Cargo.lock;
         cargoBuildFlags = [ "--features" "tauri/custom-protocol" ];
 
         nativeBuildInputs = with pkgs; [
@@ -509,7 +505,7 @@
         extraInstallCommands = ''
           mkdir -p "$out/share/applications" "$out/share/icons/hicolor/128x128/apps"
           cp "${desktopItem}/share/applications/recompia.desktop" "$out/share/applications/"
-          cp "${launcherSrc}/src-tauri/icons/128x128.png" "$out/share/icons/hicolor/128x128/apps/recompia.png"
+          cp "${./launcher/src-tauri/icons/128x128.png}" "$out/share/icons/hicolor/128x128/apps/recompia.png"
         '';
 
         meta = with lib; {

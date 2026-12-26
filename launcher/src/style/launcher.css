@@ -1,0 +1,387 @@
+/* Launcher settings page (General, Account, Steam, About) and Sign in sub-view. */
+/* Uses only Marquee tokens from tokens.css. */
+
+.ls-layout[hidden],
+#ls-sub-host[hidden] {
+  display: none;
+}
+
+.ls-layout {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 0 36px;
+  padding-top: 8px;
+}
+
+.ls-nav {
+  padding-top: 10px;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  position: sticky;
+  top: 0;
+  height: max-content;
+}
+
+.ls-nav button {
+  padding: 8px 12px;
+  min-height: var(--target-min);
+  font-weight: 600;
+  color: var(--dim);
+  text-align: start;
+  white-space: nowrap;
+  transition: color 0.14s, background-color 0.14s;
+}
+
+.ls-nav button:hover:not([aria-current="true"]) {
+  color: var(--ink);
+  background: var(--hover-subtle);
+}
+
+.ls-nav button[aria-current="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.ls-panel {
+  min-width: 0;
+}
+
+.ls-panel section {
+  padding: 10px 0 8px;
+}
+
+.ls-panel section + section {
+  margin-top: 12px;
+}
+
+.ls-panel section section {
+  margin-top: 20px;
+}
+
+.ls-panel h2 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.ls-panel h3 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.ls-lead {
+  color: var(--dim);
+  max-width: 64ch;
+  margin-bottom: 12px;
+}
+
+.ls-note {
+  font-size: 13px;
+  color: var(--dim);
+  max-width: 66ch;
+  padding: 6px 0 2px;
+}
+
+.ls-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 8px;
+  background: var(--hover);
+  color: var(--ink);
+  margin-inline-start: 8px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Account status box */
+.ls-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 16px 18px;
+  margin: 10px 0 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.ls-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: var(--text-body);
+}
+
+.ls-card-head svg {
+  color: var(--ok);
+}
+
+.ls-card-head.warn svg {
+  color: var(--acc);
+}
+
+.ls-card p {
+  color: var(--dim);
+  max-width: 64ch;
+}
+
+.ls-card .acts {
+  margin-top: 4px;
+}
+
+/* Inline controls inside rows */
+.ls-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ls-inline-field {
+  width: min(240px, 100%);
+}
+
+.ls-row-value {
+  font-size: var(--text-detail);
+  color: var(--dim);
+}
+
+.ls-panel .row {
+  flex-wrap: wrap;
+}
+
+.ls-panel .row-text {
+  flex: 1 1 260px;
+}
+
+.ls-panel .row-control {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+/* Sign in sub-view (matching design/shots/all/signin-1040.png) */
+.ls-sub {
+  padding-top: 4px;
+}
+
+.ls-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-weight: 600;
+  min-height: var(--target-min);
+  margin: 6px 0 4px -8px;
+  padding: 0 8px;
+}
+
+.ls-crumb:hover {
+  color: var(--ink);
+}
+
+.ls-sub-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 2px 0 8px;
+}
+
+.ls-sub-title h2 {
+  font-size: var(--text-title);
+  font-weight: 700;
+  margin: 0;
+}
+
+.ls-sub section {
+  padding: 16px 0 6px;
+}
+
+.ls-sub section h3 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.ls-busy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-weight: 600;
+}
+
+.ls-share {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+
+.ls-share > div {
+  flex: 1 1 220px;
+}
+
+.ls-share small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 2px;
+}
+
+.ls-code {
+  display: block;
+  font-size: 26px;
+  font-weight: 700;
+  font-stretch: 85%;
+  letter-spacing: 0.04em;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.ls-phone {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+
+.ls-qr {
+  width: 172px;
+  height: 172px;
+  padding: 8px;
+  background: #fff;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.ls-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ls-steps {
+  flex: 1 1 280px;
+  display: grid;
+  gap: 8px;
+}
+
+.ls-steps ol {
+  list-style: decimal;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 5px;
+}
+
+.ls-key {
+  font-size: 13px;
+  color: var(--dim);
+  font-family: var(--font-mono);
+  user-select: text;
+}
+
+.ls-url {
+  font-size: 13px;
+  color: var(--dim);
+  margin-top: 6px;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+/* About expandable panels (What changed & Picture credits) */
+.ls-panel-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+  margin: 8px 0 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.ls-panel-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ls-panel-box-head h3 {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 700;
+}
+
+.ls-md {
+  display: grid;
+  gap: 8px;
+  font-size: var(--text-body);
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.ls-md h3,
+.ls-md h4 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.ls-md ul {
+  list-style: disc;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.ls-md p {
+  color: var(--dim);
+}
+
+.ls-md code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  background: var(--bar);
+  padding: 1px 5px;
+}
+
+.ls-md a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.ls-legal {
+  font-size: 13px;
+  color: var(--dim);
+  max-width: 68ch;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* Narrow windows */
+@media (max-width: 760px) {
+  .ls-layout {
+    grid-template-columns: 1fr;
+    gap: 10px 0;
+  }
+
+  .ls-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 6px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+  }
+}

@@ -1,19 +1,6 @@
 # Changelog
 
-## 0.27.0 (build E: Echidna)
-
-**Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
-
-**On Experimental with a launcher from before 0.27:** it does not offer updates there. Switch **Update channel** back to **Stable**, close and open the launcher twice, then press **Update**. If Windows says "Access is denied", nothing is lost: close and open the launcher twice and press **Update** again.
-
-**Co-op is still in beta:** things can go wrong, and a co-op world can lose progress. Your single-player saves are not changed: co-op worlds are kept apart, and a world made from a save uses a copy.
-
-**Co-op:** everybody in a co-op world needs 0.27.0, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
-
-### Highlights
-- **A completely new launcher** for Recompia, Zonith and Crest, in one window.
-- **Updates appear while the launcher is open**, not only when it starts.
-- **Frame Generation (Experimental)** for powerful phones, off by default.
+## Unreleased
 
 ### Co-op
 
@@ -25,8 +12,25 @@
 - Added logging to investigate a shop problem.
 - Fixed a crash at startup or when joining co-op if the launcher could no longer write diagnostic messages.
 
+### Android
+- Frame Generation now also frees its extra graphics memory when Android itself warns that memory is low.
+- Photos taken with the in-game camera now also go into the phone's gallery (Pictures/Recompia), at the screen's full resolution and shape and without the HUD. For the shot the 3D picture is drawn at the highest resolution the phone's settings allow. The game's own album keeps its photo as before. On by default, no permission needed; **Save photos to the gallery** in the launcher's Settings turns it off.
+- The launcher shows these photos: a stack of the newest prints on Home (a new one drops onto it when you come back from the game), a Photos page by day, and a full-screen viewer with zoom, share, delete, **Set as wallpaper** and **Use as app background**. Everything also works with a controller.
+
+## 0.27.0 (build E: Echidna)
+
+**Update:** press **Update** in the launcher (on Android, install the new APK). The launcher closes and opens again by itself as the new launcher. If you come from 0.26.5 or later, that is all. If you come from an older version, the setup step described under 0.26.5 below also applies. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
+
+**On Experimental with a launcher from before 0.27:** it does not offer updates there. Switch **Update channel** back to **Stable**, close and open the launcher twice, then press **Update**. If Windows says "Access is denied", nothing is lost: close and open the launcher twice and press **Update** again.
+
+**Co-op:** everybody in a co-op world needs 0.27.0, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
+
+### Highlights
+- **A completely new launcher** for Recompia, Zonith and Crest, in one window.
+- **Updates appear while the launcher is open**, not only when it starts.
+- **Frame Generation (Experimental)** for powerful phones, off by default.
+
 ### Known issues
-- The Pokémon Center counter can still be empty in co-op. We’re tracking this in #1531.
 - Colour themes, theme packs, the background picker and hiding the sidebar are gone. Each game has its own pictures instead.
 
 ### Launcher
@@ -67,9 +71,6 @@
   - It costs GPU time and battery, fast arms and legs and thin edges can look slightly soft or smeared, and the HUD moves at the real rate. Phones only; on PC the Frame Generation setting stays NVIDIA DLSS Frame Generation.
 
 ### Android
-- Frame Generation now also frees its extra graphics memory when Android itself warns that memory is low.
-- Photos taken with the in-game camera now also go into the phone's gallery (Pictures/Recompia), at the screen's full resolution and shape and without the HUD. For the shot the 3D picture is drawn at the highest resolution the phone's settings allow. The game's own album keeps its photo as before. On by default, no permission needed; **Save photos to the gallery** in the launcher's Settings turns it off.
-- The launcher shows these photos: a stack of the newest prints on Home (a new one drops onto it when you come back from the game), a Photos page by day, and a full-screen viewer with zoom, share, delete, **Set as wallpaper** and **Use as app background**. Everything also works with a controller.
 - The game keeps running when you switch to another app, or when another app (such as a controller's companion app) opens over it: it now runs as a foreground service with a notification while you play, so Android no longer closes it within a second of leaving the screen.
 
 ## 0.26.7 (build D: Drake Hotfix a7)

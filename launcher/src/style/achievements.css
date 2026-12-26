@@ -1,0 +1,202 @@
+/* Recompia Achievements sub-page (Marquee square visual language). */
+
+.ach-page {
+  display: grid;
+  gap: 16px;
+  padding-top: 14px;
+}
+
+.ach-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ach-summary {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 8px;
+}
+
+.ach-count {
+  font-size: var(--text-section);
+  font-weight: 700;
+}
+
+.ach-summary .bar {
+  max-width: 420px;
+}
+
+.ach-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.ach-totals strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ach-mod {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+
+.ach-mod p {
+  overflow-wrap: anywhere;
+  max-width: 68ch;
+}
+
+.ach-mod .acts {
+  margin-top: 4px;
+}
+
+.ach-section {
+  padding: 8px 0 4px !important;
+}
+
+.ach-section h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0 32px;
+}
+
+.ach-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  align-items: start;
+}
+
+.ach-pic {
+  width: 44px;
+  height: 44px;
+  background: var(--soft);
+  color: var(--dim);
+  display: grid;
+  place-items: center;
+  grid-row: 1 / 3;
+  flex: none;
+  overflow: hidden;
+}
+
+.ach-item.got .ach-pic {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.ach-pic img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  background: var(--surface);
+}
+
+.ach-item:not(.got) .ach-pic img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.ach-pic svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ach-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ach-status {
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.ach-item.got .ach-status {
+  color: var(--ink);
+}
+
+.ach-item.got .ach-status svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ok);
+}
+
+.ach-desc {
+  grid-column: 2 / 4;
+  font-size: 13px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.ach-rare .ach-item {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.ach-rare .ach-desc {
+  grid-column: 2;
+}
+
+.ach-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0;
+  color: var(--dim);
+}
+
+.ach-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+
+.ach-foot-note {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ach-foot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ach-licence {
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 12px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+}

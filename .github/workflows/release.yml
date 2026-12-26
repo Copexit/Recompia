@@ -67,7 +67,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Version
         id: v
@@ -426,7 +425,6 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -503,7 +501,6 @@ jobs:
       VERSION: ${{ needs.windows-payload.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Runtime from windows-runtime
         uses: actions/download-artifact@v4
@@ -717,7 +714,6 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -819,7 +815,6 @@ jobs:
       VERSION: ${{ needs.linux-payload.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - uses: actions/setup-python@v5
         with:
@@ -1059,7 +1054,6 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -1161,7 +1155,6 @@ jobs:
       VERSION: ${{ needs.linux-arm64-payload.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - uses: actions/setup-python@v5
         with:
@@ -1270,7 +1263,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -1395,7 +1387,6 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -1452,7 +1443,6 @@ jobs:
       VERSION: ${{ needs.macos-payload.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Payload (built on Linux)
         uses: actions/download-artifact@v4
@@ -1682,7 +1672,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: cargo-about
         run: cargo install cargo-about --locked --version 0.9.3 --features cli
@@ -1714,7 +1703,6 @@ jobs:
       LIBUSB_SOURCE: ${{ needs.release.outputs.libusb_source }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Source archives
         run: |

@@ -11,7 +11,7 @@ on:
       - 'runtime/**'
       - 'recomp/**'
       - 'game-build/**'
-      - 'launcher.pin'
+      - 'launcher/**'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
 
@@ -28,7 +28,6 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Packages
         run: |

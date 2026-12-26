@@ -1,5 +1,4 @@
-# Checks the launcher (Dittobyte/launcher at the commit in launcher.pin) with this repository's runtime, on every pull request and push
-# to main that touches launcher.pin, the runtime's generated settings schemas (the
+# Checks the launcher on every pull request and push to main that touches launcher/, the runtime's generated settings schemas (the
 # Settings page reads them) or this workflow: the front end (npm ci + build, the Settings page against the schemas), cargo check
 # (Linux and x86_64-pc-windows-gnu), cargo clippy (warnings shown, not fatal) and cargo test (Linux). The release workflow builds
 # the same code only on tags and manual runs; this catches breakage in the pull request instead.
@@ -9,17 +8,13 @@ name: Launcher checks
 on:
   pull_request:
     paths:
-      - 'launcher.pin'
-      - 'tools/scripts/fetch-launcher.sh'
-      - '.github/actions/launcher/**'
+      - 'launcher/**'
       - 'runtime/docs/*_schema.json'
       - '.github/workflows/launcher-checks.yml'
   push:
     branches: [main]
     paths:
-      - 'launcher.pin'
-      - 'tools/scripts/fetch-launcher.sh'
-      - '.github/actions/launcher/**'
+      - 'launcher/**'
       - 'runtime/docs/*_schema.json'
       - '.github/workflows/launcher-checks.yml'
 
@@ -32,7 +27,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/launcher
 
       - name: Packages
         run: |
