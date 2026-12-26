@@ -138,13 +138,13 @@ class GameActivity : SDLActivity() {
     fun takeMemoryWarning(): Int = memoryWarning.getAndSet(0)
 
     /** The runtime's photo for the gallery (runtime/src/os/os_android_photo.cpp, by name over JNI, on a worker thread): RGBA rows in the
-     *  runtime's own memory, valid until this returns. False: not kept, and the player was told. */
+     *  runtime's own memory, valid until this returns; [details]: PhotoDetails' JSON. False: not kept, and the player was told. */
     @Suppress("unused")
-    fun savePhoto(rgba: java.nio.ByteBuffer, width: Int, height: Int, takenMs: Long): Boolean = try {
+    fun savePhoto(rgba: java.nio.ByteBuffer, width: Int, height: Int, takenMs: Long, details: ByteArray): Boolean = try {
         val picture = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
         try {
             picture.copyPixelsFromBuffer(rgba)
-            PhotoStore.publish(this, picture, takenMs)
+            PhotoStore.publish(this, picture, takenMs, String(details, Charsets.UTF_8))
         } finally { picture.recycle() }
         true
     } catch (e: Throwable) {   // also OutOfMemoryError: the game goes on without the photo

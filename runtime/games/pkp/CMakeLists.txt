@@ -132,6 +132,7 @@ if(TARGET nxrt_gfx)
         "${_pkp}/core/pkp_settings.cpp"
         "${_pkp}/core/pkp_view_offset.cpp"
         # render
+        "${_pkp}/render/pkp_photo_details.cpp"
         "${_pkp}/render/pkp_photo_shot.cpp"
         "${_pkp}/render/pkp_render_size.cpp"
         "${_pkp}/render/pkp_dynres.cpp"
@@ -476,6 +477,7 @@ if(TARGET nxrt_gfx)
         "${_pkp}/core/pkp_mods.cpp"
         # port display/render/input features
         "${_pkp}/render/pkp_render_info.cpp"
+        "${_pkp}/render/pkp_photo_details.cpp"
         "${_pkp}/render/pkp_photo_shot.cpp"
         "${_pkp}/render/pkp_render_size.cpp"
         "${_pkp}/render/pkp_dynres.cpp"

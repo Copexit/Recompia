@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "nxrt/platform_facts.h"
 #include "nxrt/screenshot.h"
 #include "nxrt/ui_layer.h"
+#include "render/pkp_photo_details.h"
 
 namespace nxrt::games::pkp::photo_shot {
 namespace {
@@ -59,17 +61,17 @@ bool shutter(uint64_t base) {
     return kind <= 1 && play_photo_live();
 }
 
-void take(uint32_t shot) {
+void take(uint32_t shot, photo_details::Shot&& details) {
     const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     screenshot::Photo p;
     auto good = std::make_shared<std::atomic<bool>>(false);
     p.taken = [shot, good] { good->store(finish(shot)); };   // false: given up before, the frame may show the 2D again
-    p.picture = [now, good](std::vector<uint8_t>&& px, uint32_t w, uint32_t h) {
+    p.picture = [now, good, details = std::move(details)](std::vector<uint8_t>&& px, uint32_t w, uint32_t h) {
         if (px.empty() || !good->load()) {
             NXLOG_W(kTag, "photo not kept: %s", px.empty() ? "the frame could not be read back" : "the shot was given up");
             return;
         }
-        const bool kept = os::photo::save(px.data(), w, h, now);
+        const bool kept = os::photo::save(px.data(), w, h, now, photo_details::json(details));
         NXLOG_I(kTag, "photo %ux%u %s", w, h, kept ? "in the gallery" : "not kept by the app");
     };
     if (screenshot::photo(std::move(p))) return;
@@ -81,13 +83,13 @@ void take(uint32_t shot) {
 
 bool active() { return g_shot.load(std::memory_order_relaxed) != 0; }
 
-void frame(uint64_t base) {
+void frame(::Ctx* c, uint64_t base) {
     if constexpr (!facts::kPhone) return;
     const bool pressed = shutter(base);
     if (const uint32_t shot = g_shot.load(); shot) {
         if (pressed) NXLOG_I(kTag, "shutter during a shot: this photo is only in the game's album");
         ++g_age;
-        if (g_age == kFrames) take(shot);
+        if (g_age == kFrames) take(shot, photo_details::read(c, base));
         else if (g_age > kGiveUp && finish(shot)) NXLOG_W(kTag, "photo not kept: no frame was shown for it");
         return;
     }

@@ -49,9 +49,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -63,6 +66,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.recompia.pkp.Photo
+import org.recompia.pkp.PhotoFilter
+import org.recompia.pkp.PhotoSearch
 import org.recompia.pkp.PhotoStore
 import org.recompia.pkp.R
 
@@ -75,16 +80,36 @@ fun PhotosScreen(onBack: () -> Unit) {
     var last by rememberSaveable { mutableStateOf<Long?>(null) }     // the photo last looked at: the viewer's, then where the gamepad's focus goes back to
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var words by rememberSaveable { mutableStateOf("") }
+    var who by rememberSaveable { mutableStateOf<String?>(null) }
+    var where by rememberSaveable { mutableStateOf<String?>(null) }
+    var weather by rememberSaveable { mutableStateOf<Int?>(null) }
+    val filter = PhotoFilter(words, who, where, weather)
+    val setFilter = { f: PhotoFilter ->
+        if (f != filter) scope.launch { grid.scrollToItem(0) }
+        words = f.words; who = f.who; where = f.where; weather = f.weather
+    }
     ArtBackground(sharp = false) {
         if (photos == null) return@ArtBackground
+        val all = photos
+        val details = rememberDetails(all)
+        val search = remember(all, details) {
+            val taken = all.associate { it.id to it.takenMs }
+            PhotoSearch(all.map { it.id }, details.orEmpty()) { id, d -> listOfNotNull(photoTime(ctx, taken.getValue(id)), weatherName(ctx, d?.weather)) }
+        }
+        if (details == null && !filter.empty) return@ArtBackground   // back in a restored search: what it finds is not known yet
+        val photos = remember(search, filter) { if (filter.empty) all else search.find(filter).toHashSet().let { found -> all.filter { it.id in found } } }
         val some = remember { arrayOf(photos) }   // the last list with photos in it: what the viewer shows while it fades after the last one is deleted
         if (photos.isNotEmpty()) some[0] = photos
         LaunchedEffect(photos.isEmpty()) { if (photos.isEmpty()) open = false }
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             AnimatedContent(open && photos.isNotEmpty(), label = "photo",
                 transitionSpec = { fadeIn() togetherWith fadeOut() }) { shown ->
-                if (!shown) PhotoGrid(photos, grid, last, onBack, this@SharedTransitionLayout, this) { last = it.id; open = true }
-                else PhotoViewer(some[0], last ?: 0, this@SharedTransitionLayout, this, onShown = { last = it }) { at ->
+                if (!shown) PhotoGrid(photos, grid, last, onBack, this@SharedTransitionLayout, this, all.size, if (details.isNullOrEmpty()) null else ({ wide, m ->
+                    PhotoFinder(search, filter, wide, m, setFilter)
+                }), { setFilter(PhotoFilter()) }) { last = it.id; open = true }
+                else PhotoViewer(some[0], last ?: 0, this@SharedTransitionLayout, this, details, search, onShown = { last = it }, onFind = { setFilter(it); open = false }) { at ->
                     // the tile it goes back into has to be on screen
                     last = at
                     val index = gridIndex(photos, at)
@@ -122,24 +147,37 @@ private fun gridIndex(photos: List<Photo>, id: Long): Int {
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PhotoGrid(photos: List<Photo>, state: LazyGridState, focus: Long?, onBack: () -> Unit, shared: SharedTransitionScope,
-                      visible: AnimatedVisibilityScope, onOpen: (Photo) -> Unit) {
+                      visible: AnimatedVisibilityScope, all: Int, finder: (@Composable (Boolean, Modifier) -> Unit)?, onClear: () -> Unit, onOpen: (Photo) -> Unit) {
     val ctx = LocalContext.current
     val days = remember(photos) { days(photos) }
-    val first = photos.firstOrNull { it.id == focus } ?: photos.firstOrNull()   // the gamepad starts here; the photo last seen may be gone
+    // the gamepad starts here; the photo last seen may be gone. Only as the page opens: later the focus is where the player searches
+    val first = remember { photos.firstOrNull { it.id == focus } ?: photos.firstOrNull() }
+    val start = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos {}; runCatching { start.requestFocus() } }
     val tile: @Composable (Photo, Modifier, Int, RoundedCornerShape) -> Unit = { p, m, size, shape ->
         with(shared) {
             PhotoImage(p, m.sharedElement(rememberSharedContentState(p.id), visible).clip(shape).focusRing(shape)
-                .then(if (p.id == first?.id) Modifier.initialFocus() else Modifier)
+                .then(if (p.id == first?.id) Modifier.focusRequester(start) else Modifier)
                 .clickable(role = Role.Button) { onOpen(p) }, size, stringResource(R.string.ui_photo_taken, photoTime(ctx, p.takenMs)))
         }
     }
+    val inRow = finder != null && LocalConfiguration.current.screenWidthDp >= 800   // the search beside the title: a phone on its side has little height
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(onClick = onBack, modifier = Modifier.size(56.dp).focusRing(CircleShape)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ui_back), tint = Rc.text)
             }
-            Heading(stringResource(R.string.ui_photos), Modifier.weight(1f))
-            if (photos.isNotEmpty()) Text("${photos.size}", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium, color = Rc.text2)
+            Heading(stringResource(R.string.ui_photos), if (inRow) Modifier.padding(end = 12.dp) else Modifier.weight(1f))
+            if (inRow) finder?.invoke(true, Modifier.weight(1f))
+            if (all > 0) Text(if (photos.size == all) "$all" else "${photos.size} / $all", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium, color = Rc.text2)
+        }
+        if (!inRow) finder?.invoke(false, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        if (photos.isEmpty() && all > 0) {
+            Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                Body(stringResource(R.string.ui_photo_none_found))
+                RcButton(stringResource(R.string.ui_photo_show_all), onClear)
+            }
+            return@Column
         }
         if (photos.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {

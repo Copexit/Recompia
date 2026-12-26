@@ -10,10 +10,11 @@
 
 namespace nxrt::os::photo {
 
-// The activity's savePhoto(ByteBuffer, int, int, long)Z. The buffer is the caller's memory: the activity copies it before it returns.
+// The activity's savePhoto(ByteBuffer, int, int, long, byte[])Z (bytes: NewStringUTF takes no plain UTF-8). The buffer is the
+// caller's memory: the activity copies it before it returns.
 // Every JNI call is checked for a pending exception before the next one (CheckJNI aborts otherwise); the local frame frees the references
 // on this native thread.
-bool save(const uint8_t* rgba, uint32_t width, uint32_t height, int64_t taken_ms) {
+bool save(const uint8_t* rgba, uint32_t width, uint32_t height, int64_t taken_ms, std::string_view details) {
     auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     if (!env || env->PushLocalFrame(8) != 0) { if (env) env->ExceptionClear(); return false; }
     bool kept = false;
@@ -21,11 +22,14 @@ bool save(const uint8_t* rgba, uint32_t width, uint32_t height, int64_t taken_ms
     do {
         auto* act = static_cast<jobject>(SDL_GetAndroidActivity());
         if (!ok() || !act) break;
-        const jmethodID put = env->GetMethodID(env->GetObjectClass(act), "savePhoto", "(Ljava/nio/ByteBuffer;IIJ)Z");
+        const jmethodID put = env->GetMethodID(env->GetObjectClass(act), "savePhoto", "(Ljava/nio/ByteBuffer;IIJ[B)Z");
         if (!ok() || !put) break;
         jobject buf = env->NewDirectByteBuffer(const_cast<uint8_t*>(rgba), static_cast<jlong>(width) * height * 4);
         if (!ok() || !buf) break;
-        const jboolean r = env->CallBooleanMethod(act, put, buf, static_cast<jint>(width), static_cast<jint>(height), static_cast<jlong>(taken_ms));
+        jbyteArray text = env->NewByteArray(static_cast<jsize>(details.size()));
+        if (!ok() || !text) break;
+        env->SetByteArrayRegion(text, 0, static_cast<jsize>(details.size()), reinterpret_cast<const jbyte*>(details.data()));
+        const jboolean r = env->CallBooleanMethod(act, put, buf, static_cast<jint>(width), static_cast<jint>(height), static_cast<jlong>(taken_ms), text);
         kept = ok() && r;
     } while (false);
     env->PopLocalFrame(nullptr);

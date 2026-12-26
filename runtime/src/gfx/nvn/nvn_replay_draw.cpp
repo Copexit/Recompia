@@ -8,6 +8,7 @@
 #include "nxrt/game_render.h"
 #include "nxrt/host_device.h"
 #include "nxrt/platform_facts.h"
+#include "nxrt/scene_depth.h"
 
 namespace nxrt::nvn::be::gpu {
 namespace replay {
@@ -545,6 +546,7 @@ static bool begin_draw(int mode, bool indexed, int index_type, VkPrimitiveTopolo
     if (!pl) return false;
     if (pl->c0_graphics && g_sets.draw_base_instance != g_sets.bank_base_instance) g_cmd.dirty |= kUniform;   // c[0] + 0x644 changed: new sets
     if (extras::temporal_camera_wanted()) temporal_gbuffer_note();
+    if (scene_depth::wanted()) scene_depth_note();
     // Most draws of a pass bind new uniform buffers and nothing else (the next object of the same material). Their textures, targets and
     // pools are those of the draw before, so nothing has to be prepared or resolved again. Whatever else can change what a binding
     // resolves to moves the epoch (passes, targets, copies, GPU writes, submissions) or g_bind_gen (pool entries, images). Texture data

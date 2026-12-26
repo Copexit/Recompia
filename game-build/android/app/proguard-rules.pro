@@ -14,4 +14,4 @@
 # zstd-jni's native code reads its Java classes' fields and methods by name (build/Nup.kt decodes .nup files with it).
 -keep class com.github.luben.zstd.** { *; }
 # The runtime hands over a photo by method name (JNI, runtime/src/os/os_android_photo.cpp): no Kotlin caller.
--keepclassmembers class org.recompia.pkp.GameActivity { boolean savePhoto(java.nio.ByteBuffer, int, int, long); }
+-keepclassmembers class org.recompia.pkp.GameActivity { boolean savePhoto(java.nio.ByteBuffer, int, int, long, byte[]); }

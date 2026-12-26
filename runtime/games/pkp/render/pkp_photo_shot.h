@@ -4,9 +4,11 @@
 #pragma once
 #include <cstdint>
 
+struct Ctx;
+
 namespace nxrt::games::pkp::photo_shot {
 
-void frame(uint64_t base);   // the game thread, once a frame, before the scene's size is picked
-bool active();               // a shot is being drawn: the scene takes the highest resolution its targets allow
+void frame(::Ctx* c, uint64_t base);   // the game thread, once a frame, before the scene's size is picked
+bool active();                         // a shot is being drawn: the scene takes the highest resolution its targets allow
 
 }  // namespace nxrt::games::pkp::photo_shot

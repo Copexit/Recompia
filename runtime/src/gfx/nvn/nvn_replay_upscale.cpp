@@ -11,7 +11,10 @@
 #include "nxrt/game_render.h"
 #include "nxrt/gfx_tuning.h"
 #include "nxrt/platform_facts.h"
+#include "nxrt/scene_depth.h"
 
+#include <bit>
+#include <cstring>
 #include <utility>
 
 namespace nxrt::nvn::be::gpu {
@@ -464,7 +467,79 @@ static void smaa_scene_for_draw(const ProgLayout& pl, VkExtent3D te, extras::AaM
     }
 }
 
+// The scene's depth for whoever asked (nxrt/scene_depth.h): the target the frame's G-buffer draws write, copied each time a run of them
+// ends. Glass and water come after the last run and write depth too: at the tone map a window would hide what is seen through it.
+static struct {
+    Ref<Texture> depth;          // written by the G-buffer draws since the last copy
+    gfx::Buffer buf;             // the last copy
+    VkExtent2D part{};
+    bool d32 = false, minus_w = false;
+} g_asked;
+
+static void scene_depth_copy() {
+    const Ref<Texture> depth = std::exchange(g_asked.depth, {});
+    if (!tex_gpu(depth.get())) return;
+    const VkFormat format = tex_vk_format(depth.get());
+    const bool d32 = format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D32_SFLOAT_S8_UINT;
+    if (!d32 && format != VK_FORMAT_D24_UNORM_S8_UINT && format != VK_FORMAT_X8_D24_UNORM_PACK32) return;
+    const VkExtent3D full = tex_image_extent(depth.get(), 0);
+    VkExtent2D part{full.width, full.height}, unused{};
+    scene_part(part, part, &part, &unused, depth.get());
+    if (g_asked.buf && (part.width != g_asked.part.width || part.height != g_asked.part.height))
+        F->defer([old = std::exchange(g_asked.buf, {})]() mutable { device().destroy_buffer(old); });
+    if (!g_asked.buf && device().create_buffer(VkDeviceSize{part.width} * part.height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, gfx::MemoryUse::Readback, &g_asked.buf, "scene depth") != VK_SUCCESS) return;
+    g_asked.part = part;
+    g_asked.d32 = d32;
+    g_asked.minus_w = S.depth_mode == NVN_DEPTH_MODE_NEAR_IS_MINUS_W;
+    end_pass_full_barrier();
+    const VkImageLayout old = tex_layout(depth.get());
+    tex_transition(depth.get(), *F, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    VkBufferImageCopy r = {};
+    r.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    r.imageExtent = {part.width, part.height, 1};
+    vkCmdCopyImageToBuffer(F->cb, tex_image(depth.get()), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g_asked.buf.buffer, 1, &r);
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    vkCmdPipelineBarrier(F->cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
+    tex_transition(depth.get(), *F, old);
+}
+
+void scene_depth_note() {
+    if (S.ncolor == 0 || !g_tsr.colors || !S.depth_tex) return;
+    if (S.ncolor >= g_tsr.colors) g_asked.depth = S.depth_tex;
+    else if (g_asked.depth) scene_depth_copy();
+}
+
+void scene_depth_shutdown() {
+    if (g_asked.buf) device().destroy_buffer(g_asked.buf);
+    g_asked = {};
+}
+
+// The tone map: the frame's G-buffer is complete, the last copy is the answer.
+static void scene_depth_answer() {
+    if (g_asked.depth) scene_depth_copy();
+    if (!g_asked.buf) return;   // no 3D in this frame: the next one answers
+    F->defer([asked = scene_depth::take(), buf = std::exchange(g_asked.buf, {}), part = g_asked.part, d32 = g_asked.d32, minus_w = g_asked.minus_w]() mutable {
+        if (asked) {
+            device().invalidate_buffer(buf);
+            asked->z.resize(size_t{part.width} * part.height);
+            for (size_t i = 0; i < asked->z.size(); ++i) {
+                uint32_t v;
+                std::memcpy(&v, static_cast<const uint8_t*>(buf.mapped) + i * 4, 4);
+                const float d = d32 ? std::bit_cast<float>(v) : static_cast<float>(v & 0xffffff) / 16777215.0f;
+                asked->z[i] = minus_w ? d * 2.0f - 1.0f : d;
+            }
+            asked->width = part.width;
+            asked->height = part.height;
+            asked->ready.store(true, std::memory_order_release);
+        }
+        device().destroy_buffer(buf);
+    });
+}
+
 void tonemap_for_draw(const ProgLayout& pl) {
+    if (scene_depth::wanted()) scene_depth_answer();
     g_su.clear();
     g_su.stretch_armed = true;                                            // the frame's scene stretch comes after its tone map
     g_su.chain = nullptr;

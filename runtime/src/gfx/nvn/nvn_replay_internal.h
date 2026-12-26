@@ -831,6 +831,8 @@ void support_for_draw(const ProgLayout& pl, bool compute);
 // uniforms_only: the sets without uniform buffers are still bound and stay. False when a set could not be made.
 bool bind_sets(const ProgLayout& pl, VkPipelineBindPoint bp, bool uniforms_only = false);
 void temporal_gbuffer_note();
+void scene_depth_note();   // a draw while the scene's depth is asked for (nxrt/scene_depth.h)
+void scene_depth_shutdown();
 void tonemap_for_draw(const ProgLayout& pl);
 void scene_stretch_for_draw(const ProgLayout& pl);
 void scene_sharpen_for_draw(const ProgLayout& pl);   // [gfx] scene_sharpen at the game's draw into the window texture (SceneStretch::into_window)

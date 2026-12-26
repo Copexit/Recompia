@@ -9,12 +9,15 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
+import androidx.core.content.FileProvider
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /** A photo taken with the game's camera, as the phone's gallery keeps it. */
 data class Photo(val uri: Uri, val id: Long, val takenMs: Long, val width: Int, val height: Int)
@@ -40,8 +43,8 @@ object PhotoStore {
     fun <T> byDay(photos: List<T>, zone: ZoneId = ZoneId.systemDefault(), taken: (T) -> Long): List<Pair<LocalDate, List<T>>> =
         photos.sortedByDescending(taken).groupBy { Instant.ofEpochMilli(taken(it)).atZone(zone).toLocalDate() }.toList()
 
-    /** Writes [picture] as a JPEG. Other apps see it only once it is complete (IS_PENDING); a failure leaves nothing and throws. */
-    fun publish(ctx: Context, picture: Bitmap, takenMs: Long): Uri {
+    /** Writes [picture] as a JPEG with its [details] (PhotoDetails) in it. Other apps see it only once it is complete (IS_PENDING); a failure leaves nothing and throws. */
+    fun publish(ctx: Context, picture: Bitmap, takenMs: Long, details: String = ""): Uri {
         val cr = ctx.contentResolver
         val uri = cr.insert(collection, ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName(takenMs))
@@ -65,10 +68,11 @@ object PhotoStore {
                         setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, stamp("SSS", takenMs, zone))
                         setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, stamp("xxx", takenMs, zone))
                         setAttribute(ExifInterface.TAG_SOFTWARE, "Recompia")
+                        if (details.isNotEmpty()) setAttribute(ExifInterface.TAG_USER_COMMENT, PhotoDetails.ascii(details))
                         saveAttributes()
                     }
                 }
-            }.onFailure { Log.w(Paths.TAG, "photo: no date in the file", it) }
+            }.onFailure { Log.w(Paths.TAG, "photo: no date or details in the file", it) }
             if (cr.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) != 1)
                 throw IOException("the picture could not be finished")
             return uri
@@ -93,5 +97,37 @@ object PhotoStore {
                 }.sortedByDescending { it.takenMs }
             }
         }.onFailure { Log.w(Paths.TAG, "photos: the gallery could not be read", it) }.getOrNull().orEmpty()
+    }
+
+    /** The details read so far, by photo; NONE for a photo without. A file never changes once it is in the gallery. */
+    private val known = ConcurrentHashMap<Long, PhotoDetails>()
+    private val NONE = PhotoDetails()
+
+    /** The photos' details when all were read before, else null; quick. */
+    fun knownDetails(photos: List<Photo>): Map<Long, PhotoDetails>? = if (photos.all { known.containsKey(it.id) }) read(photos) else null
+    private fun read(photos: List<Photo>): Map<Long, PhotoDetails> =
+        buildMap { for (p in photos) known[p.id]?.let { if (it !== NONE) put(p.id, it) } }
+
+    /** All of them. Opens each new photo's file: not for the UI thread. */
+    fun details(ctx: Context, photos: List<Photo>): Map<Long, PhotoDetails> {
+        for (p in photos) if (!known.containsKey(p.id)) runCatching {
+            ctx.contentResolver.openFileDescriptor(p.uri, "r")!!.use { fd ->
+                known[p.id] = ExifInterface(fd.fileDescriptor).getAttribute(ExifInterface.TAG_USER_COMMENT)?.let(PhotoDetails::parse) ?: NONE
+            }
+        }.onFailure { Log.w(Paths.TAG, "photo: details not read", it) }
+        return read(photos)
+    }
+
+    /** A copy of [photo] to give away: without the details, which hold the player's name. */
+    fun copyToShare(ctx: Context, photo: Photo): Uri {
+        val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+        dir.listFiles()?.forEach { if (it.lastModified() < System.currentTimeMillis() - 3_600_000) it.delete() }   // another app may still read a newer one
+        // under its name only once the details are gone: an app that got this photo before may be reading that file
+        val part = File.createTempFile("photo", ".part", dir)
+        ctx.contentResolver.openInputStream(photo.uri)!!.use { from -> part.outputStream().use { from.copyTo(it) } }
+        ExifInterface(part).apply { setAttribute(ExifInterface.TAG_USER_COMMENT, null); saveAttributes() }
+        val file = File(dir, fileName(photo.takenMs))
+        if (!part.renameTo(file)) throw IOException("could not name ${file.name}")
+        return FileProvider.getUriForFile(ctx, ctx.packageName + ".share", file)
     }
 }

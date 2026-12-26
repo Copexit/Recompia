@@ -62,6 +62,15 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- A photo's copy without its details, for the app the player shares it with (PhotoStore.copyToShare) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- The game (SDL). Own process: SDL's statics and the runtime's address reservation start fresh each launch.
              Not exported: only the app's own Home starts the game. Test builds (src/debug manifest) export it for adb runs. -->
         <activity

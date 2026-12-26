@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +38,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
@@ -105,8 +107,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.recompia.pkp.Paths
 import org.recompia.pkp.Photo
+import org.recompia.pkp.PhotoDetails
+import org.recompia.pkp.PhotoFilter
+import org.recompia.pkp.PhotoSearch
+import org.recompia.pkp.PhotoStore
 import org.recompia.pkp.R
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -135,14 +140,14 @@ private fun fitted(p: Photo, box: IntSize): Pair<Float, Float> {
 }
 
 /**
- * The photos full screen, from [start]: swipe to turn, pinch or double tap to zoom, drag down to put the photo back, tap to hide the
- * buttons. On a gamepad the D-pad and L / R turn, down goes to the buttons, B goes back. [onShown] gets each photo turned to,
- * [onClose] the last one. [photos] is never empty.
+ * The photos full screen, from [start]: swipe to turn, pinch or double tap to zoom, drag down to put the photo back and up for its
+ * details, tap to hide the buttons. On a gamepad the D-pad and L / R turn, down goes to the buttons, B goes back. [onShown] gets each photo turned to,
+ * [onClose] the last one, [onFind] what the player wants to see all photos of. [photos] is never empty.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PhotoViewer(photos: List<Photo>, start: Long, shared: SharedTransitionScope, visible: AnimatedVisibilityScope,
-                onShown: (Long) -> Unit, onClose: (Long) -> Unit) {
+                details: Map<Long, PhotoDetails>?, search: PhotoSearch, onShown: (Long) -> Unit, onFind: (PhotoFilter) -> Unit, onClose: (Long) -> Unit) {
     val ctx = LocalContext.current
     val act = activity()
     val scope = rememberCoroutineScope()
@@ -151,8 +156,9 @@ fun PhotoViewer(photos: List<Photo>, start: Long, shared: SharedTransitionScope,
     val pager = remember { PagerState(photos.indexOfFirst { it.id == start }.coerceAtLeast(0)) { now.size } }
     var chrome by remember { mutableStateOf(true) }
     var asking by remember { mutableStateOf(false) }
+    var telling by remember { mutableStateOf(false) }
     var drag by remember { mutableFloatStateOf(0f) }
-    val away = (abs(drag) / 900f).coerceIn(0f, 1f)
+    val away = (drag / 900f).coerceIn(0f, 1f)
     val photo = photos[pager.currentPage.coerceIn(photos.indices)]
     // the shown photo stays the shown one when the list changes under it (a new photo, one deleted elsewhere)
     var shownId by remember { mutableStateOf(start) }
@@ -202,7 +208,10 @@ fun PhotoViewer(photos: List<Photo>, start: Long, shared: SharedTransitionScope,
             if (pager.settledPage != page) LaunchedEffect(Unit) { zoom.scale = 1f; zoom.offset = Offset.Zero }
             ZoomablePhoto(p, zoom, if (page == pager.currentPage) with(shared) { Modifier.sharedElement(rememberSharedContentState(p.id), visible) } else Modifier,
                 drag, onTap = { chrome = !chrome }, onDrag = { drag += it }, onDrop = {
-                    if (abs(drag) > 260f) close() else scope.launch { animate(drag, 0f) { v, _ -> drag = v } }
+                    if (drag > 260f) close() else {
+                        if (drag < -160f) telling = true
+                        scope.launch { animate(drag, 0f) { v, _ -> drag = v } }
+                    }
                 })
         }
         AnimatedVisibility(chrome && away < 0.05f, enter = fadeIn(), exit = fadeOut()) {
@@ -210,14 +219,18 @@ fun PhotoViewer(photos: List<Photo>, start: Long, shared: SharedTransitionScope,
                 Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
                     .windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Action(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ui_back), close)
-                    Text(photoTime(ctx, photo.takenMs), Modifier.padding(horizontal = 8.dp).weight(1f), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Column(Modifier.padding(horizontal = 8.dp).weight(1f)) {
+                        Text(photoTime(ctx, photo.takenMs), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        photoPlace(ctx, details?.get(photo.id), search.where(photo.id))?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                     Text("${pager.currentPage + 1} / ${photos.size}", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelLarge, color = Color(0xCCFFFFFF))
                 }
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onPreviewKeyEvent {
                     (it.key == Key.DirectionUp).also { up -> if (up) picture.requestFocus() }
                 }.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000))))
                     .windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 24.dp, bottom = 8.dp), Arrangement.Center) {
-                    Labelled(Icons.Rounded.Share, stringResource(R.string.ui_share), Modifier.focusRequester(buttons)) { share(ctx, photo) }
+                    Labelled(Icons.Rounded.Info, stringResource(R.string.ui_photo_details), Modifier.focusRequester(buttons)) { telling = true }
+                    Labelled(Icons.Rounded.Share, stringResource(R.string.ui_share)) { scope.launch { share(ctx, photo) } }
                     Labelled(Icons.Rounded.Wallpaper, stringResource(R.string.ui_photo_wallpaper)) { wallpaper(ctx, photo) }
                     Labelled(Icons.Rounded.Image, stringResource(R.string.ui_photo_background)) {
                         LauncherPhoto.set(ctx, photo.id)
@@ -228,6 +241,7 @@ fun PhotoViewer(photos: List<Photo>, start: Long, shared: SharedTransitionScope,
             }
         }
     }
+    if (telling) PhotoSheet(photo, details?.get(photo.id), details != null, search, { telling = false; onFind(it) }) { telling = false }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false }, containerColor = Rc.solidRaised,
         title = { Text(stringResource(R.string.ui_photo_delete_title), style = MaterialTheme.typography.headlineSmall) },
@@ -255,9 +269,9 @@ private fun Action(icon: ImageVector, name: String, onClick: () -> Unit) =
 
 /** A button with its name under it: the pictures alone do not say what they do to the photo. */
 @Composable
-private fun Labelled(icon: ImageVector, name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun RowScope.Labelled(icon: ImageVector, name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Rc.radiusSm)
-    Column(modifier.width(88.dp).clip(shape).focusRing(shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
+    Column(modifier.weight(1f, fill = false).widthIn(max = 88.dp).fillMaxWidth().clip(shape).focusRing(shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
         Text(name, style = MaterialTheme.typography.labelSmall, color = Color.White, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -313,8 +327,13 @@ private fun ZoomablePhoto(p: Photo, zoom: Zoom, shared: Modifier, drag: Float, o
     }
 }
 
-private fun share(ctx: Context, p: Photo) = start(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg")
-    .putExtra(Intent.EXTRA_STREAM, p.uri).apply { clipData = android.content.ClipData.newRawUri(null, p.uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+/** What is given away is a copy without the details. */
+private suspend fun share(ctx: Context, p: Photo) {
+    val uri = withContext(Dispatchers.IO) { runCatching { PhotoStore.copyToShare(ctx, p) }.onFailure { Log.w(Paths.TAG, "photo: no copy to share", it) }.getOrNull() }
+    if (uri == null) { Toast.makeText(ctx, R.string.ui_photo_share_failed, Toast.LENGTH_LONG).show(); return }
+    start(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg")
+        .putExtra(Intent.EXTRA_STREAM, uri).apply { clipData = android.content.ClipData.newRawUri(null, uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+}
 
 /** Android's own crop and preview page for it; phones without one offer the apps that can set a picture. */
 private fun wallpaper(ctx: Context, p: Photo) = start(ctx, runCatching { WallpaperManager.getInstance(ctx).getCropAndSetWallpaperIntent(p.uri) }.getOrElse {

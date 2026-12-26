@@ -67,6 +67,7 @@
 // every hook here leaves the game alone (follow_camera answers 0).
 #include "input/pkp_aim.h"
 #include "input/pkp_aim_debug.h"
+#include "core/pkp_cells.h"
 #include "core/pkp_guest.h"
 #include "core/pkp_layout.h"
 #include "core/pkp_settings.h"
@@ -94,7 +95,6 @@ constexpr uint64_t kSwingPreview = M(0x7a6cbc);     // mid: in the swing preview
 constexpr uint64_t kSwingLive = M(0x75c4b0);        // mid: in the live hit shape after the heading load (s8 = heading, x19 = character)
 constexpr uint64_t kPitchRead = M(0x77ab38);        // mid: in the row helper after the pitch wrap (s5 = pitch, x22 = character, w21 = extremes allowed)
 using layout::kWorld;
-constexpr uint64_t kCollisionMeta = M(0x36df706);   // u16[block id]: bit 0 = solid for the tool rays
 using layout::kActionStart;
 using layout::kActionOwner;
 using layout::kAction;
@@ -237,17 +237,7 @@ bool aim_view(uint64_t ch, View& v, uint32_t* pgen = nullptr) {
 }
 
 // True when cell (x, y, z) holds a block that is solid for the tool rays.
-bool solid_cell(int x, int y, int z) {
-    if (x < 0 || x > 2047 || z < 0 || z > 2047 || y < 0 || y > 127) return false;
-    const uint64_t world = rd<uint64_t>(g.base + kWorld);
-    if (!world) return false;
-    const uint64_t map = rd<uint64_t>(world + layout::kWorldChunkMap), cells = rd<uint64_t>(world + layout::kWorldCells);
-    if (!map || !cells) return false;
-    const uint16_t chunk = rd<uint16_t>(map + static_cast<uint64_t>((x >> 5) + (z >> 5) * 64) * 2);
-    if (chunk >= layout::kChunkSlots) return false;
-    const uint16_t id = rd<uint16_t>(cells + chunk * layout::kChunkBytes +static_cast<uint64_t>((x & 31) | ((z & 31) << 5) | (y << 10)) * 3) & 0x7ff;
-    return id != 0 && (rd<uint16_t>(g.base + kCollisionMeta + 2ull * id) & 1);
-}
+bool solid_cell(int x, int y, int z) { return cells::solid(g.base, x, y, z); }
 
 int feet_row(uint64_t ch) { return static_cast<int>(std::floor((rd<float>(ch + kPosition + 4) + 0.2f) / 100.f)); }
 

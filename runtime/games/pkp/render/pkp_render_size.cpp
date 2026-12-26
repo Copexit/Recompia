@@ -153,7 +153,7 @@ std::atomic<float> g_vp_kx{1.0f}, g_vp_ky{1.0f};
 
 int hook_copy_params(::Ctx* c, uint64_t, void*) {
     State& s = st();
-    photo_shot::frame(s.base);
+    photo_shot::frame(c, s.base);
     // a phone runs its own dynamic resolution (pkp_dynres.cpp): its percent is written like a fixed one, over the game's own pick
     const bool dyn = !facts::kPhone && s.dynres.load(std::memory_order_relaxed);
     const int pct = [&] {
