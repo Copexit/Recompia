@@ -25,7 +25,7 @@
     "done": ["{install}/build/done.json", "{install}/shader_cache/spirv/results.tsv"],
     "keeps_copy": true
   },
-  "start": { "program": ["Recompia.exe", "Recompia.AppImage", "Recompia", "PokopiaLauncher.exe", "PokopiaLauncher.AppImage", "PokopiaLauncher"] },
+  "start": { "program": ["Recompia.exe", "Recompia.AppImage", "Recompia", "PokopiaLauncher.exe", "PokopiaLauncher.AppImage", "PokopiaLauncher"], "opens": "launcher" },
   "saves": ["{install}/save"],
   "folders": {
     "game": [{ "path": "{install}/nup_dump" }, { "path": "{install}" }],

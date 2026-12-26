@@ -108,6 +108,11 @@ object SettingsModel {
             Choice("skip_game_fxaa", c, "upscale", "skip_game_fxaa", R.string.ui_set_skip_fxaa, "auto", listOf(
                 Option("auto", R.string.ui_set_automatic), Option("on", R.string.ui_set_hdr_on), Option("off", R.string.ui_off)),
                 note = R.string.ui_set_skip_fxaa_note),
+            // our frame generation, Experimental and off by default (runtime pkp_options_rows "Frame Generation (Experimental)"): Off / Fast /
+            // Smooth = controls.ini [upscale] frame_generation off / 2x with frame_generation_smooth 0 / 1 (readOne / write keep the two keys)
+            Choice(FRAME_GEN, c, "upscale", "frame_generation", R.string.ui_set_framegen, "0", listOf(
+                Option("0", R.string.ui_off), Option("1", R.string.ui_set_framegen_fast), Option("2", R.string.ui_set_framegen_smooth)),
+                note = R.string.ui_set_framegen_note),
         ), note = R.string.ui_set_display_note)
         val hdr = hdrDisplayCapabilities(ctx.display)?.let { caps ->
             val reportedPeak = reportedHdrPeak(caps)
@@ -215,6 +220,7 @@ object SettingsModel {
     private fun lowMemoryProfile(pkp: Ini = Ini.load(fileOf(File.PKP))) = (pkp.get("gfx", "present_scale")?.trim()?.toIntOrNull() ?: 100) < 100
 
     const val PHONE_UPSCALER = "phone_upscaler"
+    const val FRAME_GEN = "frame_generation"
     const val RESOLUTION = "resolution"
 
     /** Current values by row id: the active player's layered file value, else the schema default. */
@@ -232,8 +238,15 @@ object SettingsModel {
 
     private fun temporalUpscaler(controls: Ini) = TEMPORAL_UPSCALERS[controls.get("upscale", "mode")?.trim()?.lowercase()]
 
+    /** The Frame generation row's value: 0 off, 1 Fast, 2 Smooth ([upscale] frame_generation off / 2x / 3x, or an old boolean). */
+    private fun frameGen(controls: Ini): String {
+        val on = controls.get("upscale", "frame_generation")?.trim()?.lowercase()?.let { it == "2x" || it == "3x" || truthy(it) } ?: false
+        return if (!on) "0" else if (truthy(controls.get("upscale", "frame_generation_smooth") ?: "0")) "2" else "1"
+    }
+
     private fun readOne(r: Row, inis: Map<File, Ini>): Pair<String, String> =
-            (if (r.id == PHONE_UPSCALER && !lowMemoryProfile(inis[File.PKP]!!)) temporalUpscaler(inis[File.CONTROLS]!!) else null)?.let { r.id to it }
+            (if (r.id == FRAME_GEN) frameGen(inis[File.CONTROLS]!!) else null)?.let { r.id to it }
+            ?: (if (r.id == PHONE_UPSCALER && !lowMemoryProfile(inis[File.PKP]!!)) temporalUpscaler(inis[File.CONTROLS]!!) else null)?.let { r.id to it }
             ?: when (r) {
                 is Toggle -> r.id to (inis[r.file]!!.get(r.section, r.key)?.let { if (truthy(it)) "1" else "0" } ?: if (r.def) "1" else "0")
                 is Choice -> {
@@ -252,6 +265,11 @@ object SettingsModel {
                 ps.writeKey(Paths.dataRoot, "controls", "upscale", "mode", mode ?: "off")
             }
             ps.writeKey(Paths.dataRoot, "pkp", "pkp", "scene_upscaler", if (value == "1") "1" else "0")
+            return
+        }
+        if (row.id == FRAME_GEN) {
+            ps.writeKey(Paths.dataRoot, "controls", "upscale", "frame_generation", if (value == "0") "off" else "2x")
+            ps.writeKey(Paths.dataRoot, "controls", "upscale", "frame_generation_smooth", if (value == "2") "1" else "0")
             return
         }
         val (file, section, key) = when (row) {
