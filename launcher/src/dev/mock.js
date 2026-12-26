@@ -227,7 +227,7 @@ function mockGriddbSearch(query) {
 }
 
 function mockGamePics(gameId) {
-  return (mockPictures.games[gameId] ??= { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' });
+  return (mockPictures.games[gameId] ??= { bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' });
 }
 
 function mockPicturesSetFile(gameId, slot, _path) {
@@ -253,7 +253,7 @@ function mockPicturesSetLayout(gameId, header, bgPos) {
 function mockPicturesReset(gameId, slot) {
   if (!slot) {
     delete mockPictures.games[gameId];
-    return { bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' };
+    return { bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' };
   }
   const gp = mockGamePics(gameId);
   gp[slot] = null;
@@ -820,6 +820,7 @@ function handle(cmd, args) {
     case 'repair_undo': mockRepair = null; return { done: ['pkp.ini restored'], backup: null };
     case 'repair_last': return mockRepair;
     case 'list_builds': return structuredClone(MOCK_BUILDS.filter((b) => (args.channel === 'experimental') === !!b.prerelease));
+    case 'set_notify_texts': return null;
     case 'install_version': {
       const b = MOCK_BUILDS.find((x) => x.tag === args.tag);
       if (!b) throw 'That build cannot be installed on this system.';

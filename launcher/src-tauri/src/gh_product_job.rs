@@ -215,8 +215,8 @@ impl GhProduct {
             let state = end.state.clone();
             self.emit(&app, end);
             match state.as_str() {
-                "done" => crate::notify::task_ended(&app, self.name, "Download finished.", elapsed, false, false),
-                "error" => crate::notify::task_ended(&app, self.name, &format!("The {} download did not finish.", self.name), elapsed, true, false),
+                "done" => crate::notify::task_ended(&app, self.name, "Download finished.", "", elapsed, false, false),
+                "error" => crate::notify::task_ended(&app, self.name, "The {name} download did not finish.", self.name, elapsed, true, false),
                 _ => {}
             }
         });

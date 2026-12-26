@@ -90,7 +90,7 @@ pub struct GamePictures {
     pub card: Option<PictureSlot>,
     pub logo: Option<PictureSlot>,
     pub icon: Option<PictureSlot>,
-    /// `"name"` (default) or `"logo"`.
+    /// `"logo"` (default) or `"name"`.
     pub header: String,
     /// `""` (game default) or `"top" | "upper" | "middle" | "lower" | "bottom"`.
     pub bg_position: String,
@@ -99,7 +99,7 @@ pub struct GamePictures {
 impl GamePictures {
     fn normalized(mut self) -> Self {
         if !header_ok(&self.header) {
-            self.header = "name".into();
+            self.header = "logo".into();
         }
         if !bg_position_ok(&self.bg_position) {
             self.bg_position.clear();
@@ -121,7 +121,7 @@ impl GamePictures {
             && self.card.is_none()
             && self.logo.is_none()
             && self.icon.is_none()
-            && (self.header.is_empty() || self.header == "name")
+            && (self.header.is_empty() || self.header == "logo")
             && self.bg_position.is_empty()
     }
 }
@@ -720,7 +720,7 @@ mod tests {
         let bg_path = g1.bg.unwrap().path;
         let g2 = set_file_in(&dir, "recompia", Slot::Icon, &src).unwrap();
         let icon_path = g2.icon.unwrap().path;
-        set_layout_in(&dir, "recompia", Some("logo"), Some("top")).unwrap();
+        set_layout_in(&dir, "recompia", Some("name"), Some("top")).unwrap();
         let other = set_file_in(&dir, "zonith", Slot::Card, &src).unwrap();
         let other_path = other.card.unwrap().path;
 
@@ -730,12 +730,12 @@ mod tests {
         assert!(!dir.join(&bg_path).exists());
         assert!(after_one.icon.is_some());
         assert!(dir.join(&icon_path).is_file());
-        assert_eq!(after_one.header, "logo");
+        assert_eq!(after_one.header, "name");
 
         // Reset all removes remaining recompia copies and layout, leaving zonith untouched
         let after_all = reset_in(&dir, "recompia", None).unwrap();
         assert!(after_all.icon.is_none());
-        assert_eq!(after_all.header, "name");
+        assert_eq!(after_all.header, "logo");
         assert_eq!(after_all.bg_position, "");
         assert!(!dir.join(&icon_path).exists());
         let state = load_in(&dir, false);

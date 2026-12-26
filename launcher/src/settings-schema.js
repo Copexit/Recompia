@@ -175,6 +175,22 @@ function presetEdits(id) {
   return edits;
 }
 
+/**
+ * What a picked preset changes beyond the picture quality rows beside it: the render resolution and the frame rate limit, which are
+ * another page's rows. { rows: [{ id, value }], undo: edits } with the edits that put every key the preset writes back, or null when
+ * neither of the two changes.
+ */
+export function presetSideEffects(id, src) {
+  const edits = presetEdits(id);
+  const now = (at, def) => String(has(src, at) ? rawOf(src, at) : def).trim();
+  const rows = [['render_scale', RENDER_SCALE], ['fps_limit', FPS_LIMIT]].flatMap(([row, key]) => {
+    const e = edits.find((x) => keyOf(x) === keyOf(key.at));
+    return e && String(e.value) !== now(key.at, key.def) ? [{ id: row, value: String(e.value) }] : [];
+  });
+  if (!rows.length) return null;
+  return { rows, undo: edits.map((e) => ({ ...e, value: now(e, schemaKey(e)?.default ?? '') })) };
+}
+
 /** quality_preset_edited() of play_types.cpp: the render scale and the frame limit only belong to the device presets. */
 function markCustom(kind, src) {
   const cur = word(has(src, AT_PRESET) ? rawOf(src, AT_PRESET) : PRESET.def);

@@ -3,7 +3,7 @@
 import { t } from '../i18n.js';
 import { getGames, orderedGames } from '../games/index.js';
 import { button, esc, icon, iconButton, patchHtml, textField } from '../ui/index.js';
-import { renderCover } from './art.js';
+import { renderCardTitle, renderCover } from './art.js';
 
 const FILTERS = [
   { id: 'all', label: () => t('All games'), match: () => true },
@@ -122,7 +122,7 @@ export function mountLibrary(host, router, makeCtx) {
       cardOrderKey = key;
       host.innerHTML = `<main class="lib-main" aria-labelledby="lib-heading">
         <h1 id="lib-heading" class="sr-only">${esc(t('Games'))}</h1>
-        <div class="cards" id="lib-cards">${games.map((g, i) => {
+        <div class="cards" id="lib-cards" style="--cards:${games.length}">${games.map((g, i) => {
         const gMode = router.modeOf(g.id);
         const st = g.status(state, gMode);
         const p = cardActionOf(g, state, gMode);
@@ -130,10 +130,10 @@ export function mountLibrary(host, router, makeCtx) {
         const soft = i > 0;
         return `<article class="card" data-card="${esc(g.id)}" style="--c:${esc(g.colour)}">
           <button type="button" class="card-open" data-open-game="${esc(g.id)}" data-focus-key="lib-open:${esc(g.id)}" aria-label="${esc(t('Open {name}', { name: g.name }))}">
-            <div class="cbox" style="view-transition-name:v-${esc(g.id)}">${renderCover(g, { off: !g.installed(state) && !g.task(state) })}</div>
+            <div class="cbox" style="view-transition-name:v-${esc(g.id)}">${renderCover(g, { off: !g.installed(state) && !g.task(state), hideLogo: true })}</div>
           </button>
           <div class="card-ft">
-            <h2 class="cd">${esc(g.name)}</h2>
+            <h2 class="cd" data-card-title>${renderCardTitle(g)}</h2>
             <span class="card-status num${statusToneClass(st.tone)}" data-card-status>${esc(st.text)}</span>
             <div class="card-acts">
               ${button(p.label, {
@@ -315,7 +315,9 @@ export function mountLibrary(host, router, makeCtx) {
     const games = getGames();
     for (const g of games) {
       const box = host.querySelector(`[data-open-game="${CSS.escape(g.id)}"] .cbox`);
-      if (box) box.innerHTML = renderCover(g, { off: !g.installed(state) && !g.task(state) });
+      if (box) box.innerHTML = renderCover(g, { off: !g.installed(state) && !g.task(state), hideLogo: mode === 'cards' });
+      const title = host.querySelector(`[data-card="${CSS.escape(g.id)}"] [data-card-title]`);
+      if (title) title.innerHTML = renderCardTitle(g);
     }
   }
 

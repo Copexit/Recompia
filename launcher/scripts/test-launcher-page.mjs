@@ -79,7 +79,7 @@ check(steamModel({ found: false }).state === 'missing', 'steamModel: missing');
 {
   const credits = pictureCredits(getGames(), LOOKS);
   const byId = Object.fromEntries(credits.map((c) => [c.id, c]));
-  check(byId.zonith?.artist === 'Aquillo' && byId.zonith.line.includes('Aquillo'), 'pictureCredits: names Zonith artist Aquillo');
+  check(byId.zonith?.artist === 'A21IB, CluckenDip' && byId.zonith.line.includes('A21IB, CluckenDip'), 'pictureCredits: names both Zonith artists');
   check(byId.crest?.artist === 'Graywolf The 45th' && byId.crest.line.includes('Graywolf The 45th'), 'pictureCredits: names Crest artist Graywolf The 45th');
   check(!!byId.recompia, 'pictureCredits: includes Recompia');
 }
@@ -466,7 +466,7 @@ const makeCtx = (section = '') => {
 
   check(host.querySelector('[data-ls-sec="about"]').getAttribute('aria-current') === 'true', 'About section opens');
   check(host.textContent.includes('0.7.0'), 'About shows launcher version');
-  check(host.textContent.includes('Aquillo') && host.textContent.includes('Graywolf The 45th'), 'About shows picture artist credits');
+  check(host.textContent.includes('A21IB, CluckenDip') && host.textContent.includes('Graywolf The 45th'), 'About shows picture artist credits');
 
   host.querySelector('[data-ab="toggle-notes"]').click();
   await tick();
@@ -474,7 +474,7 @@ const makeCtx = (section = '') => {
 
   host.querySelector('[data-ab="toggle-credits"]').click();
   await tick();
-  check(host.textContent.includes('Hero art: Aquillo on SteamGridDB') && host.textContent.includes('Hero art: Graywolf The 45th on SteamGridDB'), 'Picture credits box shows each artist credit');
+  check(host.textContent.includes('Hero art: A21IB, CluckenDip on SteamGridDB') && host.textContent.includes('Hero art: Graywolf The 45th on SteamGridDB'), 'Picture credits box shows each artist credit');
 
   host.querySelector('[data-ab="save-logs"]').click();
   await tick(50);

@@ -125,3 +125,9 @@ export function diskNewerNotice(check) {
     actionLabel: t('Restart launcher'),
   };
 }
+
+/** What a failed update says: the reason itself, in the open, then what matters most. `error` is already in the player's language. */
+export function updateErrorText(error) {
+  const calm = t('Your saves were not changed. You can try again.');
+  return error ? `${error} ${calm}` : calm;
+}

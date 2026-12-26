@@ -5,7 +5,7 @@ import { saveLogs } from '../log-bundle.js';
 import { askCompact, store } from '../store.js';
 import { confirm, errText, toast } from '../ui/index.js';
 import {
-  DLSS_DOWNLOAD, FIELDS, customStart, fitNumber, readField,
+  DLSS_DOWNLOAD, FIELDS, customStart, fitNumber, presetSideEffects, readField,
 } from '../settings-schema.js';
 
 const SLIDER_WAIT_MS = 250;
@@ -80,6 +80,7 @@ export function createSettingsHandlers(h) {
       return pickDlss(f, value);
     }
     if (f.replaces) st.customOpen.clear();
+    if (f.id === 'quality_preset') st.presetNote = presetSideEffects(value, st.src);
     return h.commit(f, value);
   }
 
@@ -99,6 +100,11 @@ export function createSettingsHandlers(h) {
     async open(arg) {
       await h.flush();
       if (OPEN_DIR[arg]) await OPEN_DIR[arg]();
+    },
+    'preset-undo': () => {
+      const { undo } = st.presetNote ?? {};
+      st.presetNote = null;
+      if (undo) return h.commit({ ...FIELDS.quality_preset, write: () => undo, writeSame: () => true }, '');
     },
     'clock-real': (id) => {
       const f = FIELDS[id];

@@ -332,26 +332,6 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   opacity: 0.16;
 }
 
-.stage-fallback .stage-logo {
-  position: absolute;
-  right: 4%;
-  top: 50%;
-  transform: translateY(-50%);
-  max-height: 76%;
-  max-width: 44%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 24px #00000055);
-  pointer-events: none;
-}
-
-.stage.slim .stage-fallback .stage-logo {
-  max-height: 78%;
-  max-width: 26%;
-  opacity: 0.85;
-}
-
 .stage::after {
   content: "";
   position: absolute;
@@ -420,17 +400,21 @@ body.pointer-nav .repair-choice:has(input:focus-visible) .chk {
   display: none;
 }
 
+.stage h1.logo-title {
+  line-height: 0;
+}
+
 .stage-title-logo {
-  height: clamp(56px, 12vh, 120px);
-  max-width: min(46vw, 420px);
+  height: calc(clamp(76px, 17vh, 170px) * var(--logo-k, 1));
+  max-width: min(44vw, 520px);
   width: auto;
   object-fit: contain;
   object-position: left bottom;
-  filter: drop-shadow(0 2px 12px #00000080);
+  filter: drop-shadow(0 2px 14px #00000090);
 }
 
 .stage.slim .stage-title-logo {
-  height: 46px;
+  height: min(calc(52px * var(--logo-k, 1)), 68px);
   max-width: min(36vw, 260px);
   object-position: left center;
 }

@@ -195,8 +195,8 @@ pub fn start_setup(app: AppHandle, state: SetupArg, gentle: Option<bool>, coop: 
         let end_state = end.state;
         emit(end);
         match end_state {
-            RunState::Done => crate::notify::task_ended(&app, "Recompia", "Setup finished. Ready to play.", elapsed, false, false),
-            RunState::Error => crate::notify::task_ended(&app, "Recompia", "Setup stopped with an error.", elapsed, true, false),
+            RunState::Done => crate::notify::task_ended(&app, "Recompia", "Setup finished. Ready to play.", "", elapsed, false, false),
+            RunState::Error => crate::notify::task_ended(&app, "Recompia", "Setup stopped with an error.", "", elapsed, true, false),
             _ => {}
         }
     });

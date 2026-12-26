@@ -221,6 +221,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            notify::set_notify_texts,
             #[cfg(debug_assertions)]
             testhook::test_report,
             config::get_config,

@@ -132,7 +132,7 @@ export function pictureCredits(games, looks = {}) {
   for (const g of games ?? []) {
     if (!g || String(g.id ?? '').startsWith('demo-')) continue;
     const url = g.art?.hero ?? null;
-    const artist = g.art?.heroArtist || byUrl.get(url) || '';
+    const artist = [...new Set([g.art?.heroArtist || byUrl.get(url), g.art?.cardArtist].filter(Boolean))].join(', ');
     if (artist || /^https?:/.test(url ?? '')) {
       credits.push({
         id: g.id,

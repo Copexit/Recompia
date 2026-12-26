@@ -1,6 +1,6 @@
 # Save backups
 
-What the launcher's **Settings > Saves > Backups** does, how it is stored, and how another part of the project (the in-game F1 menu, another launcher page) can build on it without changing it. Nothing in the runtime was touched: it works on the save folder from outside.
+What the launcher's **Saves > Backups** does, how it is stored, and how another part of the project (the in-game F1 menu, another launcher page) can build on it without changing it. Nothing in the runtime was touched: it works on the save folder from outside.
 
 ## What it does
 - While the game runs and the player switched it on, the launcher copies the active profile's save every 5, 10 or 15 minutes.

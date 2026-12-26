@@ -247,8 +247,8 @@ check(model.positionCss('', '50% 58%') === '50% 58%', 'empty position keeps game
 check(model.displayPositionId('', '50% 58%') === 'middle' || model.displayPositionId('', '50% 67%') === 'lower', 'displayPositionId maps game defaults cleanly');
 check(model.displayPositionId('', '50% 26%') === 'upper', 'displayPositionId maps 26% to upper');
 check(model.stepPosition('top', -1) === 'bottom' && model.stepPosition('bottom', 1) === 'top', 'stepPosition wraps both ways');
-check(!model.hasCustomPictures({ bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' }), 'default state is not customized');
-check(model.hasCustomPictures({ bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' }), 'header=logo counts as customized');
+check(!model.hasCustomPictures({ bg: null, card: null, logo: null, icon: null, header: 'logo', bg_position: '' }), 'default state is not customized');
+check(model.hasCustomPictures({ bg: null, card: null, logo: null, icon: null, header: 'name', bg_position: '' }), 'header=name counts as customized');
 check(model.mergeBrowseItems([{ url: 'a' }], [{ url: 'a' }, { url: 'b' }]).length === 2, 'mergeBrowseItems deduplicates by url');
 
 // 2. Shared game registration + Recompia WebP hero + Zonith/Crest SteamGridDB defaults
@@ -270,7 +270,9 @@ await art.loadPictures();
 check(art.resolvePicture(recompia, 'bg').source === 'default' && art.resolvePicture(recompia, 'bg').src.includes('recompia-hero.webp'), 'Recompia default bg resolves bundled WebP');
 check(art.resolvePicture(recompia, 'card').source === 'default' && art.resolvePicture(recompia, 'card').src.includes('recompia-hero.webp'), 'Recompia default card resolves bundled WebP');
 check(art.heroObjectPosition(recompia, { slim: false }) === '50% 58%' && art.heroObjectPosition(recompia, { slim: true }) === '50% 67%', 'Recompia tall/slim header positions');
-check(art.renderStageTitle(recompia).includes('<h1>Recompia</h1>'), 'default stage title renders game name');
+check(art.renderStageTitle(recompia).includes('stage-title-logo') && art.renderStageTitle(recompia).includes('alt="Recompia"'), 'default stage title is the logo, named for screen readers');
+check(!art.renderStageArt(recompia).includes('logo'), 'the header art never repeats the logo');
+check(art.renderCardTitle(recompia).includes('card-logo'), 'a card shows the logo too');
 
 const bareGame = { id: 'bare', name: 'Bare', colour: '#334455', colourSoft: '#ffffff', icon: null, logo: null, art: { hero: null, motif: 0 } };
 check(art.resolvePicture(bareGame, 'bg').source === 'none', 'game without art resolves to none fallback');
@@ -300,11 +302,11 @@ check(host.querySelector('[data-pic-reset="bg"]') !== null, 'Custom slot shows R
 check(!host.querySelector('[data-pic-reset-all]').disabled, 'Reset all enables once customized');
 check(artNotifies > 0, 'onArtLoaded fires immediately on picture change');
 
-// Switch header to Logo and step background position
-host.querySelector('[data-seg="pics-header"][data-value="logo"]').click();
+// Switch the title to Name and step background position
+host.querySelector('[data-seg="pics-header"][data-value="name"]').click();
 await tick(30);
-check(art.resolveLayout(recompia).header === 'logo', 'Header switches to Logo');
-check(art.renderStageTitle(recompia).includes('stage-title-logo'), 'Stage title immediately renders logo img');
+check(art.resolveLayout(recompia).header === 'name', 'The title switches to Name');
+check(art.renderStageTitle(recompia).includes('<h1>Recompia</h1>') && art.renderCardTitle(recompia) === 'Recompia', 'page and card immediately show the name');
 
 host.querySelector('[data-step="pics-bg-pos"][data-delta="1"]').click();
 await tick(30);

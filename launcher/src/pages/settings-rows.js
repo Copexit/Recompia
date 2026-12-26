@@ -6,7 +6,7 @@ import {
   button, esc, icon, metaJoin, problem, progress, segmented, select, slider, textField, toggleSwitch,
 } from '../ui/index.js';
 import {
-  customStart, isAvailable, isEnabled, isVisible, optionsFor, readAll, shownChoice,
+  FIELDS, customStart, isAvailable, isEnabled, isVisible, optionsFor, readAll, shownChoice,
 } from '../settings-schema.js';
 import { recompiaGroups, searchSettings } from '../settings-places.js';
 import { busyReason } from './settings-state.js';
@@ -161,6 +161,20 @@ function glyphsControl(r, values, e) {
   }).join('')}</div>`;
 }
 
+/** A device preset also sets the frame rate limit and the render resolution, two rows of another page: said here, with Undo. */
+function presetNoteHtml(note) {
+  if (!note) return '';
+  const parts = note.rows.map(({ id, value }) => {
+    const f = FIELDS[id];
+    const known = f.options.find((o) => o.value === value)?.label;
+    return `${f.label}: ${known && !/^\d+$/.test(known) ? known : `${value}${id === 'fps_limit' ? ' fps' : '%'}`}`;
+  });
+  return `<div class="row-extra" role="status">
+    <span class="row-detail">${esc(t('This preset also changed: {list}', { list: parts.join(', ') }))}</span>
+    ${button(t('Undo'), { variant: 'sm', icon: 'rotate-ccw', attrs: { 'data-act': 'preset-undo', 'data-focus-key': 'preset-undo' } })}
+  </div>`;
+}
+
 function detailNodesHtml(details) {
   return details.map((d) => {
     const cls = ['row-detail', d.cls || ''].filter(Boolean).join(' ');
@@ -242,7 +256,7 @@ function renderRow(st, r, values, e, attachedNotes = []) {
   const reason = off ? fieldDisabledReason(r, st.src, e) : '';
   const cls = r.type === 'path' ? 'set-pathrow' : r.type === 'clock' ? 'set-clockrow' : '';
   const ctl = CONTROL[r.type](st, r, values[r.id], e, off, reason);
-  return rowWrap(r, cls, ctl, { details: noteDetails, reason });
+  return rowWrap(r, cls, ctl, { details: noteDetails, reason, below: r.id === 'quality_preset' ? presetNoteHtml(st.presetNote) : '' });
 }
 
 function bannerHtml(st, groupObj, values, e) {

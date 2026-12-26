@@ -19,6 +19,7 @@ export const api = {
   listBuilds: (args) => invoke('list_builds', args),   // { channel, refresh }
   installUpdate: (args) => invoke('install_update', args),   // { playAfter } (optional: start play countdown after restart)
   setUpdatePlayAfter: (args) => invoke('set_update_play_after', args),   // { playAfter }
+  setNotifyTexts: (args) => invoke('set_notify_texts', args),   // { texts: { English: translated } }
   installVersion: (args) => invoke('install_version', args),   // { tag, channel, accepted }
   cancelUpdate: () => invoke('cancel_update'),
   updateCheckStatus: () => invoke('update_check_status'),

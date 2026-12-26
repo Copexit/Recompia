@@ -5,6 +5,8 @@
 //!   - Linux:   notify-send (libnotify), silent fallback if absent.
 //!   - macOS:   osascript `display notification`, arguments passed via argv (no shell/AppleScript quoting hazards).
 
+use std::collections::HashMap;
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
@@ -13,13 +15,28 @@ use crate::config::load_config;
 /// Tasks shorter than this do not send a desktop notification (avoids noise on instant up-to-date checks or quick errors).
 pub const LONG_TASK_MIN: Duration = Duration::from_secs(10);
 
+/// The texts below in the player's language, by their English text (notify-texts.js sends them when the window opens): the languages live
+/// in the page. Empty until then, and a text it has no entry for is shown in English.
+static TEXTS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn set_notify_texts(texts: HashMap<String, String>) {
+    *TEXTS.lock().unwrap() = Some(texts);
+}
+
+/// `english` in the player's language, with `{name}` filled in.
+fn text_in(texts: Option<&HashMap<String, String>>, english: &str, name: &str) -> String {
+    texts.and_then(|t| t.get(english)).map_or(english, String::as_str).replace("{name}", name)
+}
+
 /// Pure decision rule: notify only when enabled in Settings > General, window is not focused, task wasn't cancelled, and it ran long enough.
 pub fn should_notify(enabled: bool, focused: bool, elapsed: Duration, cancelled: bool) -> bool {
     enabled && !focused && !cancelled && elapsed >= LONG_TASK_MIN
 }
 
 /// Sends a system notification if a long setup or update ended while the window is not in front and notifications are enabled.
-pub fn task_ended(app: &AppHandle, title: &str, body: &str, elapsed: Duration, failed: bool, cancelled: bool) {
+/// `body` is one of the texts of notify-texts.js; its `{name}` is filled with `name`.
+pub fn task_ended(app: &AppHandle, title: &str, body: &str, name: &str, elapsed: Duration, failed: bool, cancelled: bool) {
     let enabled = load_config(app).notify_on_done;
     let focused = app
         .get_webview_window("main")
@@ -29,7 +46,8 @@ pub fn task_ended(app: &AppHandle, title: &str, body: &str, elapsed: Duration, f
         return;
     }
     crate::window::notify_if_unfocused(app);
-    send_os(app, title, body, failed);
+    let body = text_in(TEXTS.lock().unwrap().as_ref(), body, name);
+    send_os(app, title, &body, failed);
 }
 
 #[cfg(windows)]
@@ -134,6 +152,14 @@ fn send_os(_app: &AppHandle, _title: &str, _body: &str, _failed: bool) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_is_shown_in_the_players_language() {
+        let de = HashMap::from([("Updated to {name}.".to_string(), "Auf {name} aktualisiert.".to_string())]);
+        assert_eq!(text_in(Some(&de), "Updated to {name}.", "v1.2.3"), "Auf v1.2.3 aktualisiert.");
+        assert_eq!(text_in(Some(&de), "Download finished.", ""), "Download finished.");
+        assert_eq!(text_in(None, "Updated to {name}.", "v1.2.3"), "Updated to v1.2.3.");
+    }
 
     #[test]
     fn notifies_only_when_enabled_unfocused_long_and_not_cancelled() {

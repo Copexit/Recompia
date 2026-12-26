@@ -3,6 +3,7 @@
 import { listen } from '@tauri-apps/api/event';
 import { api } from './api.js';
 import { num, t } from './i18n.js';
+import { notifyTexts } from './notify-texts.js';
 import { fromBackend } from './backend-text.js';
 import { confirm, errCode, errText, esc, icon, toast } from './ui.js';
 import { keptLine, updatedLine } from './mods-model.js';
@@ -258,6 +259,7 @@ export const store = {
     ]);
     await store.refresh();
     if (await reloadIfStalePage(store.state.app?.version)) return;
+    api.setNotifyTexts({ texts: notifyTexts() }).catch((e) => console.warn('set_notify_texts', e));
     api.updateCheckStatus().then(applyUpdateCheck, () => {});
     store.refreshNews(false).then(() => store.refreshNews(true));
     store.refreshZonith(false).then(() => store.refreshZonith(true));

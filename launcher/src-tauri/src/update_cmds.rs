@@ -108,7 +108,7 @@ pub fn run_update(app: &AppHandle, st: &update::UpdateState, wanted: Option<Want
     if let Err(e) = &r {
         log.line(&format!("=== Update stopped: {e}"));
         let cancelled = e == update::CANCELLED;
-        crate::notify::task_ended(app, "Dittobyte", "The update did not finish.", started.elapsed(), true, cancelled);
+        crate::notify::task_ended(app, "Dittobyte", "The update did not finish.", "", started.elapsed(), true, cancelled);
     }
     r
 }
@@ -186,7 +186,7 @@ fn update_steps(app: &AppHandle, st: &update::UpdateState, wanted: Option<Wanted
     let started = std::time::Instant::now();
     let code = GameStep::new(&load_config(app), &target.tag);
     let session = update::install(&target, &paths, st, &mut report, &update::Steps { busy: &busy, ready: &ready, code: &code })?;
-    crate::notify::task_ended(app, "Dittobyte", &format!("Updated to {}.", target.tag), started.elapsed(), false, false);
+    crate::notify::task_ended(app, "Dittobyte", "Updated to {name}.", &target.tag, started.elapsed(), false, false);
     report(update::Progress::of("restart", "", 0, 1));
     stop_relay(app);
     crate::single_instance::release();

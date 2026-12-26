@@ -65,6 +65,11 @@
   display: none;
 }
 
+/* On a tall card the title and the button cover the foot: the picture ends behind them, so its subject stays in view */
+.card .cv img.cv-art {
+  height: calc(100% - 110px);
+}
+
 /* Few games (<= 5): tall edge-to-edge cards that grow on hover/focus */
 .cards {
   flex: 1;
@@ -121,9 +126,23 @@
 }
 
 .card-ft .cd {
-  font-size: 44px;
-  line-height: 0.9;
+  /* by the width of a card that is not hovered (the first one is 1.35 wide), so a long name fits and does not resize as its card grows */
+  font-size: clamp(24px, calc(17vw / (var(--cards, 3) + 0.35)), 64px);
+  line-height: 0.95;
   color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.card-ft .card-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  /* by the width of a card that is not hovered, so the logo does not resize as its card grows */
+  height: calc(min(clamp(56px, calc(20vw / (var(--cards, 3) + 0.35)), 120px), 14vh) * var(--logo-k, 1));
+  object-fit: contain;
+  object-position: left bottom;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 2px 12px #00000090);
 }
 
 .card-ft .card-status {
@@ -329,6 +348,6 @@
   }
 
   .card-ft .cd {
-    font-size: 32px;
+    font-size: min(32px, clamp(24px, calc(17vw / (var(--cards, 3) + 0.35)), 64px));
   }
 }

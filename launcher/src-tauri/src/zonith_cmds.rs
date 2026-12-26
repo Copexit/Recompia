@@ -306,8 +306,8 @@ fn start_download(app: AppHandle) -> Result<(), String> {
         let state = end.state.clone();
         emit(&app, end);
         match state.as_str() {
-            "done" => crate::notify::task_ended(&app, "Zonith", "Download finished.", elapsed, false, false),
-            "error" => crate::notify::task_ended(&app, "Zonith", "The Zonith download did not finish.", elapsed, true, false),
+            "done" => crate::notify::task_ended(&app, "Zonith", "Download finished.", "", elapsed, false, false),
+            "error" => crate::notify::task_ended(&app, "Zonith", "The {name} download did not finish.", "Zonith", elapsed, true, false),
             _ => {}
         }
     });

@@ -73,13 +73,10 @@ export function setupOverallPct(p) {
   return Math.max(0, Math.min(99, Math.floor(((step + share / 100) / SETUP_STEPS) * 100)));
 }
 
-/** Compact step progress string shown wherever setup percentage appears (top bar, library card, setup view). */
+/** Which step setup is in, as text. Without a percentage: the only one shown anywhere is the overall one (setupOverallPct). */
 export function setupStepText(p) {
-  const { step, total, pct } = setupStepOf(p);
-  const n = step + 1;
-  return pct == null
-    ? t('Step {n} of {total}', { n, total })
-    : t('Step {n} of {total}, {pct}%', { n, total, pct });
+  const { step, total } = setupStepOf(p);
+  return t('Step {n} of {total}', { n: step + 1, total });
 }
 
 const UPDATE_LABEL = {

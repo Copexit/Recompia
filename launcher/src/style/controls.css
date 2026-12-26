@@ -1042,3 +1042,94 @@ body.pad-nav.view-library:has(.lib-filters) #toast {
 .toast.error {
   border-left-color: var(--danger);
 }
+
+/* What a control changed elsewhere, with its Undo, under the row's label */
+.row-extra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+
+/* Windows contrast themes: the system replaces every background and drops shadows, so what is on or chosen is said with its colours */
+@media (forced-colors: active) {
+  .sw::before,
+  .toggle .track {
+    border: 1px solid ButtonText;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .sw::after,
+  .toggle .track::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .sw[aria-checked="true"]::before,
+  .toggle input:checked + .track {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .sw[aria-checked="true"]::after,
+  .toggle input:checked + .track::after {
+    background: HighlightText;
+  }
+
+  .sw:disabled::before {
+    border-color: GrayText;
+  }
+
+  .sw:disabled::after {
+    background: GrayText;
+  }
+
+  button[aria-pressed="true"],
+  button[aria-checked="true"]:not(.sw),
+  [aria-selected="true"],
+  [aria-current]:not([aria-current="false"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .btn,
+  .select,
+  .field,
+  .card,
+  .problem,
+  .toast {
+    border: 1px solid ButtonText;
+  }
+
+  .btn.primary {
+    border-color: Highlight;
+  }
+
+  /* a see-through border line gets a colour here: only the open tab keeps its line */
+  [role="tab"]:not([aria-selected="true"]),
+  nav button:not([aria-current]),
+  nav [aria-current="false"] {
+    border-color: Canvas;
+  }
+
+  /* the games' own colours stay behind their logos, some of which are white */
+  .cv {
+    forced-color-adjust: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  [role="progressbar"] {
+    border: 1px solid ButtonText;
+  }
+
+  [role="progressbar"] > i {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
