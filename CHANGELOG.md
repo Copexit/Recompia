@@ -32,6 +32,7 @@
 - **New launcher**, rebuilt from scratch: Recompia, Zonith and Crest in one window, each with its own page, **Play**, **Update** and settings.
 - **Updates show up while the launcher is open.** It keeps looking, says when it last looked, and tells you plainly if a check failed.
 - **Play when it's done:** let setup or an update finish and the game starts after a countdown you can cancel.
+- **Notices:** the launcher can show news, such as co-op servers being down, without an update. The co-op beta notice is at the top of the co-op page again.
 - **Search** (magnifying glass) finds games, settings, mods and actions, for example "fullscreen" or "Play Recompia".
 - **Activity** lists what is running and what happened: setup, updates, backups and crashes.
 - **Your own pictures** for every game: background, card, logo and icon, from a file or from SteamGridDB.

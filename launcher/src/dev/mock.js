@@ -911,6 +911,7 @@ function handle(cmd, args) {
       if (card) { card.installed = ''; card.newer = false; }
       return markedMods();
     }
+    case 'remote_notices': return params.get('notices') ?? '';   // ?notices=<text of a NOTICES.md>
     case 'mods_catalog': return structuredClone(mockCatalog);
     case 'mods_ratings': return { available: params.get('ratings') !== 'off', offline: false, ...structuredClone(mockRatings) };
     case 'mods_rate': {

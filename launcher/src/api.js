@@ -133,6 +133,8 @@ export const api = {
   publicIp: () => invoke('public_ip'),
 
 
+  remoteNotices: (args) => invoke('remote_notices', args),   // { refresh }: the text of NOTICES.md, '' when there is none
+
   // Mods (Modtopia)
   modsList: (args = {}) => invoke('mods_list', args),   // profile id or active:true; absent = global defaults
   modsSetEnabled: (args) => invoke('mods_set_enabled', args),   // { id, on, allow }

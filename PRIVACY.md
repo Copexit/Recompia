@@ -9,8 +9,8 @@ In short:
 - There is no telemetry, no analytics and no crash-report upload. A crash report is a text file on your PC (`pkp_crash.txt`) that you
   choose to share or not.
 - Some features talk to a server because they cannot work without one. Most are off until you turn them on or start them. The ones that
-  can be on without you doing anything are the update check, the game pictures from SteamGridDB and Community Achievements sharing (see
-  below).
+  can be on without you doing anything are the update check, the launcher's notices, the game pictures from SteamGridDB and Community
+  Achievements sharing (see below).
 - Every connection reveals your IP address to the server at the other end. That is how the internet works, and it is listed below
   where it matters.
 
@@ -24,6 +24,7 @@ Questions about privacy: legal.recompia@gmail.com
 |---|---|---|---|
 | Update check (Recompia, Zonith and Crest) | GitHub | Every launcher start, about every half hour while the launcher is open, and the **Check now** button | Cannot be disabled in the launcher; block the launcher in your firewall |
 | Update download | GitHub | Only when you press Update | Do not press it |
+| Notices in the launcher | GitHub | Every launcher start and every 10 minutes while the launcher is open | Cannot be disabled in the launcher; block the launcher in your firewall |
 | Game pictures | SteamGridDB (a third party) | When the launcher shows a game whose picture is not on your PC yet, and when you browse pictures | Block the launcher in your firewall; it then shows its own pictures |
 | Android app update check | GitHub | When the app opens, at most every 6 hours, and the Check now button | Settings > Updates, Check for updates automatically |
 | Link Play, same network | Other PCs on your network | Only when you host or visit in the game | Link Play page, Same network off; or Off |
@@ -56,6 +57,16 @@ Questions about privacy: legal.recompia@gmail.com
   version as the user agent, and keeps the release it offers in its own storage (`update/Releases.kt`). Pressing Update downloads the
   APK and SHA256SUMS.txt from the release page and checks the APK before Android installs it (`update/Updater.kt`). Turn the check
   off in **Settings > Updates** (Check for updates automatically); Check now still asks when you press it.
+
+## Notices in the launcher
+
+- What it is for: news that cannot wait for an update, for example that the co-op servers are down.
+- When: at every launcher start and every 10 minutes while the launcher is open (`remote_notices.rs`).
+- What is sent: an ordinary HTTPS request for one public text file, `NOTICES.md` of `Dittobyte/launcher`, to `raw.githubusercontent.com`.
+  GitHub sees your IP address. Nothing about you, your PC or your game is sent: every launcher reads the same file and decides on your
+  PC which notices to show. The last copy and the notices you closed are kept on your PC.
+- Who runs it: GitHub.
+- Turn it off: there is no switch. Block the launcher in your firewall.
 
 ## Game pictures (SteamGridDB)
 

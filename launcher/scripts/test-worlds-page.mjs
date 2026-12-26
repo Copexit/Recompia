@@ -318,7 +318,12 @@ check(shared.formatBackupStamp('20261108-143000') === expectedStamp && !shared.f
   check(host.textContent.includes('Demo World'), 'Co-op Overview lists own world');
   check(host.textContent.includes('Yours'), 'Co-op Overview marks own world with Yours');
   check(host.textContent.includes('Moss Hollow') && host.textContent.includes('Old Harbor'), 'Co-op Overview lists saved friends worlds');
-  check(host.textContent.includes('Co-op is still in beta.'), 'Co-op Overview shows beta notice');
+  const slot = fakeDocument.createElement('div');
+  const { drawRemoteNotices } = await import('../src/shell/remote-notices.js');
+  drawRemoteNotices(slot, { view: 'game', gameId: 'recompia', tab: 'overview' }, 'coop');
+  check(slot.textContent.includes('Co-op is still in beta.') && Boolean(slot.querySelector('[data-rn="logs"]')) && Boolean(slot.querySelector('[data-rn="report"]')), 'Co-op Overview shows beta notice with its buttons');
+  drawRemoteNotices(slot, { view: 'game', gameId: 'recompia', tab: 'overview' }, 'solo');
+  check(slot.hidden && !slot.textContent.includes('beta'), 'Solo Overview has no beta notice');
   check(Boolean(host.querySelector('[data-subpage="link-play"]')), 'Co-op Overview links to Link Play sub-page');
   host.querySelector('[data-world-open]')?.click();
   check(nav.some((n) => n[0] === 'sub' && n[1] === 'world' && n[2].path === 'D:/WorldServers/Demo World'), 'Open on own world opens world sub-page');

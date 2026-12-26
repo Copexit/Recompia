@@ -48,11 +48,12 @@ export function createClickGuard({ guardMs = GUARD_MS, moveThresholdPx = MOVE_PX
     dialogs.set(dlg, { openedAt: now });
   }
 
-  function noteButtonMutation(el, sig, rect, now) {
+  /** `fixed`: the button always does the same, so seeing it for the first time while it is redrawn is not a new action. */
+  function noteButtonMutation(el, sig, rect, now, fixed = false) {
     if (!el || typeof el !== 'object') return;
     const prev = buttons.get(el);
     if (!prev) {
-      buttons.set(el, { sig, rect: validRect(rect) ? rect : null, changedAt: now, movedAt: 0 });
+      buttons.set(el, { sig, rect: validRect(rect) ? rect : null, changedAt: fixed ? 0 : now, movedAt: 0 });
       return;
     }
     if (prev.sig !== sig) {

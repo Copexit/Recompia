@@ -16,6 +16,7 @@ import { mountFind } from './find.js';
 import { mountGameView } from './game-view.js';
 import { mountHints } from './hints.js';
 import { mountLibrary } from './library.js';
+import { startRemoteNotices } from './remote-notices.js';
 import { createRouter, takeReopenRoute } from './router.js';
 import { mountTopbar } from './topbar.js';
 
@@ -118,6 +119,7 @@ export async function startShell() {
     trackLastUsed(s);
     renderAll({});
   });
+  startRemoteNotices(() => renderAll({}));
   onArtLoaded(() => {
     topbar.refreshArt();
     screenCtrl?.refreshArt?.(store.state);

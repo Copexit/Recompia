@@ -30,6 +30,17 @@ assert.equal(nearPoint({ x: 100, y: 100 }, { x: 250, y: 100 }, 28), false);
   assert.equal(g.checkClick({ el: btn, sig: 'Cancel', rect, pt: { x: 50, y: 40 }, isPointer: true, now: 1510 }).block, false, 'should allow after 500ms');
 }
 
+// 2b. A button that always does the same (a game's tab) works right after the start, though it was just redrawn for the first time
+{
+  const rect = { left: 10, top: 20, right: 120, bottom: 66, width: 110, height: 46 };
+  for (const [fixed, block] of [[true, false], [false, true]]) {
+    const g = createClickGuard();
+    const btn = {};
+    g.noteButtonMutation(btn, 'top-game|crest', rect, 1000, fixed);
+    assert.equal(g.checkClick({ el: btn, sig: 'top-game|crest', rect, pt: { x: 50, y: 40 }, isPointer: true, now: 1100 }).block, block);
+  }
+}
+
 // 3. Different button sliding under stationary pointer blocks < 500 ms
 {
   const g = createClickGuard();

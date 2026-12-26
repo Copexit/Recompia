@@ -3,8 +3,6 @@ import { api } from '../api.js';
 import { memoryText, setupOverallPct, setupStepText } from '../action.js';
 import { fromBackend } from '../backend-text.js';
 import { t } from '../i18n.js';
-import { saveLogs } from '../log-bundle.js';
-import { REPORT_URL } from '../settings-schema.js';
 import { formatWhen } from '../saves-model.js';
 import { store } from '../store.js';
 import { button, confirm, errText, esc, icon, metaJoin, problem, progress, toast } from '../ui/index.js';
@@ -375,30 +373,11 @@ export function coopSetupBannerHtml(coop, appState) {
   </div>`;
 }
 
-/** Beta notice shown on Co-op Overview (with Save logs and Report a problem buttons). */
-export function coopBetaBannerHtml() {
-  return `<div class="world-beta" role="status">
-    ${icon('triangle-alert')}
-    <strong>${esc(t('Co-op is still in beta.'))}</strong>
-    <p>${esc(t('Things can go wrong, and a co-op world can lose progress. Your single-player saves are not changed: co-op worlds are kept apart, and a world made from a save uses a copy. If something goes wrong, save the logs and attach them to your report.'))}</p>
-    <div class="acts">
-      ${button(t('Save logs'), { variant: 'sm', icon: 'file-archive', attrs: { 'data-world-common': 'save-logs' } })}
-      ${button(t('Report a problem'), { variant: 'sm', icon: 'external-link', attrs: { 'data-world-common': 'report-problem' } })}
-    </div>
-  </div>`;
-}
-
 /** Handles clicks on shared banner actions (data-world-common). Returns true synchronously when handled. */
 export function handleCommonWorldClick(target, ctx, coopStore) {
   const btn = target.closest?.('[data-world-common]');
   if (!btn || btn.disabled) return false;
   switch (btn.dataset.worldCommon) {
-    case 'save-logs':
-      saveLogs();
-      return true;
-    case 'report-problem':
-      api.openLink({ url: REPORT_URL }).catch((e) => toast(errText(e), 'error'));
-      return true;
     case 'setup-coop':
       coopStore.startCoopSetup(ctx);
       return true;

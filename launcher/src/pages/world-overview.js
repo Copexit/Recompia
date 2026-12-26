@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { button, esc, icon, metaJoin, patchHtml, select } from '../ui/index.js';
 import { EXIT_STUCK, PUBLIC_WORLD_RELAY, entryUsesRelay, formatConnectAddress, worldFit } from '../world-server-model.js';
 import {
-  actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopBetaBannerHtml, coopSetupBannerHtml, handleCommonWorldClick, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
+  actionErrorBannerHtml, allOwnWorlds, clientExitBannersHtml, coopSetupBannerHtml, handleCommonWorldClick, relayFaultBannerHtml, saveFailsBannerHtml, stoppedItselfBannerHtml,
 } from './world-shared.js';
 import { coopStore, isStopping } from './world-state.js';
 
@@ -198,8 +198,7 @@ function renderCoopMain(coop, appState) {
         ${button(t('New world'), { variant: 'sm', icon: 'plus', attrs: { 'data-subpage': 'world-new', 'data-focus-key': 'coop-new-world' } })}
         ${button(t('Join a world'), { variant: 'sm', icon: 'users', attrs: { 'data-subpage': 'world-join', 'data-focus-key': 'coop-join-world' } })}
       </div>
-    </section>
-    ${coopBetaBannerHtml()}`;
+    </section>`;
 }
 
 function renderCoopAside(coop) {

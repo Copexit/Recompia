@@ -4,6 +4,7 @@ import { t } from '../i18n.js';
 import { getGames, orderedGames } from '../games/index.js';
 import { button, esc, icon, iconButton, patchHtml, textField } from '../ui/index.js';
 import { renderCardTitle, renderCover } from './art.js';
+import { drawRemoteNotices } from './remote-notices.js';
 
 const FILTERS = [
   { id: 'all', label: () => t('All games'), match: () => true },
@@ -122,6 +123,7 @@ export function mountLibrary(host, router, makeCtx) {
       cardOrderKey = key;
       host.innerHTML = `<main class="lib-main" aria-labelledby="lib-heading">
         <h1 id="lib-heading" class="sr-only">${esc(t('Games'))}</h1>
+        <div class="rn-slot"></div>
         <div class="cards" id="lib-cards" style="--cards:${games.length}">${games.map((g, i) => {
         const gMode = router.modeOf(g.id);
         const st = g.status(state, gMode);
@@ -280,6 +282,7 @@ export function mountLibrary(host, router, makeCtx) {
       ).join('');
       host.innerHTML = `<main class="lib-main" aria-labelledby="lib-heading">
         <h1 id="lib-heading" class="sr-only">${esc(t('Games'))}</h1>
+        <div class="rn-slot"></div>
         <div class="lib-filters" role="toolbar" aria-label="${esc(t('Games'))}">
           ${filterButtons}
           ${textField('lib-search', query, t('Find a game'), { search: true, label: t('Find a game') })}
@@ -308,6 +311,7 @@ export function mountLibrary(host, router, makeCtx) {
   function update(state) {
     if (getGames().length <= 5) renderCards(state);
     else renderGrid(state);
+    drawRemoteNotices(host.querySelector('.lib-main > .rn-slot'), { view: 'library' });
     ensureInitialFocus();
   }
 

@@ -130,7 +130,7 @@ export function installClickGuard({
           : rec.target?.parentElement?.closest?.(BTN_SELECTOR);
         if (hostBtn && !seenButtons.has(hostBtn)) {
           seenButtons.add(hostBtn);
-          guard.noteButtonMutation(hostBtn, buttonSignature(hostBtn), readRect(hostBtn), now);
+          guard.noteButtonMutation(hostBtn, buttonSignature(hostBtn), readRect(hostBtn), now, !!hostBtn.getAttribute?.('data-top-game'));
         }
       }
     });

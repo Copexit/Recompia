@@ -6,6 +6,7 @@ import * as launcherSettings from '../pages/launcher-settings.js';
 import { button, errText, esc, icon, metaJoin, patchHtml, problem, segmented } from '../ui/index.js';
 import { heroObjectPosition, renderStageArt, renderStageTitle } from './art.js';
 import { dismissNotice, raiseNotice } from './notices.js';
+import { drawRemoteNotices } from './remote-notices.js';
 import { store } from '../store.js';
 
 export function mountGameView(host, router) {
@@ -290,7 +291,10 @@ export function mountGameView(host, router) {
     const pageRoot = wrapper.querySelector('.subpage-body') || wrapper;
     const ctx = makePageCtx(game, route, token);
 
-    view.replaceChildren(wrapper);
+    const slot = document.createElement('div');
+    slot.className = 'rn-slot';
+    drawRemoteNotices(slot, route, ctx.mode);
+    view.replaceChildren(slot, wrapper);
     view.scrollTop = 0;
 
     if (mod?.render) {
@@ -345,6 +349,8 @@ export function mountGameView(host, router) {
 
     if (mountedKey !== key) {
       mountPage(game, route, meta);
+    } else {
+      drawRemoteNotices(host.querySelector('#view > .rn-slot'), route, mode);
     }
   }
 
