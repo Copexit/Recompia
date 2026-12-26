@@ -241,6 +241,9 @@
     <string name="ui_set_game">Game</string>
     <string name="ui_set_language">Bahasa</string>
     <string name="ui_set_vibration">Getaran</string>
+    <string name="ui_set_photos">Simpan foto ke galeri</string>
+    <string name="ui_set_photos_note">Foto yang diambil dengan kamera dalam game juga masuk ke galeri ponsel, dengan resolusi layar penuh dan tanpa HUD.</string>
+    <string name="ui_photo_failed">Foto tidak dapat disimpan ke galeri. Periksa ruang penyimpanan.</string>
     <string name="ui_set_automatic">Otomatis</string>
     <string name="ui_set_gameplay">Gameplay</string>
     <string name="ui_set_gameplay_note">Cara bermain baru: nyalakan atau matikan masing-masing di sini. Berlaku saat game dijalankan berikutnya, dan membutuhkan game dibangun dengan versi ini (jalankan Siapkan ulang sekali setelah pembaruan).</string>

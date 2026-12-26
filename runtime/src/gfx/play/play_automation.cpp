@@ -115,6 +115,26 @@ void test_fingers() {
     }
 }
 
+// A photo is the game's picture alone: the letterbox bars around it (an upright phone, [display] keep_aspect) are cut off.
+bool photo_provider(screenshot::Photo&& photo) {
+    G& st = g();
+    if (!st.renderer || !photo.picture) return false;
+    const mm::Geometry geo = frame_geometry();
+    const mm::Rect r = mm::picture_rect(geo);
+    const double ww = std::max(1, geo.win_w), wh = std::max(1, geo.win_h);
+    const double left = r.x / ww, top = r.y / wh, wide = r.w / ww, tall = r.h / wh;
+    photo.picture = [picture = std::move(photo.picture), left, top, wide, tall](std::vector<uint8_t>&& px, uint32_t w, uint32_t h) {
+        const uint32_t cw = std::min(w, static_cast<uint32_t>(std::lround(wide * w))), ch = std::min(h, static_cast<uint32_t>(std::lround(tall * h)));
+        if (px.empty() || cw == 0 || ch == 0 || (cw + 2 >= w && ch + 2 >= h)) return picture(std::move(px), w, h);
+        const uint32_t x = std::min(w - cw, static_cast<uint32_t>(std::lround(left * w))), y = std::min(h - ch, static_cast<uint32_t>(std::lround(top * h)));
+        for (uint32_t row = 0; row < ch; ++row)   // forwards in place: a row never moves behind one that is still to be read
+            std::memmove(px.data() + size_t{row} * cw * 4, px.data() + (size_t{y + row} * w + x) * 4, size_t{cw} * 4);
+        px.resize(size_t{cw} * ch * 4);
+        picture(std::move(px), cw, ch);
+    };
+    return st.renderer->capture_photo(std::move(photo));
+}
+
 // The screenshot provider (nxrt/screenshot.h; @shot in a script, a mod's screenshot): the renderer writes the next presented frame as a PNG.
 bool screenshot_provider(const char* path, bool bare, void*) {
     G& st = g();

@@ -13,6 +13,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 #include "nxrt/config.h"
 #include "extras/dlssg.h"
@@ -75,6 +76,13 @@ std::atomic<int> g_png_writes{0};   // screenshots requested and not yet written
 // Waits (at most 15 s) for screenshot files still being written; called before the test runner exits.
 void wait_screenshot_writes() {
     for (int i = 0; i < 1500 && g_png_writes.load() > 0; i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+std::atomic<int> g_photos{0};       // photos on their way to the caller (hand_over_photo)
+
+// Waits (at most 3 s) for them; called before the process ends.
+void wait_photos() {
+    for (int i = 0; i < 300 && g_photos.load() > 0; i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 }
 
 bool save_png_rgba(const std::string& path, const uint8_t* rgba, uint32_t w, uint32_t h) {
@@ -213,16 +221,18 @@ struct Renderer::Impl {
     std::function<void()> submit_drain;
 
     // pending capture
-    // set by the thread that asks for a screenshot, read by end_frame and by capture_pending() (overlay, presenting thread)
+    // set by the thread that asks for a screenshot, read once per frame by end_frame
     std::atomic<bool> cap_pending{false};
     std::string cap_path;
     std::atomic<bool> cap_bare{false};   // the pending screenshot leaves the runtime's own menus out (overlay_bare_capture)
+    bool cap_frame = false, cap_frame_bare = false;   // the frame being ended is captured (bare): read once, so the overlay and the copy agree
     // the one capture slot: taken by request_screenshot / capture_next_frame (any thread: F12, tt, a mod's game thread), given back by
     // end_frame once cap_path/cap_out are consumed, so a second request never rewrites them under end_frame
     std::atomic<bool> cap_claim{false};
     std::vector<uint8_t>* cap_out = nullptr;
     uint32_t* cap_w = nullptr;
     uint32_t* cap_h = nullptr;
+    screenshot::Photo cap_photo;   // capture_photo: set instead of cap_path / cap_out
 
     RendererStats st;
 
@@ -969,6 +979,38 @@ bool Renderer::begin_frame(FrameInfo* out) {
     return true;
 }
 
+// ---- what a read-back frame becomes ----
+static extras::CaptureFormat capture_format(VkFormat f) {
+    return f == VK_FORMAT_R16G16B16A16_SFLOAT ? extras::CaptureFormat::Rgba16F
+         : f == VK_FORMAT_A2R10G10B10_UNORM_PACK32 ? extras::CaptureFormat::A2R10G10B10 : extras::CaptureFormat::A2B10G10R10;
+}
+
+static void sdr8_to_rgba(std::vector<uint8_t>* px, VkFormat f) {
+    std::vector<uint8_t>& p = *px;
+    if (f == VK_FORMAT_B8G8R8A8_UNORM || f == VK_FORMAT_B8G8R8A8_SRGB)
+        for (size_t i = 0; i < p.size(); i += 4) std::swap(p[i], p[i + 2]);
+    for (size_t i = 3; i < p.size(); i += 4) p[i] = 255;
+}
+
+static void hand_over_photo(screenshot::Photo&& photo, std::vector<uint8_t>&& raw, uint32_t w, uint32_t h, VkFormat format, bool hdr) {
+    if (photo.taken) photo.taken();
+    const float paper = extras::hdr_state().paper_white_nits;
+    g_photos.fetch_add(1);
+    std::thread([picture = std::move(photo.picture), raw = std::move(raw), w, h, format, hdr, paper]() mutable {
+        std::vector<uint8_t> px;
+        if (!hdr) {
+            px = std::move(raw);
+            sdr8_to_rgba(&px, format);
+        } else if (!extras::decode_hdr_capture(capture_format(format), raw.data(), w, h, paper, nullptr, &px, nullptr, nullptr)) {
+            px.clear();
+        }
+        std::vector<uint8_t>().swap(raw);
+        const bool ok = !px.empty();
+        picture(std::move(px), ok ? w : 0, ok ? h : 0);
+        g_photos.fetch_sub(1);
+    }).detach();
+}
+
 void Renderer::end_frame(SubmitPrefix* prefix) {
     Impl& s = *impl_;
     if (!s.in_frame) return;
@@ -979,6 +1021,8 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
     }
     Impl::Slot& slot = s.slots[s.cur_slot];
     Impl::Target& t = s.targets[s.cur_image];
+    s.cap_frame = s.cap_pending.load(std::memory_order_acquire) && (s.headless || s.capture_supported);
+    s.cap_frame_bare = s.cap_frame && s.cap_bare.load(std::memory_order_relaxed);
     if (s.overlay) s.overlay(s.info);
     const bool x_here = s.x_open;
     s.x_open = false;
@@ -987,7 +1031,7 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
         s.pacer.finish(s.x_begun);
     }
 
-    const bool capturing = s.cap_pending.load(std::memory_order_acquire) && (s.headless || s.capture_supported);
+    const bool capturing = s.cap_frame;
     Buffer cap;
     const uint32_t w = s.extent.width, h = s.extent.height;
     const uint32_t bpp = s.format == VK_FORMAT_R16G16B16A16_SFLOAT ? 8u : 4u;
@@ -1001,7 +1045,10 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
             s.cap_path.clear();
             s.cap_out = nullptr;
             s.cap_w = s.cap_h = nullptr;
+            screenshot::Photo photo = std::exchange(s.cap_photo, {});
             s.cap_claim.store(false, std::memory_order_release);
+            if (photo.taken) photo.taken();
+            if (photo.picture) photo.picture({}, 0, 0);
         }
     }
     if (cap) {
@@ -1287,12 +1334,14 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
         std::memcpy(raw.data(), cap.mapped, raw.size());
         s.dev->destroy_buffer(cap);
         std::vector<uint8_t> px;
-        if (s.kind != extras::OutputKind::Sdr8) {
+        if (s.cap_photo.picture) {
+            // a photo: the frame goes on at once, a worker converts it (an HDR frame takes most of a second on a phone)
+            hand_over_photo(std::exchange(s.cap_photo, {}), std::move(raw), w, h, s.format, s.kind != extras::OutputKind::Sdr8);
+        } else if (s.kind != extras::OutputKind::Sdr8) {
             // HDR: the PNG is the picture clipped to SDR (paper white = 1.0); next to it a false-colour map of the brightness above paper white and a
             // PFM with the scene-linear values (1.0 = paper white), and the statistics in the log.
             const extras::HdrState hs = extras::hdr_state();
-            const extras::CaptureFormat cf = s.format == VK_FORMAT_R16G16B16A16_SFLOAT ? extras::CaptureFormat::Rgba16F
-                                           : s.format == VK_FORMAT_A2R10G10B10_UNORM_PACK32 ? extras::CaptureFormat::A2R10G10B10 : extras::CaptureFormat::A2B10G10R10;
+            const extras::CaptureFormat cf = capture_format(s.format);
             std::vector<float> lin;
             std::vector<uint8_t> map;
             extras::HdrCaptureStats cs;
@@ -1309,9 +1358,7 @@ void Renderer::end_frame(SubmitPrefix* prefix) {
             }
         } else {
             px = std::move(raw);
-            if (s.format == VK_FORMAT_B8G8R8A8_UNORM || s.format == VK_FORMAT_B8G8R8A8_SRGB)
-                for (size_t i = 0; i < px.size(); i += 4) std::swap(px[i], px[i + 2]);
-            for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
+            sdr8_to_rgba(&px, s.format);
         }
         if (!s.cap_path.empty()) {
             // the PNG encode takes seconds: write it on a worker so the frame is not held up (wait_screenshot_writes before exit)
@@ -1451,8 +1498,17 @@ bool Renderer::capture_next_frame(std::vector<uint8_t>* rgba, uint32_t* width, u
     return true;
 }
 
-bool Renderer::capture_pending() const { return impl_->cap_pending.load(std::memory_order_relaxed); }
-bool Renderer::capture_bare() const { return impl_->cap_pending.load(std::memory_order_relaxed) && impl_->cap_bare.load(std::memory_order_relaxed); }
+bool Renderer::capture_photo(screenshot::Photo photo) {
+    if (!photo.picture || !(impl_->headless || impl_->capture_supported)) return false;
+    if (impl_->cap_claim.exchange(true, std::memory_order_acq_rel)) return false;
+    impl_->cap_photo = std::move(photo);
+    impl_->cap_bare.store(true, std::memory_order_relaxed);
+    impl_->cap_pending.store(true, std::memory_order_release);
+    return true;
+}
+
+bool Renderer::capture_pending() const { return impl_->cap_frame; }
+bool Renderer::capture_bare() const { return impl_->cap_frame_bare; }
 
 RendererStats Renderer::stats() const { return impl_->st; }
 void Renderer::wait_idle() { impl_->dev->wait_idle(); }

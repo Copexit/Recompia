@@ -137,6 +137,22 @@ class GameActivity : SDLActivity() {
     @Suppress("unused")
     fun takeMemoryWarning(): Int = memoryWarning.getAndSet(0)
 
+    /** The runtime's photo for the gallery (runtime/src/os/os_android_photo.cpp, by name over JNI, on a worker thread): RGBA rows in the
+     *  runtime's own memory, valid until this returns. False: not kept, and the player was told. */
+    @Suppress("unused")
+    fun savePhoto(rgba: java.nio.ByteBuffer, width: Int, height: Int, takenMs: Long): Boolean = try {
+        val picture = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            picture.copyPixelsFromBuffer(rgba)
+            PhotoStore.publish(this, picture, takenMs)
+        } finally { picture.recycle() }
+        true
+    } catch (e: Throwable) {   // also OutOfMemoryError: the game goes on without the photo
+        Log.w(Paths.TAG, "photo not saved", e)
+        runOnUiThread { android.widget.Toast.makeText(this, R.string.ui_photo_failed, android.widget.Toast.LENGTH_LONG).show() }
+        false
+    }
+
     /** The runtime's start-up phases (runtime/src/os/os_app_phase.h), on the UI thread. */
     override fun onUnhandledMessage(command: Int, param: Any?): Boolean {
         if (org.recompia.pkp.overlay.TouchOverlay.onRuntimeMessage(command, param as? Int ?: 0)) return true

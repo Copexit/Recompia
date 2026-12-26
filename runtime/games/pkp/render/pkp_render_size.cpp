@@ -34,6 +34,7 @@
 #include "nxrt/platform_facts.h"
 #include "play_display.h"
 #include "render/pkp_phone_res.h"
+#include "render/pkp_photo_shot.h"
 
 namespace nxrt::games::pkp::play_detail {
 
@@ -99,6 +100,7 @@ float phone_res_install(const play::DisplaySettings& d, int window_w, int window
 // The scene's percent of the targets for [pkp] resolution, lowered by the phone's dynamic resolution when it is on. [upscale]
 // scene_scale_watch, a test aid, wins over the setting with a percent of the screen too.
 int phone_scene_pct(bool dyn) {
+    if (photo_shot::active()) return 100;   // a photo for the gallery: all of the targets
     const int c = g_ph_ceiling.load(std::memory_order_relaxed), w = extras::scene_scale_watch();
     const int cap = w > 0 ? std::clamp(w, std::min(kPhoneResMin, c), c) : phone_res_value();
     const int pct = dynres_pct(cap, dyn);
@@ -151,6 +153,7 @@ std::atomic<float> g_vp_kx{1.0f}, g_vp_ky{1.0f};
 
 int hook_copy_params(::Ctx* c, uint64_t, void*) {
     State& s = st();
+    photo_shot::frame(s.base);
     // a phone runs its own dynamic resolution (pkp_dynres.cpp): its percent is written like a fixed one, over the game's own pick
     const bool dyn = !facts::kPhone && s.dynres.load(std::memory_order_relaxed);
     const int pct = [&] {

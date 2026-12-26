@@ -319,10 +319,10 @@ void Overlay::draw(const FrameInfo& f) {
     const bool menu_vis = s.visible && !bare;
     const bool quit_on = s.quit_open && !bare;
     const bool kb_on = !s.quit_open && s.kb_poll() && !bare;
-    const bool save_on = s.save_notice_visible(now_s);
+    const bool save_on = s.save_notice_visible(now_s) && !bare;
     const bool notices_on = notices::any() && !s.ctx.renderer->capture_pending();   // mods' messages: never in a screenshot
     const bool notice_tex_on = !s.notice_tex.empty();   // pictures of messages still held: frames go on until they are given back
-    const bool layer_on = s.layer_wanted();   // the game's layer (overlay_layer.cpp)
+    const bool layer_on = s.layer_wanted() && !bare;   // the game's layer (overlay_layer.cpp): touch marks and icons
     if (!menu_vis && !counter_on && !note_on && !save_on && !notices_on && !notice_tex_on && !ptr_on && !kb_on && !quit_on && !layer_on) {
         s.last_frame = now;
         s.counter_was_on = false;

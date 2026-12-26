@@ -241,6 +241,9 @@
     <string name="ui_set_game">游戏</string>
     <string name="ui_set_language">语言</string>
     <string name="ui_set_vibration">振动</string>
+    <string name="ui_set_photos">将照片保存到相册</string>
+    <string name="ui_set_photos_note">用游戏内相机拍摄的照片也会以屏幕的完整分辨率保存到手机相册，且不含 HUD。</string>
+    <string name="ui_photo_failed">无法将照片保存到相册。请检查剩余存储空间。</string>
     <string name="ui_set_automatic">自动</string>
     <string name="ui_set_gameplay">游戏玩法</string>
     <string name="ui_set_gameplay_note">新的玩法：可在此处逐项开启或关闭。它们在下次启动游戏时生效，并且需要用此版本构建的游戏（更新后请重新设置一次）。</string>

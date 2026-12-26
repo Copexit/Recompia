@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "nxrt/screenshot.h"
 #include "nxrt/extras.h"
 
 // VMA handles (the allocator header is only included by the .cpp files).
@@ -431,9 +432,12 @@ public:
     // One capture at a time, any thread: false (nothing changed) while an earlier request has not been taken yet.
     bool request_screenshot(const std::string& png_path, bool bare = false);
     bool capture_next_frame(std::vector<uint8_t>* rgba, uint32_t* width, uint32_t* height);
-    // True while a screenshot or a frame capture is requested and has not been taken yet (safe from any thread).
+    // A picture for the player (screenshot.h photo): the next frame that ends, bare, as 8-bit SDR RGBA. The frame waits for the copy only;
+    // the conversion and `picture` run on a worker thread. False while another capture is pending, or when frames cannot be read back.
+    bool capture_photo(screenshot::Photo photo);
+    // For the overlay, while a frame ends (presenting thread): this frame is a screenshot or a frame capture.
     bool capture_pending() const;
-    // True while the pending capture is a bare screenshot: the overlay draws none of its menus, prompts and notices into it.
+    // The same for a bare screenshot or a photo: the overlay draws none of its menus, prompts and notices into it.
     bool capture_bare() const;
 
     RendererStats stats() const;
@@ -450,6 +454,7 @@ bool save_png_rgba(const std::string& path, const uint8_t* rgba, uint32_t w, uin
 bool load_png_rgba(const std::string& path, std::vector<uint8_t>* rgba, uint32_t* w, uint32_t* h);
 // Waits (at most 15 s) for the screenshot files the renderer still writes on a worker.
 void wait_screenshot_writes();
+void wait_photos();   // at most 3 s, before the process ends: photos (Renderer::capture_photo) their caller has not kept yet
 struct ImageDiff {
     uint32_t width = 0, height = 0;
     bool same_size = false;

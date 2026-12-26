@@ -241,6 +241,9 @@
     <string name="ui_set_game">Gioco</string>
     <string name="ui_set_language">Lingua</string>
     <string name="ui_set_vibration">Vibrazione</string>
+    <string name="ui_set_photos">Salva le foto nella galleria</string>
+    <string name="ui_set_photos_note">Le foto scattate con la fotocamera del gioco finiscono anche nella galleria del telefono, alla risoluzione piena dello schermo e senza HUD.</string>
+    <string name="ui_photo_failed">Impossibile salvare la foto nella galleria. Controlla lo spazio libero.</string>
     <string name="ui_set_automatic">Automatico</string>
     <string name="ui_set_gameplay">Gameplay</string>
     <string name="ui_set_gameplay_note">Nuovi modi di giocare: attiva o disattiva ciascuno qui. Hanno effetto al prossimo avvio del gioco e richiedono il gioco compilato con questa versione (Configura di nuovo una volta dopo un aggiornamento).</string>
