@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.27.1 (build E: Ettin Hotfix a1)
+
+**Update:** press **Update** in the launcher (on Android, install the new APK). If you come from 0.27.0, that is all. If you come from an older version, read the 0.27.0 notes below too. Saves, co-op worlds, settings and finished shaders are kept, and no shader is translated again.
+
+**Co-op:** everybody in a co-op world needs 0.27.1, servers too: it cannot play together with older versions. If the launcher shows **Update co-op**, press it once.
+
+**On a Mac with 0.27.0:** the launcher does not open, so it cannot update itself. Download 0.27.1 for macOS from this page and install it over the old version.
 
 ### Launcher
+- Fixed the launcher closing on every start on Macs (#1554). Thanks to @IcelandicIcecream for finding and fixing it.
 - **Classic look:** prefer the older launcher? **Launcher settings > General > Look > Classic** brings back its layout, colours and background. Everything else works the same, and you can switch back any time.
+- Notices in the launcher can have buttons. The first one changes to the classic look with one press.
 
 ## 0.27.0 (build E: Echidna)
 
