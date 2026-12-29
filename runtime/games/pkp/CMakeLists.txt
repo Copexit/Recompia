@@ -156,6 +156,7 @@ if(TARGET nxrt_gfx)
         "${_pkp}/render/pkp_far_view.cpp"
         "${_pkp}/render/pkp_vr_stage.cpp"
         "${_pkp}/render/pkp_vr_follow.cpp"
+        "${_pkp}/render/pkp_vr_table.cpp"
         "${_pkp}/render/pkp_view_projection.cpp"
         # input
         "${_pkp}/input/pkp_play.cpp"
@@ -516,6 +517,7 @@ if(TARGET nxrt_gfx)
         "${_pkp}/render/pkp_far_view.cpp"
         "${_pkp}/render/pkp_vr_stage.cpp"
         "${_pkp}/render/pkp_vr_follow.cpp"
+        "${_pkp}/render/pkp_vr_table.cpp"
         "${_pkp}/core/pkp_view_offset.cpp"
         "${_pkp}/render/pkp_view_projection.cpp"
         "${_pkp}/input/pkp_play.cpp"
