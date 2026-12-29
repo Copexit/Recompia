@@ -170,6 +170,7 @@ if(TARGET nxrt_gfx)
         "${_pkp}/input/pkp_touch_photo.cpp"
         "${_pkp}/input/pkp_touch_pinch.cpp"
         "${_pkp}/input/pkp_touch_visibility.cpp"
+        "${_pkp}/input/pkp_vr_build.cpp"
         "${_pkp}/input/pkp_touch_world.cpp"
         "${_pkp}/input/pkp_jump.cpp"
         "${_pkp}/input/pkp_kbm.cpp"
