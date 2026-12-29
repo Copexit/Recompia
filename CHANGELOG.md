@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### VR headsets (Android)
+
+- Added VR on Meta Quest 3 to the Android app. Copy the APK to the headset and prepare the game as on a phone. The first Play asks how you want to play, and **Settings > Headset** changes it later.
+  - **Big screen**: the game on a large screen with depth in front of you.
+  - **Stage**: the world as a small model that stays in place while your character walks through it. Hold both grips to move, turn and scale it, or fly through it.
+  - **Behind the character**: the camera moves with your head.
+  - **First person** and **Table** are experimental. Table puts a piece of the world on the real table in your room.
+- Added the headset's controllers: they work like a gamepad and also point at the game's menus.
+- Added building by pointing: point at a block with a controller to take it or to place what you hold. This needs game version 3.0.0.
+- Added a sheet with all buttons, the views and the settings for comfort, text size and picture. Hold the menu button to open it.
+- Changed the app's permissions: it now asks a headset for hand tracking. Your hands are not read; without the permission the headset can put its own message over the game when the controllers sleep.
+- Phones and PCs without a headset do not get the VR part.
+- **Still not:** a perfect picture beside near things. The two eyes are made from the game's one picture, so the edges of near things may look warped or smeared where one eye sees past them.
+- **Still not:** building by pointing with game versions other than 3.0.0. It is also off in scenes and in someone else's world.
+- **Still not:** other headsets. Only the Meta Quest 3 was tested.
+
 ## 0.28.10
 
 **Update:** for co-op, update the server and all players together and choose **Update co-op**. Shaders are kept.
