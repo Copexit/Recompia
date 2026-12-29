@@ -46,6 +46,8 @@ object TouchOverlay {
     private lateinit var overlay: InputOverlay
     private lateinit var editBar: LinearLayout
     private var padPresent = false
+    /** The flat window on a headset: its controllers are listed as a pad, but only point here, and their stick arrives as scrolling. */
+    private var headsetWindow = false
     private var editing = false
 
     /** Set when the last physical pad went away in touch auto: the pad stays hidden until "Show" or the next start. */
@@ -77,6 +79,7 @@ object TouchOverlay {
     @JvmStatic
     fun attach(activity: SDLActivity) {
         this.activity = activity
+        headsetWindow = org.recompia.pkp.GameLauncher.isHeadset(activity) && activity !is org.recompia.pkp.VrActivity
         inbox.clear()   // a pick left from an earlier session in this process is not applied to this one
         OverlayPrefs.syncCameraFromIni(OverlayPrefs.of(activity))
         val ini = Ini.load(Paths.pkpIni).get("pkp", "touch_mode")?.trim()?.lowercase()
@@ -223,7 +226,7 @@ object TouchOverlay {
     }
 
     private fun isPhysicalPad(d: InputDevice?): Boolean {
-        if (d == null || d.isVirtual || d.id < 0) return false
+        if (d == null || d.isVirtual || d.id < 0 || headsetWindow && d.vendorId == 0x2833) return false
         val s = d.sources
         return (s and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
             (s and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
@@ -255,9 +258,33 @@ object TouchOverlay {
                 val e = args?.getOrNull(0) as? InputEvent
                 if (e != null && isPhysicalPad(e.device)) main.post(::updatePads)
             }
-            if (args == null) method.invoke(original) else method.invoke(original, *args)
+            if (headsetWindow && method.name == "dispatchGenericMotionEvent" && scrollStick(args[0] as MotionEvent)) true
+            else if (args == null) method.invoke(original) else method.invoke(original, *args)
         } as Window.Callback
     }
+
+    /**
+     * The headset's window: the stick of the controller that points at it scrolls. That is the left stick here, always pushed fully, as
+     * the strength of a scroll step says nothing sure about the stick. Nothing tells when the stick is let go: without another
+     * step for [SCROLL_HOLD_MS] it is centred. False: not a scroll, or the on-screen pad is off, so the window handles it as usual.
+     */
+    // ponytail: a mouse wheel walks a short step too; tell it apart by its device once that proves a nuisance
+    private fun scrollStick(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_SCROLL || !overlay.controlsVisible || editing) return false
+        val x = e.getAxisValue(MotionEvent.AXIS_HSCROLL)
+        val y = -e.getAxisValue(MotionEvent.AXIS_VSCROLL)   // scrolling up is walking away
+        val length = kotlin.math.hypot(x, y)
+        main.removeCallbacks(scrollEnd)
+        if (length < SCROLL_MIN) scrollEnd.run() else {
+            SdlVirtualGamepad.stick(OverlayStick.LEFT, x / length, y / length)
+            main.postDelayed(scrollEnd, SCROLL_HOLD_MS)
+        }
+        return true
+    }
+
+    private const val SCROLL_HOLD_MS = 200L
+    private const val SCROLL_MIN = 0.01f
+    private val scrollEnd = Runnable { SdlVirtualGamepad.stick(OverlayStick.LEFT, 0f, 0f) }
 
     private fun showMenu() {
         val p = OverlayPrefs.of(activity)
