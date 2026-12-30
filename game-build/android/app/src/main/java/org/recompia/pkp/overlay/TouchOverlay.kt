@@ -239,7 +239,7 @@ object TouchOverlay {
             Log.i(TAG, "overlay: physical gamepad ${if (present) "connected: ${pads.joinToString { it.name }}" else "gone"}")
         }
         if (present) keptHidden = false
-        else if (padPresent && runtimeSetting == SETTING_AUTO && runtimeMode != MODE_OFF && OverlayPrefs.autohide(OverlayPrefs.of(activity))) {
+        else if (!headsetWindow && padPresent && runtimeSetting == SETTING_AUTO && runtimeMode != MODE_OFF && OverlayPrefs.autohide(OverlayPrefs.of(activity))) {
             keptHidden = true
             Log.i(TAG, "overlay: physical gamepad gone: on-screen pad kept hidden (touch auto)")
         }
