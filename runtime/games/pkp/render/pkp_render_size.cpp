@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 
 #include "nxrt/config.h"
 #include "nxrt/extras.h"
@@ -482,8 +483,12 @@ namespace nxrt::games::pkp {
 
 int phone_res_ceiling() { return play_detail::g_ph_ceiling.load(std::memory_order_relaxed); }
 int phone_res_max() { return play_detail::g_ph_max.load(std::memory_order_relaxed); }
+settings::Key phone_res_key() {
+    static const bool flat = std::getenv("NXRT_HEADSET_WINDOW") != nullptr;   // GameActivity.kt
+    return flat ? settings::Key::FlatResolution : settings::Key::Resolution;
+}
 int phone_res_setting() {
-    const int top = phone_res_max(), v = static_cast<int>(settings::get_int(settings::Key::Resolution));
+    const int top = phone_res_max(), v = static_cast<int>(settings::get_int(phone_res_key()));
     return std::clamp(v > 0 ? v : top, kPhoneResMin, top);
 }
 int phone_res_value() { return std::min(phone_res_setting(), phone_res_ceiling()); }

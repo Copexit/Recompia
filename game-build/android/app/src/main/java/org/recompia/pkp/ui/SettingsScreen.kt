@@ -65,7 +65,7 @@ fun SettingsScreen(onBack: () -> Unit, onUpdate: () -> Unit) {
     val groups = remember(ctx, configuration) { SettingsModel.groups(ctx) }
     val top = groups.indexOfFirst { it.title == R.string.ui_set_display } + 2   // Display and Game, and a headset's groups before them
     var values by remember(groups) { mutableStateOf(runCatching { SettingsModel.read(ctx, groups) }.getOrDefault(emptyMap())) }
-    val set = { row: SettingsModel.Row, v: String -> writeSetting(ctx, row, v); values = values + SettingsModel.after(row, v) }
+    val set = { row: SettingsModel.Row, v: String -> writeSetting(ctx, row, v); values = values + (row.id to v) }
     val readable = values.isNotEmpty()
     Page(
         stringResource(R.string.ui_settings), onBack,

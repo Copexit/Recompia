@@ -138,7 +138,7 @@ void res_set(S&, int pos) {   // the game ini at once: the scene follows from th
     const std::vector<int> v = res_values();
     const int pct = v[static_cast<size_t>(std::clamp(pos, 0, static_cast<int>(v.size()) - 1))];
     if (pct == phone_res_setting()) return;   // set again by another row's preview: no write to the ini
-    settings::set_int(settings::Key::Resolution, pct);
+    settings::set_int(phone_res_key(), pct);
     // the frame rate counter's line too, at once: it is otherwise published by the per-frame copy of the game's size parameters,
     // which may not run while the game's menu is open (a step back up to 50 % on a Tensor G2 phone showed 45 % there)
     gfx::tuning().res_pct.store(phone_res_value(), std::memory_order_relaxed);

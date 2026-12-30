@@ -187,8 +187,11 @@ object SettingsModel {
             Toggle("vr_screen_curved", File.PKP, "vr", "screen_curved", R.string.ui_set_vr_curved, false),
             Choice("vr_passthrough", File.PKP, "vr", "passthrough", R.string.ui_set_vr_room, "0", listOf(
                 Option("0", R.string.ui_set_vr_room_black), Option("1", R.string.ui_set_vr_room_real)), note = R.string.ui_set_vr_room_note),
+        )), Group(R.string.ui_set_vr_mode_flat, listOf(
+            Choice("flat_resolution", File.PKP, "pkp", "flat_resolution", R.string.ui_set_render_scale, "100", (15..100 step 5).map { Option("$it", text = "$it%") },
+                note = R.string.ui_set_render_note),
         )), Group(R.string.ui_set_vr_sharp, listOf(
-            // the resolution row as three choices, the same as on the sheet in the game (nxrt/vr.h kPictures)
+            // the resolution row (which a headset has here only) as three choices, the same as on the sheet in the game (nxrt/vr.h kPictures)
             Choice(VR_PICTURE, File.PKP, "pkp", "resolution", R.string.ui_set_vr_sharp, "50", listOf(
                 Option("50", R.string.vr_opt_fast), Option("60", R.string.vr_opt_balanced), Option("71", R.string.vr_opt_sharp)), note = R.string.ui_set_vr_sharp_note),
         )), Group(R.string.ui_set_vr_advanced, listOf(
@@ -201,7 +204,7 @@ object SettingsModel {
             Choice("vr_power", File.PKP, "vr", "power", R.string.ui_set_vr_power, "highest", listOf(
                 Option("highest", R.string.ui_set_vr_power_highest), Option("low", R.string.ui_set_vr_power_low)), note = R.string.ui_set_vr_power_note),
         )))
-        return headset + listOf(display, game) + hdr + gameplay
+        return headset + listOf(if (headset.isEmpty()) display else display.copy(rows = display.rows.filter { it.id != RESOLUTION }), game) + hdr + gameplay
     }
 
     /** Each mod's settings directly under its switch, in schema order (launcher gameplayRows). */
@@ -288,12 +291,6 @@ object SettingsModel {
     fun setVrMode(ps: Profiles.PlayerSettings, dir: java.io.File, mode: String) {
         ps.writeKey(dir, "pkp", "vr", "screen", if (mode == VR_FLAT) "0" else "1")
         if (mode != VR_FLAT) ps.writeKey(dir, "pkp", "vr", "view", mode)
-    }
-
-    /** The rows' values once `row` is set to `value`. */
-    fun after(row: Row, value: String) = when {
-        row.id == VR_PICTURE || row.id == RESOLUTION -> mapOf(VR_PICTURE to value, RESOLUTION to value)   // two rows of one key
-        else -> mapOf(row.id to value)
     }
 
     /** Current values by row id: the active player's layered file value, else the schema default. */
