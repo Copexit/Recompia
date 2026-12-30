@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Report a bug** (F1): the empty line now says what helps ("In a few words: what happened, and where?"), and **Send** needs more than a letter or two.
+
 ### Play in VR on Meta Quest 3
 
 Put on the headset and step into the game. It is the same Android app as on a phone: no PC and no streaming.
