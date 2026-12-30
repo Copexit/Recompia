@@ -98,7 +98,10 @@
             android:resizeableActivity="true"
             android:preferMinimalPostProcessing="true"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+            <!-- For free windows only: 1920 x 1080 pixels at a Quest 3's own density, where the flat window would open at 1280 x 800 -->
+            <layout android:defaultWidth="1536dp" android:defaultHeight="864dp" android:gravity="center" />
+        </activity>
 
         <!-- The same game in a VR headset (GameLauncher picks it there): no launcher entry, so a phone never shows it -->
         <activity

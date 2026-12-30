@@ -188,7 +188,7 @@ object SettingsModel {
             Choice("vr_passthrough", File.PKP, "vr", "passthrough", R.string.ui_set_vr_room, "0", listOf(
                 Option("0", R.string.ui_set_vr_room_black), Option("1", R.string.ui_set_vr_room_real)), note = R.string.ui_set_vr_room_note),
         )), Group(R.string.ui_set_vr_mode_flat, listOf(
-            Choice("flat_resolution", File.PKP, "pkp", "flat_resolution", R.string.ui_set_render_scale, "100", (15..100 step 5).map { Option("$it", text = "$it%") },
+            Choice("flat_resolution", File.PKP, "pkp", "flat_resolution", R.string.ui_set_render_scale, "65", (15..100 step 5).map { Option("$it", text = "$it%") },
                 note = R.string.ui_set_render_note),
         )), Group(R.string.ui_set_vr_sharp, listOf(
             // the resolution row (which a headset has here only) as three choices, the same as on the sheet in the game (nxrt/vr.h kPictures)

@@ -15,7 +15,7 @@ Put on the headset and step into the game. It is the same Android app as on a ph
 - **Behind the character**: you stand in the world, a few steps behind your character.
 - **First person** (experimental): you see through your character's eyes.
 - **Table** (experimental): a piece of the world on the real table in your room.
-- **Flat window**: the game as a normal app window, without VR. Connect a Bluetooth controller for it. The headset's own controllers only point there: the left stick walks, the right one turns the camera, and you tap the on-screen buttons. The app says so when you press **Play** without a controller.
+- **Flat window**: the game as a normal app window of 1920 × 1080, without VR. The scene is drawn at 65% and scaled up, which you can change under **Flat window** in Settings. Connect a Bluetooth controller for it. The headset's own controllers only point there: the left stick walks, the right one turns the camera, and you tap the on-screen buttons. The app says so when you press **Play** without a controller.
 
 **With the controllers**
 
