@@ -55,6 +55,7 @@
 #include "render/pkp_effect_targets.h"
 #include "render/pkp_taa.h"
 #include "ui/pkp_title.h"
+#include "ui/pkp_hand_art.h"
 #include "ui/pkp_vr_prompts.h"
 
 #include <algorithm>
@@ -105,6 +106,7 @@ constexpr uint64_t kFrameUpdate = M(0x2123084);
 //                       records copy them (the touch map reads those); a key guide client, so before key_guide. Shares the quad
 //                       builder's site with cross_guide and loading_backdrop (all return 0)
 //   vr_prompts          only in a headset: before menu like prompt_scale (the same sites), and after it
+//   hand_art            only in a headset, no hooks: tells the headset session where the controllers' pictures come from
 //   loading_backdrop   after play: uses the canvas size set by its UI camera hook
 //   cross_guide        shares the quad builder's site with loading_backdrop (both hooks return 0, so both run); no order between them
 // No other two features hook the same address, except the journal, which may watch any site (its hooks read and return 0).
@@ -130,7 +132,7 @@ constexpr Entry kEntries[] = {
 #if NXRT_TESTTOOLS
     port(&kMovieTestFeature),
 #endif
-    port(&prompt_scale::kPromptScaleFeature), port(&kVrPromptsFeature), port(&kMenuFeature), port(&kCrossGuideFeature), port(&kLoadingBackdropFeature), port(&kQualityFeature), port(&kJobSpinFeature), port(&kAudioDspFeature),
+    port(&prompt_scale::kPromptScaleFeature), port(&kVrPromptsFeature), port(&kHandArtFeature), port(&kMenuFeature), port(&kCrossGuideFeature), port(&kLoadingBackdropFeature), port(&kQualityFeature), port(&kJobSpinFeature), port(&kAudioDspFeature),
     port(&kFarViewFeature), port(&kJobPoolFeature),   // in this order: both hook the job pool's start, and the second ends the chain
     port(&kWorkerInputsFeature), port(&kEffectTargetsFeature), port(&kLoadFailuresFeature), port(&kGfxHeapFeature),
     port(&kTaaFeature),

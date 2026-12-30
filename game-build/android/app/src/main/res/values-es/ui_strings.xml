@@ -745,6 +745,8 @@
     <string name="vr_start_note">Hay más formas de jugar en los ajustes.</string>
     <string name="ui_set_vr_haptics">Vibración al construir</string>
     <string name="ui_set_vr_haptics_note">El mando vibra un instante al apuntar a otro bloque y al coger o colocar uno.</string>
+    <string name="ui_set_vr_hands">Mandos con cara</string>
+    <string name="ui_set_vr_hands_note">Los mandos de tus manos cobran vida: miran alrededor y reaccionan a lo que haces. La cara sale de tus propios archivos del juego. Desactivado: mandos normales. Se aplica en el próximo inicio.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">Pulsa e inclina: siguiente objeto</string>
     <string name="vr_line_table">Apunta a tu mesa y aprieta el gatillo</string>

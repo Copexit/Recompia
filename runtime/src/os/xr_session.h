@@ -2,6 +2,7 @@
 // The headset session (os_android_xr.cpp); what it explains to the player is in xr_guide.cpp.
 #pragma once
 #include "xr_pad.h"
+#include "os_android_hands.h"
 
 #if defined(__ANDROID__)
 namespace nxrt::os {
@@ -117,8 +118,42 @@ struct Session {
     int guide_layers(const XrPose& head, XrCompositionLayerQuad* out);
 
     // The beam from the controller to the panel, the dot on it, what the hands hold, and the cards. Returns how many.
-    static constexpr int kArtLayers = 2 * 2 + 3 + 3 + 6, kMostLayers = 16;   // 16: what every runtime takes
+    static constexpr int kArtLayers = 2 * 2 + 3 + 3 + 6 + 1, kMostLayers = 16;   // 16: what every runtime takes
     int art_layers(const XrPose& head, XrCompositionLayerQuad out[kArtLayers]);
+
+    // [vr] hand_model (os_android_hands.h). Opened when it is first wanted: one long frame.
+    PFN_vkGetInstanceProcAddr vk_get = nullptr;
+    VkInstance vk_instance = VK_NULL_HANDLE;
+    VkPhysicalDevice vk_gpu = VK_NULL_HANDLE;
+    VkDevice vk_device = VK_NULL_HANDLE;
+    bool vk_two = false;                // it has a second queue
+    HandModel hands_3d;
+    int hands_3d_open = 0;              // 1 yes, 2 soon, -1 it cannot be
+    std::future<bool> hands_3d_opening;
+    float hands_there[2] = {};          // 0..1, softly: the one rule is in draw_hands
+    int beam_at = 0, beam_end = 0;      // which of art_layers' the menu's beam and its mark are
+    int no_ray = 0;                     // frames in a row a menu's beam was not to be had
+    xr::Volt volt[2];
+    double volt_at = 0;
+    float volt_seen[2][3] = {}, volt_turned[2][4] = {};   // where each hand was when it last moved, how it was held
+    bool volt_rests[2] = {};            // a finger on its trigger
+    float aim_dot[2][3] = {};           // where its beam ended, and when that was
+    double aim_dot_at[2] = {-1, -1};
+    // [vr] hand_model: what each beam does. It grows and goes in moments, a drop runs home along it at a take and out at a placing, a refusal closes the ring to a cross
+    struct Ray {
+        float shown = 0, much = 0, refused = 0, waves = 1;
+        double seen = -1, step = -1, sent = -10, no = -10;
+        bool out = false, known = false;
+        uint32_t took = 0, put = 0, nos = 0;
+    } ray[2];
+    bool rays() const { return hands_3d_open == 1 && vr::hand_model() && hands_3d.works(); }
+    int ray_layers(const XrPose& head, int h, const float aimed[3], const float to[3], const vr::Aim* a, bool can, bool down, XrCompositionLayerQuad* out);
+    double touch_at = -1, felt_at = -10;
+    int spark_layers(const XrPose& head, XrCompositionLayerQuad* out);
+    void ray_look(int h, const float col[3], float pull, HandsIn::Hand::Beam& b);
+    xr::Spirit::In feelings(int h);
+    float keys_in[2][4] = {};
+    void draw_hands(const XrPose& now, const float light[2][3]);   // light: what the game's picture throws, left and right
 
     bool device(XrSystemId sys, XrGraphicsBindingVulkan2KHR& gb);
 

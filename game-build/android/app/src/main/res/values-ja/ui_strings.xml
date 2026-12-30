@@ -745,6 +745,8 @@
     <string name="vr_start_note">ほかの遊び方は設定にあります。</string>
     <string name="ui_set_vr_haptics">建築時の振動</string>
     <string name="ui_set_vr_haptics_note">別のブロックを指したとき、ブロックを持ったとき、置いたときにコントローラーが軽く振動します。</string>
+    <string name="ui_set_vr_hands">顔のあるコントローラー</string>
+    <string name="ui_set_vr_hands_note">手に持ったコントローラーが生き生きと動き、周りを見たり操作に反応したりします。顔はあなた自身のゲームファイルから読み込みます。オフ：通常のコントローラー。次回の起動から有効です。</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">押しこんで倒す: 次の道具</string>
     <string name="vr_line_table">テーブルを指して、トリガーを引く</string>

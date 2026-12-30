@@ -169,6 +169,7 @@ object SettingsModel {
             VR_TIPS_ROW,
             Toggle("vr_build", File.PKP, "vr", "build", R.string.ui_set_vr_build, true, note = R.string.ui_set_vr_build_note),
             Toggle("vr_haptics", File.PKP, "vr", "haptics", R.string.ui_set_vr_haptics, true, "vr_build", R.string.ui_set_vr_haptics_note),
+            Toggle("vr_hand_model", File.PKP, "vr", "hand_model", R.string.ui_set_vr_hands, true, note = R.string.ui_set_vr_hands_note),
             Toggle("vr_left_handed", File.PKP, "vr", "left_handed", R.string.ui_set_vr_left, false, note = R.string.ui_set_vr_left_note),
         )), Group(R.string.ui_set_vr_comfort, listOf(
             Choice("vr_snap_turn", File.PKP, "vr", "snap_turn", R.string.ui_set_vr_turn, "30", listOf(

@@ -597,7 +597,10 @@ Android on an OpenXR headset, tested on a Meta Quest 3. The controllers are read
 | `vr` | `turn_speed` | `90` | `NXRT_VR_TURN_SPEED` | `games/pkp/render/pkp_vr_follow.cpp`, `src/os/xr_pad.h` | Degrees a second with `snap_turn = 0` (20 to 360). |
 | `vr` | `vignette` | `50` | `NXRT_VR_VIGNETTE` | `games/pkp/render/pkp_vr_follow.cpp`, `src/gfx/extras/stereo_show.cpp`, `src/gfx/extras/vr_view.cpp` | How far the view narrows while the player is moved or turned, in percent. `0`: not at all. |
 | `vr` | `build` | `true` | `NXRT_VR_BUILD` | `games/pkp/input/pkp_vr_build.cpp`, `src/gfx/extras/stereo.cpp`, `src/os/os_android_xr.cpp`, `src/os/xr_guide.cpp` | Taking and placing blocks by pointing with a hand (game version 3.0.0). |
-| `vr` | `haptics` | `true` | `NXRT_VR_HAPTICS` | `src/os/xr_pad.h` | The controllers' ticks when pointing, taking and placing. The game's own vibration is not changed. |
+| `vr` | `haptics` | `true` | `NXRT_VR_HAPTICS` | `src/os/xr_pad.h` | The controllers' ticks when pointing, taking and placing; with `hand_model` also at half and full pull of the trigger, when something is too far and when a controller wakes. The game's own vibration is not changed. |
+| `vr` | `hand_model` | `true` | `NXRT_VR_HAND_MODEL` | `src/gfx/extras/vr_view.cpp`, `src/os/os_android_xr.cpp` | The controllers in the hands get a face, which is read from the player's own game files at each start (`nxrt/hand_art.h`). `false`, or files without it: plain controllers. |
+| `vr` | `hand_pixels` | `1400` | `NXRT_VR_HAND_PIXELS` | `src/os/xr_hands.cpp` | How finely those controllers are drawn, in pixels for a unit of tangent (600 to 2400). |
+| `vr` | `hand_samples` | `2` | `NXRT_VR_HAND_SAMPLES` | `src/os/xr_hands.cpp` | Samples a pixel at their edges, 2 or 4. |
 | `vr` | `hand_sounds` | `100` | `NXRT_VR_HAND_SOUNDS` | `src/os/xr_pad.h` | Volume of the short sounds the hands make, in percent (0 to 300). |
 | `vr` | `left_handed` | `false` | `NXRT_VR_LEFT_HANDED` | `src/gfx/extras/vr_view.cpp` | Swaps the sticks, triggers, grips and buttons of both hands. |
 | `vr` | `panel_size` | `100` | `NXRT_VR_PANEL_SIZE` | `src/gfx/extras/stereo_panel.cpp`, `src/gfx/extras/vr_view.cpp` | Size of the game's menus and texts in the views inside the world, in percent (50 to 200). |

@@ -745,6 +745,8 @@
     <string name="vr_start_note">更多玩法在設定中。</string>
     <string name="ui_set_vr_haptics">建造時震動</string>
     <string name="ui_set_vr_haptics_note">控制器指向另一個方塊、拿起或放置方塊時會輕微震動。</string>
+    <string name="ui_set_vr_hands">有表情的控制器</string>
+    <string name="ui_set_vr_hands_note">手中的控制器會活起來：環顧四周，並對你的操作做出反應。臉部來自你自己的遊戲檔案。關閉：一般控制器。下次啟動時生效。</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">按下並推動：下一個道具</string>
     <string name="vr_line_table">指向你的桌子並扣下扳機</string>

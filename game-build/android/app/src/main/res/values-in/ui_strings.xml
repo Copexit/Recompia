@@ -745,6 +745,8 @@
     <string name="vr_start_note">Cara bermain lainnya ada di setelan.</string>
     <string name="ui_set_vr_haptics">Getaran saat membangun</string>
     <string name="ui_set_vr_haptics_note">Kontroler bergetar singkat saat menunjuk blok lain dan saat blok diambil atau dipasang.</string>
+    <string name="ui_set_vr_hands">Kontroler berwajah</string>
+    <string name="ui_set_vr_hands_note">Kontroler di tanganmu menjadi hidup: melihat sekeliling dan bereaksi terhadap yang kamu lakukan. Wajahnya berasal dari file game milikmu sendiri. Mati: kontroler polos. Berlaku saat mulai berikutnya.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">Tekan dan dorong: item berikutnya</string>
     <string name="vr_line_table">Arahkan ke mejamu lalu tarik pelatuk</string>

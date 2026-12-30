@@ -202,6 +202,7 @@ if(TARGET nxrt_gfx)
         "${_pkp}/ui/pkp_cross_guide.cpp"
         "${_pkp}/ui/pkp_prompt_scale.cpp"
         "${_pkp}/ui/pkp_vr_prompts.cpp"
+        "${_pkp}/ui/pkp_hand_art.cpp"
         "${_pkp}/ui/pkp_title.cpp"
         "${_pkp}/ui/pkp_sort.cpp"
         "${_pkp}/ui/pkp_box_tabs.cpp"

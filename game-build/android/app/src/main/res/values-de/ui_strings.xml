@@ -745,6 +745,8 @@
     <string name="vr_start_note">Weitere Arten zu spielen stehen in den Einstellungen.</string>
     <string name="ui_set_vr_haptics">Vibration beim Bauen</string>
     <string name="ui_set_vr_haptics_note">Der Controller tickt, wenn er auf einen anderen Block zeigt und wenn einer aufgenommen oder gesetzt wird.</string>
+    <string name="ui_set_vr_hands">Controller mit Gesicht</string>
+    <string name="ui_set_vr_hands_note">Die Controller in deinen Händen werden lebendig: Sie schauen umher und reagieren auf dich. Das Gesicht kommt aus deinen eigenen Spieldateien. Aus: schlichte Controller. Gilt ab dem nächsten Start.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">Drücken und schieben: nächstes Item</string>
     <string name="vr_line_table">Auf deinen Tisch zeigen und den Trigger ziehen</string>

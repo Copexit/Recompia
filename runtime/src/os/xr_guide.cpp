@@ -97,7 +97,7 @@ int Session::guide_layers(const XrPose& head, XrCompositionLayerQuad* out) {
         float to[3], away = 0, ahead = 0;
         for (int i = 0; i < 3; ++i) to[i] = p.from[h][i] - head.pos[i], away += to[i] * to[i], ahead += to[i] * head.fwd[i];
         away = std::max(std::sqrt(away), 0.05f);
-        looks |= glance[h].step(away, ahead / away, page || !p.placed[h] || touches || pad.pointing.side == h || p.trigger[h] > 0.2f || p.grip[h] > 0.2f, at);
+        looks |= glance[h].step(away, ahead / away, page || !p.placed[h] || rays() || touches || pad.pointing.side == h || p.trigger[h] > 0.2f || p.grip[h] > 0.2f, at);
     }
     learn(view, page == xr::Sheet::Buttons || looks);
     const bool wakes = pad.asleep.who && (loading || !page);   // both, the left one, the right one: three lines after the lessons', on the loading card in its last row
@@ -149,7 +149,7 @@ int Session::guide_layers(const XrPose& head, XrCompositionLayerQuad* out) {
     for (int h = 0; h < 2 && (pads || hands_lit[h] > 0) && !live; ++h) {   // only what is before the eyes: each picture costs a few milliseconds on another thread
         float ahead = 0, away = 0;
         for (int i = 0; i < 3; ++i) ahead += (p.from[h][i] - head.pos[i]) * head.fwd[i], away += (p.from[h][i] - head.pos[i]) * (p.from[h][i] - head.pos[i]);
-        live = p.placed[h] && ahead > 0.6f * std::sqrt(away);
+        live = p.placed[h] && ahead > 0.6f * std::sqrt(away) && !rays();
     }
     int64_t touch = 0;
     if (page || looks || live) {
@@ -244,6 +244,7 @@ int Session::guide_layers(const XrPose& head, XrCompositionLayerQuad* out) {
             if (flat < 0.05f) continue;
             const float x[3] = {z[2] / flat, 0, -z[0] / flat}, y[3] = {z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]};
             out[n++] = art_quad({{h * kHand, 0}, {kHand, kHandH}}, hand.from, x, y, wide, wide * kHandH / kHand);
+        } else if (rays()) {   // draw_hands has them, in every place; never a drawing beside them
         } else if (drawn >= 0 && hands_lit[h] > 0 && (tint || pads || play)) {   // the controllers themselves, at the hands and along them
             float back[3], tip[3];
             for (int i = 0; i < 3; ++i) back[i] = hand.from[i] - 0.13f * hand.dir[i], tip[i] = hand.from[i] + 0.04f * hand.dir[i];

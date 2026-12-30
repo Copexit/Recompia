@@ -342,6 +342,12 @@ int Session::aim_layers(const XrPose& head, XrCompositionLayerQuad* out) {
         else std::copy(dot, dot + 3, dots[h]), have_dot[h] = true;
         for (int i = 0; i < 3; ++i) away += (dot[i] - head.pos[i]) * (dot[i] - head.pos[i]);
         away = std::sqrt(away);
+        std::copy(dot, dot + 3, aim_dot[h]), aim_dot_at[h] = static_cast<double>(now) * 1e-9;
+        const bool can = a.in_reach && (extras::aim::filled(a.put_lo, a.put_hi) ? a.can_put : a.can_take || a.can_put || vr::move_meant || vr::far_move);   // a ring: not from here
+        if (rays() && pad.newest.held[h]) {
+            n += ray_layers(head, h, hand.from, dot, &a, can, false, out + n);
+            continue;
+        }
         n += beam_quad(head, hand.from, dot, {{84, kCardH + 12}, {24, 48}}, extras::aim::size::kBeam, out + n);
         float z[3], up[3];   // the dot looks at the head
         for (int i = 0; i < 3; ++i) z[i] = (head.pos[i] - dot[i]) / std::max(away, 0.01f);
@@ -349,7 +355,6 @@ int Session::aim_layers(const XrPose& head, XrCompositionLayerQuad* out) {
         if (l < 0.05f) continue;
         const float x[3] = {z[2] / l, 0, -z[0] / l};
         up[0] = z[1] * x[2], up[1] = z[2] * x[0] - z[0] * x[2], up[2] = -z[1] * x[0];
-        const bool can = a.in_reach && (extras::aim::filled(a.put_lo, a.put_hi) ? a.can_put : a.can_take || a.can_put || vr::move_meant || vr::far_move);   // a ring: not from here
         const float wide = away * size::kDot * (1 + 1.5f * miss);
         out[n++] = art_quad({{can && miss <= 0 ? 8 : 168, kCardH + 4}, {64, 64}}, dot, x, up, wide, wide);
     }
@@ -366,7 +371,9 @@ int Session::held_layers(int h, const XrPose& head, const float* dot, const extr
     if (!vr::aim(h, a) || !xr_hand(h, hand)) return 0;
     int n = 0;
     constexpr float kLag = 0.045f;   // seconds what is held comes after the hand
-    carry[h].step(a, hand.from, hand.dir, head.pos, dot, seen.inside ? (a.hi[0] - a.lo[0]) / seen.stage.units : 0.12f, dt, !hand.point, kLag);
+    float from[3] = {hand.from[0], hand.from[1], hand.from[2]}, front[3];
+    if (rays() && pad.newest.held[h] && hands_3d.tip(h, front)) extras::aim::beside(front, hand.dir, pad.newest.hold_at[h], head.pos, h ? 1 : -1, from);
+    carry[h].step(a, from, hand.dir, head.pos, dot, seen.inside ? (a.hi[0] - a.lo[0]) / seen.stage.units : 0.12f, dt, !hand.point, kLag);
     if (carry[h].on && held_window) {
         if (held_id != a.held) held_id = a.held, held_version = ~0u;
         static extras::aim::Tiles tiles;
@@ -414,6 +421,7 @@ int Session::held_layers(int h, const XrPose& head, const float* dot, const extr
 }
 
 int Session::art_layers(const XrPose& head, XrCompositionLayerQuad out[kArtLayers]) {
+    beam_at = beam_end = 0;
     if (!art) return 0;
     int n = 0;
     const Pad::Beam& b = pad.beam;
@@ -423,7 +431,10 @@ int Session::art_layers(const XrPose& head, XrCompositionLayerQuad out[kArtLayer
     if (sheet) n = guide_layers(head, out);   // under the beam and the dot on it
     else if (XrHand hand; !b.on && vr::placing(&by, spot) && xr_hand(by, hand)) n = beam_quad(head, hand.from, spot, {{84, kCardH + 12}, {24, 48}}, 0.008f, out);
     else if (!b.on) n = aim_layers(head, out);
-    if (b.on) {
+    beam_at = n;
+    int ray_n = 0;
+    if (b.on && rays() && pad.newest.held[b.hand]) ray_n = ray_layers(head, b.hand, b.from, b.to, nullptr, b.dot, b.down, out + n), no_ray = ray_n ? 0 : no_ray + 1, n += ray_n;
+    if (b.on && !ray_n && (!rays() || !pad.newest.held[b.hand] || no_ray > 12)) {   // a menu is never without its beam; the drawn one comes with the next picture or two
         float away = 0;
         n += beam_quad(head, b.from, b.to, {{84, kCardH + 12}, {24, 48}}, extras::aim::size::kBeam, out + n);
         if (b.dot) {
@@ -432,10 +443,12 @@ int Session::art_layers(const XrPose& head, XrCompositionLayerQuad out[kArtLayer
             out[n++] = art_quad({{8, kCardH + 4}, {64, 64}}, b.to, b.right, b.panel.up, size, size);
         }
     }
+    beam_end = n;
+    n += spark_layers(head, out + n);
     return sheet ? n : n + guide_layers(head, out + n);
 }
 
-// The session's own device: the system's loader and driver, one queue, never submitted to.
+// The session's own device: the system's loader and driver, one queue; only draw_hands submits to it.
 bool Session::device(XrSystemId sys, XrGraphicsBindingVulkan2KHR& gb) {
     XR_FN(inst, xrGetVulkanGraphicsRequirements2KHR);
     XR_FN(inst, xrCreateVulkanInstanceKHR);
@@ -456,14 +469,38 @@ bool Session::device(XrSystemId sys, XrGraphicsBindingVulkan2KHR& gb) {
     if (vr != VK_SUCCESS) { NXLOG_E(kTag, "Vulkan instance %d", static_cast<int>(vr)); return false; }
     XrVulkanGraphicsDeviceGetInfoKHR gi{XR_TYPE_VULKAN_GRAPHICS_DEVICE_GET_INFO_KHR, nullptr, sys, gb.instance};
     XR_TRY(xrGetVulkanGraphicsDevice2KHR(inst, &gi, &gb.physicalDevice));
-    const float prio = 1.f;
-    VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, 0, 1, &prio};   // family 0 is the graphics one on Adreno
+    const bool hands = config_get_bool("vr", "hand_model", true);
+    const float prio[2] = {1, 1};
+    VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, 0, 1, prio};   // family 0 is the graphics one on Adreno
     VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qi;
+    // [vr] hand_model = 1: the hands are drawn before what the game has waiting, where the driver allows it.
+    const VkDeviceQueueGlobalPriorityCreateInfoEXT first{VK_STRUCTURE_TYPE_DEVICE_QUEUE_GLOBAL_PRIORITY_CREATE_INFO_EXT, nullptr, VK_QUEUE_GLOBAL_PRIORITY_HIGH_EXT};
+    const char* const priority = VK_EXT_GLOBAL_PRIORITY_EXTENSION_NAME;
+    const auto list = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(vk(gb.instance, "vkEnumerateDeviceExtensionProperties"));
+    uint32_t count = 0;
+    if (hands && list && list(gb.physicalDevice, nullptr, &count, nullptr) == VK_SUCCESS) {
+        std::vector<VkExtensionProperties> have(count);
+        list(gb.physicalDevice, nullptr, &count, have.data());
+        if (std::any_of(have.begin(), have.end(), [&](const VkExtensionProperties& e) { return !std::strcmp(e.extensionName, priority); })) qi.pNext = &first, dci.enabledExtensionCount = 1, dci.ppEnabledExtensionNames = &priority;
+    }
+    if (hands) {   // a second queue for the hands: nothing they wait for holds up the session's frames
+        VkQueueFamilyProperties family{};
+        uint32_t families = 1;
+        if (const auto ask = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(vk(gb.instance, "vkGetPhysicalDeviceQueueFamilyProperties"))) ask(gb.physicalDevice, &families, &family);
+        if (family.queueCount > 1) qi.queueCount = 2, vk_two = true;
+    }
     XrVulkanDeviceCreateInfoKHR xd{XR_TYPE_VULKAN_DEVICE_CREATE_INFO_KHR, nullptr, sys, 0, vk, gb.physicalDevice, &dci, nullptr};
-    XR_TRY(xrCreateVulkanDeviceKHR(inst, &xd, &gb.device, &vr));
+    XrResult made = xrCreateVulkanDeviceKHR(inst, &xd, &gb.device, &vr);
+    if (qi.pNext) {
+        const bool ok = XR_SUCCEEDED(made) && vr == VK_SUCCESS;
+        NXLOG_I(kTag, "the hands' queue before the game's: %s (%d, %d); %u queues", ok ? "yes" : "refused", static_cast<int>(made), static_cast<int>(vr), qi.queueCount);
+        if (!ok) qi.pNext = nullptr, dci.enabledExtensionCount = 0, vr = VK_SUCCESS, made = xrCreateVulkanDeviceKHR(inst, &xd, &gb.device, &vr);
+    }
+    XR_TRY(made);
     if (vr != VK_SUCCESS) { NXLOG_E(kTag, "Vulkan device %d", static_cast<int>(vr)); return false; }
+    vk_get = vk, vk_instance = gb.instance, vk_gpu = gb.physicalDevice, vk_device = gb.device;
     return true;
 }
 
@@ -590,7 +627,7 @@ bool Session::loop(JNIEnv* env) {
             }
             waited = true;
         }
-        if (const XrResult r = xrBeginFrame(ses, nullptr); XR_FAILED(r)) {
+        if (const XrResult r = [&] { std::lock_guard<std::mutex> lk(hands_3d.session_queue); return xrBeginFrame(ses, nullptr); }(); XR_FAILED(r)) {
             if (give_up("xrBeginFrame", r)) return false;
             continue;
         }
@@ -699,6 +736,14 @@ bool Session::loop(JNIEnv* env) {
             if (known(guessed, n, ls.viewStateFlags)) later = {}, fill(later);
             view[0] = keep[0], view[1] = keep[1];
         }
+        if (views == 2 && vr::hand_model()) {   // before the wait for the game's eyes, which it uses
+            float light[2][3];
+            {
+                std::lock_guard<std::mutex> lk(g_tick_mu);
+                std::memcpy(light, g_glow, sizeof light);
+            }
+            draw_hands(now, light);
+        }
         struct { XrPose pose = {}; int w = 0, h = 0, on = 0; } last;   // the image, by its Surface, and the pose it was drawn for
         bool inside = false, stale = false, flat_on = false;
         vr::Panel at_panel;
@@ -799,20 +844,29 @@ bool Session::loop(JNIEnv* env) {
             pieces[i].size = {2 * of.half[0], 2 * of.half[1]};
             if (const float c = lit * of.cover; tint && of.cover < 0.999f) thin[i] = {XR_TYPE_COMPOSITION_LAYER_COLOR_SCALE_BIAS_KHR, fine ? &sharp : nullptr, {c, c, c, of.cover}, {0, 0, 0, 0}}, pieces[i].next = &thin[i];
         }
-        const XrCompositionLayerBaseHeader* layers[4 + kPieces + kArtLayers + kSceneLayers];
+        const XrCompositionLayerBaseHeader* layers[4 + kPieces + kArtLayers + HandModel::kQuads + kSceneLayers];
         uint32_t count = 0;
         if (room_layer && room_on) layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&around);
         for (int i = 0; i < scenes; ++i) layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&scenery[i]);
         if (pictures) for (int e = 0; e < 2; ++e)
             layers[count++] = cylinder && !inside ? reinterpret_cast<const XrCompositionLayerBaseHeader*>(&bent[e]) : reinterpret_cast<const XrCompositionLayerBaseHeader*>(&quad[e]);
-        XrCompositionLayerQuad drawn[kArtLayers];
-        const int arts = art_layers(now, drawn);
+        XrCompositionLayerQuad drawn[kArtLayers + HandModel::kQuads];
+        int arts = art_layers(now, drawn), cards = arts;
+        if (hands_3d_open == 1 && vr::hand_model()) arts += hands_3d.layers(space, drawn + arts);   // over the beam and the cards: nearer than those
         // too many: the cards go first, then the signs far from the middle; never the pointer and the controllers
         bool kept[kPieces];
         vr::keep_pieces(at_panel.piece, flats, static_cast<int>(kMostLayers) - static_cast<int>(count) - arts, kept);
         for (int i = 0; i < flats; ++i) if (kept[i]) layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&pieces[i]);
+        for (static int told = 0; static_cast<int>(count) + arts > static_cast<int>(kMostLayers) && cards > beam_end - beam_at;) {   // the last card goes, never the hands behind them nor a menu's beam
+            const int gone = cards > beam_end ? cards - 1 : beam_at - 1;
+            if (told++ < 5) NXLOG_W(kTag, "layers: one too many, a card less");
+            std::copy(drawn + gone + 1, drawn + arts, drawn + gone);
+            if (gone < beam_at) --beam_at, --beam_end;
+            --cards, --arts;
+        }
         for (int i = 0; i < arts && count < kMostLayers; ++i) layers[count++] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&drawn[i]);
         XrFrameEndInfo fe{XR_TYPE_FRAME_END_INFO, nullptr, fs.predictedDisplayTime, XR_ENVIRONMENT_BLEND_MODE_OPAQUE, fs.shouldRender && !stale ? count : 0u, layers};
+        std::lock_guard<std::mutex> queue(hands_3d.session_queue);
         if (const XrResult r = xrEndFrame(ses, &fe); XR_FAILED(r)) {   // one bad frame (a place not known yet) is no reason to stay dark for good
             static XrResult told = XR_SUCCESS;
             if (r != told) NXLOG_W(kTag, "frame refused: %d", static_cast<int>(r));
@@ -829,7 +883,7 @@ namespace {
 ANativeWindow* start(JavaVM* vm, jobject activity) {
     static std::promise<ANativeWindow*> ready;
     std::thread([vm, activity] {
-        static Session s;
+        Session& s = *new Session;   // never destroyed: an exit waits for none of its threads (the hands' may wait for the headset or the GPU) and takes nothing from under them
         JNIEnv* env = nullptr;
         vm->AttachCurrentThread(&env, nullptr);
         const bool ok = s.open(vm, env, activity);

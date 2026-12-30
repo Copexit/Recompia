@@ -11,6 +11,7 @@
   - **First person** and **Table** are experimental. Table puts a piece of the world on the real table in your room.
 - Added the headset's controllers: they work like a gamepad and also point at the game's menus.
 - Added building by pointing: point at a block with a controller to take it or to place what you hold. This needs game version 3.0.0.
+- The controllers in your hands get their face from your own game files. They show moods and tick lightly when you pull the trigger. **Settings > Headset > Controllers with a face** turns it off.
 - Added a sheet with all buttons, the views and the settings for comfort, text size and picture. Hold the menu button to open it.
 - Changed the app's permissions: it now asks a headset for hand tracking. Your hands are not read; without the permission the headset can put its own message over the game when the controllers sleep.
 - Phones and PCs without a headset do not get the VR part.

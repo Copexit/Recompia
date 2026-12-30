@@ -745,6 +745,8 @@
     <string name="vr_start_note">Há mais formas de jogar nas configurações.</string>
     <string name="ui_set_vr_haptics">Vibração ao construir</string>
     <string name="ui_set_vr_haptics_note">O controle vibra de leve ao apontar para outro bloco e quando um bloco é pego ou colocado.</string>
+    <string name="ui_set_vr_hands">Controles com rosto</string>
+    <string name="ui_set_vr_hands_note">Os controles nas suas mãos ganham vida: olham em volta e reagem ao que você faz. O rosto vem dos seus próprios arquivos do jogo. Desativado: controles simples. Vale a partir do próximo início.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">Aperte e empurre: próximo item</string>
     <string name="vr_line_table">Aponte para a sua mesa e puxe o gatilho</string>

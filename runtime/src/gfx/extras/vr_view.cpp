@@ -55,6 +55,10 @@ void save(const char* key, int64_t v) {
 }  // namespace
 
 bool headset() { return extras::stereo::active(); }
+bool hand_model() {
+    static const bool on = config_get_bool("vr", "hand_model", true);
+    return on && headset();
+}
 
 int tune(Tune t) {
     TuneKey& k = g_tune[static_cast<int>(t)];

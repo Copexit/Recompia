@@ -346,6 +346,8 @@
     <string name="ui_set_vr_depth_note">How far apart near and distant things look.</string>
     <string name="ui_set_vr_haptics">Vibration when building</string>
     <string name="ui_set_vr_haptics_note">The controller ticks when it points at another block, and when one is picked up or placed.</string>
+    <string name="ui_set_vr_hands">Controllers with a face</string>
+    <string name="ui_set_vr_hands_note">The controllers in your hands come alive: they look around and react to what you do. The face comes from your own game files. Off: plain controllers. Applies at the next start.</string>
     <string name="ui_set_vr_width">Screen width</string>
     <string name="ui_set_vr_distance">Screen distance</string>
     <string name="ui_set_vr_curved">Curved screen</string>

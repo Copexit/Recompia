@@ -155,6 +155,24 @@ inline bool read(const Shot& s, const Box& b, bool whole, const uint8_t* pic, co
 // The look of what is held (vr::Aim::held), from any thread: the newest version of it; false when it is the one the caller has.
 bool look_of(uint32_t held, uint32_t& version, Tiles& out);   // aim_draw.cpp
 
+// Where the cube hangs at a controller with a face ([vr] hand_model): at its front, on the side the eyes see free, neither over the beam nor behind the controller, which is drawn over all.
+// front: its foremost point, dir: the way it points, grip: where it is held, outer: 1 for the right hand, -1 for the left. from: what Carry::step is to be told.
+inline void beside(const float front[3], const float dir[3], const float grip[3], const float head[3], float outer, float from[3]) {
+    float e[3], l = 0, w[3], long_ = 0;
+    for (int i = 0; i < 3; ++i) e[i] = front[i] - head[i], l += e[i] * e[i];
+    for (float& v : e) v /= std::max(std::sqrt(l), .01f);
+    const float flat = std::max(std::hypot(e[0], e[2]), .05f), right[3] = {-e[2] / flat, 0, e[0] / flat};
+    for (int i = 0; i < 3; ++i) w[i] = .35f * outer * right[i];
+    for (const bool beam : {true, false}) {   // away from both, as they are seen
+        float p[3], along = 0, n = 0;
+        for (int i = 0; i < 3; ++i) p[i] = beam ? dir[i] : grip[i] - front[i], along += p[i] * e[i];
+        for (int i = 0; i < 3; ++i) p[i] -= along * e[i], n += p[i] * p[i];
+        for (int i = 0; i < 3; ++i) w[i] -= p[i] / (std::sqrt(n) + (beam ? .15f : .02f));
+    }
+    for (const float v : w) long_ += v * v;
+    for (int i = 0; i < 3; ++i) from[i] = front[i] + w[i] / std::max(std::sqrt(long_), .1f) * .064f - dir[i] * size::kCubeAhead - (i == 1 ? size::kCubeUp : 0);
+}
+
 // The cube at a controller: it comes flying from the block it was, stays above the hand, and pops up anew when one was placed and more are left.
 class Carry {
 public:

@@ -17,6 +17,7 @@ constexpr float kViewTanX = 1.3f, kViewTanY = 1.1f;                       // hal
 enum class View : int { Screen, Stage, Third, First, Table };
 constexpr int kViews = 5;
 bool headset();     // a headset session runs
+bool hand_model();  // [vr] hand_model (on), headset only: the controllers in the hands as things with a face, which comes from the player's own game files (nxrt/hand_art.h)
 View view();        // [vr] view, then what the controllers chose; Screen without a headset
 // The clearer picture, in the Stage only: without the game's FXAA, enlarged to 1592 rows for the eyes, soft outlines,
 // and the picture's camera at rest with the head.

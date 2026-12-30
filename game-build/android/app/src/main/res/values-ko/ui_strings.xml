@@ -745,6 +745,8 @@
     <string name="vr_start_note">다른 플레이 방식은 설정에 있습니다.</string>
     <string name="ui_set_vr_haptics">건축할 때 진동</string>
     <string name="ui_set_vr_haptics_note">다른 블록을 가리키거나 블록을 집거나 놓을 때 컨트롤러가 짧게 진동합니다.</string>
+    <string name="ui_set_vr_hands">얼굴이 있는 컨트롤러</string>
+    <string name="ui_set_vr_hands_note">손에 든 컨트롤러가 살아나 주위를 둘러보고 조작에 반응합니다. 얼굴은 내 게임 파일에서 가져옵니다. 끄면 일반 컨트롤러입니다. 다음 시작부터 적용됩니다.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">누른 채 밀기: 다음 도구</string>
     <string name="vr_line_table">테이블을 가리키고 트리거를 당기세요</string>

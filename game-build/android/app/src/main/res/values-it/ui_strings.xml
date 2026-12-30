@@ -745,6 +745,8 @@
     <string name="vr_start_note">Altri modi di giocare sono nelle impostazioni.</string>
     <string name="ui_set_vr_haptics">Vibrazione mentre costruisci</string>
     <string name="ui_set_vr_haptics_note">Il controller vibra un istante quando punta un altro blocco e quando un blocco viene preso o posato.</string>
+    <string name="ui_set_vr_hands">Controller con un volto</string>
+    <string name="ui_set_vr_hands_note">I controller nelle tue mani prendono vita: si guardano intorno e reagiscono a ciò che fai. Il volto viene dai tuoi file di gioco. Disattivato: controller semplici. Vale dal prossimo avvio.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">Premi e spingi: strumento seguente</string>
     <string name="vr_line_table">Punta il tuo tavolo e premi il grilletto</string>

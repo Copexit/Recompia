@@ -745,6 +745,8 @@
     <string name="vr_start_note">D\'autres façons de jouer se trouvent dans les réglages.</string>
     <string name="ui_set_vr_haptics">Vibration en construisant</string>
     <string name="ui_set_vr_haptics_note">La manette vibre brièvement quand elle vise un autre bloc et quand un bloc est pris ou posé.</string>
+    <string name="ui_set_vr_hands">Manettes avec un visage</string>
+    <string name="ui_set_vr_hands_note">Les manettes dans tes mains prennent vie : elles regardent autour d\'elles et réagissent à ce que tu fais. Le visage vient de tes propres fichiers du jeu. Désactivé : manettes simples. Prend effet au prochain démarrage.</string>
     <!-- machine translated, not yet checked by a native speaker: vr_line_next, vr_do_next -->
     <string name="vr_line_next">Appuie et pousse : objet suivant</string>
     <string name="vr_line_table">Pointe ta table et appuie sur la gâchette</string>

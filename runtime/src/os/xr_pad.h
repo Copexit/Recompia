@@ -10,6 +10,7 @@
 #include "xr_controls.h"
 #include "xr_buttons.h"
 #include "xr_sounds.h"
+#include "xr_pulse.h"
 #include <limits>
 
 #include "xr_tips.h"
@@ -88,15 +89,18 @@ inline std::atomic<bool> g_away{false};   // xr_away
 // sticks, triggers, grips, and A B with X Y; the shift stays as it is, its button is on the left controller only.
 // Over a menu that takes touches the controller is also a finger on the picture (xr_controls.h Pointer): its trigger is the tap.
 struct Pad {
-    enum Act { LSTICK, RSTICK, LTRIG, RTRIG, LGRIP, RGRIP, A, B, X, Y, LCLICK, RCLICK, MENU, LAIM, RAIM, LHAPTIC, RHAPTIC, LTOUCH, RTOUCH, LNEAR, RNEAR, COUNT };
+    enum Act { LSTICK, RSTICK, LTRIG, RTRIG, LGRIP, RGRIP, A, B, X, Y, LCLICK, RCLICK, MENU, LAIM, RAIM, LHAPTIC, RHAPTIC, LTOUCH, RTOUCH, LHOLD, RHOLD, LREST, RREST, LNEAR, RNEAR, COUNT };
     struct Input {   // by hand, left first
         bool there[2] = {}, aimed[2] = {}, placed[2] = {}, down[COUNT] = {};   // aimed: a direction; placed: also where the hand is
         bool feels[2] = {}, up[2] = {};   // the trigger tells where the index finger is; it is lifted off it
         float stick[2][2] = {}, trigger[2] = {}, grip[2] = {}, from[2][3] = {}, dir[2][3] = {};
+        // for vr::hand_model() only: the grip pose, whether it is known, and the thumb on its rest
+        bool held[2] = {}, rests[2] = {};
+        float hold_at[2][3] = {}, hold_q[2][4] = {};
     };
     XrActionSet set = XR_NULL_HANDLE;
     XrAction act[COUNT]{};
-    XrSpace aim[2] = {};
+    XrSpace aim[2] = {}, hold[2] = {};
     bool fb_near = false;      // XR_FB_touch_controller_proximity is on
     bool touch_plus = false;   // XR_META_touch_controller_plus is on
     PFN_xrSyncActions sync = nullptr;
@@ -167,6 +171,8 @@ struct Pad {
             {"laim", P, "/user/hand/left/input/aim/pose"},          {"raim", P, "/user/hand/right/input/aim/pose"},
             {"lrumble", H, "/user/hand/left/output/haptic"},        {"rrumble", H, "/user/hand/right/output/haptic"},
             {"ltouch", BT, "/user/hand/left/input/trigger/touch"},  {"rtouch", BT, "/user/hand/right/input/trigger/touch"},
+            {"lhold", P, "/user/hand/left/input/grip/pose"},        {"rhold", P, "/user/hand/right/input/grip/pose"},
+            {"lrest", BT, "/user/hand/left/input/thumbrest/touch"}, {"rrest", BT, "/user/hand/right/input/thumbrest/touch"},
             {"lnear", BT, nullptr},                                 {"rnear", BT, nullptr},   // each profile has its own name for it
         };
         XrActionSuggestedBinding b[COUNT];
@@ -206,6 +212,9 @@ struct Pad {
         for (int h = 0; h < 2; ++h) {
             const XrActionSpaceCreateInfo ai{XR_TYPE_ACTION_SPACE_CREATE_INFO, nullptr, act[LAIM + h], XR_NULL_PATH, {{0, 0, 0, 1}, {0, 0, 0}}};
             XR_TRY(xrCreateActionSpace(ses, &ai, &aim[h]));
+            XrActionSpaceCreateInfo gi = ai;
+            gi.action = act[LHOLD + h];
+            XR_TRY(xrCreateActionSpace(ses, &gi, &hold[h]));
         }
         XrSessionActionSetsAttachInfo ai{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO, nullptr, 1, &set};
         XR_TRY(xrAttachSessionActionSets(ses, &ai));
@@ -271,6 +280,18 @@ struct Pad {
                 in.aimed[a] = true;
             }
         }
+        for (int h = 0; h < 2 && vr::hand_model(); ++h) {
+            const XrActionStateGetInfo gi{XR_TYPE_ACTION_STATE_GET_INFO, nullptr, act[LREST + h], XR_NULL_PATH};
+            XrActionStateBoolean b{XR_TYPE_ACTION_STATE_BOOLEAN};
+            in.rests[h] = XR_SUCCEEDED(boolean(ses, &gi, &b)) && b.isActive && b.currentState;
+            XrSpaceLocation l{XR_TYPE_SPACE_LOCATION};
+            constexpr XrSpaceLocationFlags both = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+            if (!in.there[h] || XR_FAILED(locate(hold[h], room, at, &l)) || (l.locationFlags & both) != both) continue;
+            const XrVector3f& p = l.pose.position;
+            const XrQuaternionf& q = l.pose.orientation;
+            const float to[3] = {p.x, p.y, p.z}, is[4] = {q.x, q.y, q.z, q.w};
+            in.held[h] = true, std::copy(to, to + 3, in.hold_at[h]), std::copy(is, is + 4, in.hold_q[h]);
+        }
     }
 
     static xr::Panel panel_now() {   // the HUD's panel inside the world, else the big screen
@@ -300,7 +321,7 @@ struct Pad {
     }
 
     // What the pointer looks like now, for the compositor (Session::art_layers).
-    struct Beam { bool on = false, dot = false, down = false; float from[3], to[3], right[3]; xr::Panel panel; };   // right: the picture's, at the dot
+    struct Beam { bool on = false, dot = false, down = false; int hand = 1; float from[3], to[3], right[3]; xr::Panel panel; };   // right: the picture's, at the dot
     Beam beam;
 
     // The hand points at blocks while its index finger is lifted clear of the trigger; all the time where a runtime does not say where the finger is.
@@ -375,7 +396,7 @@ struct Pad {
         const int h = in.aimed[pointer.side] ? pointer.side : 1 - pointer.side;
         beam.on = (wanted || (open && sheet_here)) && in.aimed[h];
         beam.dot = beam.on && pointer.shown && h == pointer.side;
-        beam.down = pointer.down;
+        beam.down = pointer.down, beam.hand = h;
         for (int i = 0; i < 3; ++i) {
             beam.from[i] = in.from[h][i];
             beam.to[i] = in.from[h][i] + in.dir[h][i] * 0.8f;   // past the picture: a short one, so the way back is easy
@@ -422,9 +443,18 @@ struct Pad {
     uint64_t met_ns = 0;
     uint32_t used_up_seen = 0;
     uint64_t second_ns[2] = {};  // when the other one of the two short ones is due, 0: none
+    // [vr] hand_model: rows of pulses instead of single ones, each with its name in the log
+    xr::Pulses row[2];
+    xr::Notches notch[2];
+    uint64_t far_ns[2] = {};
+    std::atomic<bool> alive{false};   // the controllers with a face are drawn: only then their own pulses
+    void feels(int h, const char* what, std::initializer_list<xr::Pulse> pulses) {
+        row[h].start(pulses, SDL_GetTicksNS());
+        NXLOG_I(kTag, "%s hand feels: %s", h ? "right" : "left", what);
+    }
     void feel(XrSession ses, const Input& in, const XrPose& head) {
         static const bool on = config_get_bool("vr", "haptics", true);
-        const bool menu_up = g_touches_wanted.load(std::memory_order_relaxed);
+        const bool menu_up = g_touches_wanted.load(std::memory_order_relaxed), rows = alive.load(std::memory_order_relaxed);
         const uint64_t at = SDL_GetTicksNS();
         const uint32_t met = vr::menu_met.load(std::memory_order_relaxed);
         const bool new_entry = std::exchange(met_seen, met) != met && menu_up && at - met_ns > 45'000'000;
@@ -446,6 +476,13 @@ struct Pad {
             const bool moved = now.kind != vr::Aim::Kind::None && (held || extras::aim::filled(now.lo, now.hi)) && !std::equal(cell(now), cell(now) + 3, cell(was));
             const auto play = [&](float strength, int64_t ms) { if (on) tick(ses, h, strength, ms); };
             const auto say = [&](xr::Sound s) { sound(s, h, in.from[h], head); };
+            const auto took = [&] { rows ? feels(h, "take", {{0, .35f, 10}, {300, .7f, 25}}) : play(0.7f, 25); };
+            const auto put = [&] { rows ? feels(h, "place", {{0, .25f, 10}, {260, .5f, 55}}) : play(0.5f, 55); };
+            if (rows) {
+                const int in_ = notch[h].step(in.trigger[h]);
+                if (in_ && !menu_up && row[h].idle()) in_ > 1 ? feels(h, "full pull", {{0, .55f, 20}, {60, .25f, 60}}) : feels(h, "half pull", {{0, .15f, 8}});
+                if (menu_up || !in.there[h]) row[h].stop();
+            }
             int by = 0;
             if (static uint32_t puts = 0; vr::placing(&by), h == by && vr::table_puts() != puts) puts = vr::table_puts(), play(0.8f, 40);   // the Table is down
             if (menu_up) {
@@ -454,24 +491,26 @@ struct Pad {
                 continue;
             }
             for (int b = 0; b < 2; ++b)
-                if (down[b] && h == (can(1, b) ? 1 : 0) && can(h, b)) early_ns[h] = at, b ? play(0.5f, 55) : play(0.7f, 25), say(b ? xr::Sound::Put : xr::Sound::Took);
+                if (down[b] && h == (can(1, b) ? 1 : 0) && can(h, b)) early_ns[h] = at, b ? put() : took(), say(b ? xr::Sound::Put : xr::Sound::Took);
             const bool told = early_ns[h] && at - early_ns[h] < 800'000'000;
             if (second_ns[h] && SDL_GetTicksNS() >= second_ns[h]) second_ns[h] = 0, second_full[h] ? play(0.45f, 90) : play(0.6f, 18);
             if (out && h == pointer.side) play(0.6f, 18), second_ns[h] = at + 90'000'000, second_full[h] = false;
             const bool found = finds[h].step(any && now.in_reach && (now.can_take || now.can_put), static_cast<double>(at) * 1e-9);
             if (new_hand || !any) continue;
             if (found && now.took == was.took && now.put == was.put) say(xr::Sound::Found);
-            if (now.took != was.took) told ? void() : (play(0.7f, 25), say(xr::Sound::Took)), early_ns[h] = 0;
-            else if (now.put != was.put) told ? void() : (play(0.5f, 55), say(xr::Sound::Put)), early_ns[h] = 0;
-            else if (now.refused != was.refused) play(0.6f, 18), early_ns[h] = 0, second_ns[h] = SDL_GetTicksNS() + 90'000'000, second_full[h] = now.full != was.full, say(second_full[h] ? xr::Sound::Full : xr::Sound::Refused);
+            if (now.took != was.took) told ? void() : (took(), say(xr::Sound::Took)), early_ns[h] = 0;
+            else if (now.put != was.put) told ? void() : (put(), say(xr::Sound::Put)), early_ns[h] = 0;
+            else if (now.refused != was.refused) row[h].stop(), play(0.6f, 18), early_ns[h] = 0, second_ns[h] = SDL_GetTicksNS() + 90'000'000, second_full[h] = now.full != was.full, say(second_full[h] ? xr::Sound::Full : xr::Sound::Refused);
             else if (moved && now.in_reach && !second_ns[h]) {   // the hand found it: no ticks for every block a walk brings under a hand at rest
                 float turned = 0;
                 for (int i = 0; i < 3; ++i) turned += (in.dir[h][i] - felt_dir[h][i]) * (in.dir[h][i] - felt_dir[h][i]);
                 if (turned < 0.02f * 0.02f) continue;
                 std::copy(in.dir[h], in.dir[h] + 3, felt_dir[h]);
                 play(0.18f, 8);
-            }
+            } else if (rows && was.in_reach && !now.in_reach && now.kind != vr::Aim::Kind::None && row[h].idle() && at - far_ns[h] > 600'000'000) far_ns[h] = at, feels(h, "too far", {{0, .12f, 12}});
         }
+        for (int h = 0; h < 2; ++h)
+            if (const xr::Pulse* p = row[h].due(SDL_GetTicksNS()); p && on) tick(ses, h, p->strength, p->ms);
     }
 
     // One of the hand's own sounds, from where that hand is beside the head. [vr] hand_sounds: percent, 0 none.
@@ -504,6 +543,7 @@ struct Pad {
     // the camera stick (`look`: its hand), two short ones when there is none.
     uint32_t felt_grip = 0, felt_notch = 0, felt_back = 0, felt_step = 0, felt_refused = 0;
     int nothing[2] = {};            // ticks still due in the hand whose press did nothing
+    uint32_t vain[2] = {};          // how many such presses
     uint64_t nothing_ns[2] = {};    // when
     uint32_t was_out = 0, was_held = 0;
     bool was_x = false;
@@ -726,8 +766,8 @@ struct Pad {
         constexpr uint32_t kLefts = 1u << Buttons::X | 1u << Buttons::Y | 1u << Buttons::LStick | 1u << Buttons::LTrig | 1u << Buttons::LGrip | 1u << Buttons::Menu;
         if (const uint32_t e = buttons.empty; e || no_bag) {
             ++vr::did.refused, ++felt_refused;   // and not in the hand of the camera
-            if (e & kLefts || no_bag) nothing[l] = 2, nothing_ns[l] = now;
-            if (e & ~kLefts) nothing[r] = 2, nothing_ns[r] = now;
+            if (e & kLefts || no_bag) nothing[l] = 2, nothing_ns[l] = now, ++vain[l];
+            if (e & ~kLefts) nothing[r] = 2, nothing_ns[r] = now, ++vain[r];
         }
         // The picture answers 0.2 s later, so the hand does with the press. Taking and placing have their own.
         static const bool ticks = config_get_bool("vr", "haptics", true);
