@@ -57,6 +57,7 @@ bool Session::open(JavaVM* vm, JNIEnv* env, jobject activity) {
     };
     thread_kinds = optional(XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME);
     optional(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME);
+    optional(XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME);
     layer_settings = optional(XR_FB_COMPOSITION_LAYER_SETTINGS_EXTENSION_NAME);
     tint = optional(XR_KHR_COMPOSITION_LAYER_COLOR_SCALE_BIAS_EXTENSION_NAME);
     cylinder = config_get_bool("vr", "screen_curved", false) && optional(XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME);
@@ -616,6 +617,16 @@ bool Session::loop(JNIEnv* env) {
             PFN_xrRequestDisplayRefreshRateFB rate = nullptr;
             gipa(inst, "xrRequestDisplayRefreshRateFB", reinterpret_cast<PFN_xrVoidFunction*>(&rate));
             if (rate) NXLOG_I(kTag, "display rate %.0f Hz asked: %d", static_cast<double>(hz), static_cast<int>(rate(ses, hz)));
+            // [vr] power: an app can only name a level; which clock that is, the headset decides (heat, battery, charger).
+            // Boost for the GPU alone: a Quest 3 holds it, for the CPU it gives it for 45 s only
+            const bool low = config_get_str("vr", "power", "highest") == "low";
+            PFN_xrPerfSettingsSetPerformanceLevelEXT level = nullptr;
+            gipa(inst, "xrPerfSettingsSetPerformanceLevelEXT", reinterpret_cast<PFN_xrVoidFunction*>(&level));
+            if (level) {
+                const XrResult cpu = level(ses, XR_PERF_SETTINGS_DOMAIN_CPU_EXT, low ? XR_PERF_SETTINGS_LEVEL_SUSTAINED_LOW_EXT : XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT);
+                const XrResult gpu = level(ses, XR_PERF_SETTINGS_DOMAIN_GPU_EXT, low ? XR_PERF_SETTINGS_LEVEL_SUSTAINED_LOW_EXT : XR_PERF_SETTINGS_LEVEL_BOOST_EXT);
+                NXLOG_I(kTag, "power %s asked: CPU %d, GPU %d", low ? "low" : "highest", static_cast<int>(cpu), static_cast<int>(gpu));
+            }
         }
         if (!running) { refused = {}, waited = false; usleep(100000); continue; }
         // one bad moment is no reason to close the game

@@ -114,10 +114,26 @@ private fun Hero(vm: AppViewModel, ui: UiState, job: org.recompia.pkp.build.Buil
     val headset = remember { org.recompia.pkp.GameLauncher.isHeadset(act) }
     // the first Play on a headset asks how to play
     var asking by remember { mutableStateOf(false) }
+    // the flat window without a gamepad: say what the headset's controllers can do there, before each start
+    var flat by remember { mutableStateOf(false) }
+    val pads = rememberControllers()
     val start = {
         if (headset && runCatching { SettingsModel.vrFirstStart(Profiles.playerSettings(act).effectivePkp(Paths.dataRoot)) }.getOrDefault(false)) asking = true
+        else if (headset && pads.isEmpty() && org.recompia.pkp.GameLauncher.running(act) == null && runCatching { SettingsModel.vrMode(Profiles.playerSettings(act).effectivePkp(Paths.dataRoot)) }.getOrNull() == SettingsModel.VR_FLAT) flat = true
         else play(act, vm)
     }
+    if (flat) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { flat = false },
+        containerColor = Rc.solidRaised,
+        title = { Text(stringResource(R.string.ui_set_vr_mode_flat), style = MaterialTheme.typography.headlineSmall) },
+        text = { Text(if (pads.isEmpty()) stringResource(R.string.ui_set_vr_flat_note) else pads.joinToString(", "), style = MaterialTheme.typography.bodyLarge, color = Rc.text2) },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RcButton(stringResource(R.string.ui_play), { flat = false; play(act, vm) }, Modifier.fillMaxWidth().initialFocus(), kind = Kind.PRIMARY)
+                RcButton(stringResource(R.string.ui_set_vr_mode_screen), { flat = false; chooseHeadsetView(act, "0") { onChosen(); play(act, vm) } }, Modifier.fillMaxWidth())
+            }
+        },
+    )
     if (asking) HeadsetStart({ asking = false }) { mode ->
         asking = false
         chooseHeadsetView(act, mode) { onChosen(); play(act, vm) }

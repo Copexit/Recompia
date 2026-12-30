@@ -22,7 +22,7 @@ object GameLauncher {
     }
 
     /** The game's activity while its process lives: Play goes back to it. The other mode's would start a second game in the same process. */
-    private fun running(context: Context): Class<out GameActivity>? {
+    fun running(context: Context): Class<out GameActivity>? {
         if (!processLives(context)) return null
         val am = context.getSystemService(android.app.ActivityManager::class.java)
         val open = am.appTasks.mapNotNull { t -> runCatching { t.taskInfo }.getOrNull()?.takeIf { it.numActivities > 0 }?.baseActivity?.className }

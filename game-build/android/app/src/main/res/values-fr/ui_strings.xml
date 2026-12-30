@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">S\'applique au prochain démarrage du jeu. En jouant, la vue, la profondeur et l\'écran se règlent aussi dans les réglages du jeu, onglet Display.</string>
     <string name="ui_set_vr_mode">Mode de jeu</string>
     <string name="ui_set_vr_mode_flat">Fenêtre plate</string>
-    <string name="ui_set_vr_flat_note">Dans la fenêtre plate, les manettes Touch ne font que pointer : pointe la fenêtre et pousse le stick pour marcher, et touche les boutons à l\'écran pour le reste. Une manette Bluetooth fonctionne comme d\'habitude. Pour jouer avec les deux manettes Touch, choisis Grand écran.</string>
+    <string name="ui_set_vr_flat_note">Pour jouer avec tous les boutons, connecte une manette Bluetooth. Sans elle, les manettes du casque ne font ici que pointer : le stick gauche fait marcher, le droit tourne la caméra, et pour le reste, pointe les boutons à l\'écran et appuie sur la gâchette. Pour jouer entièrement avec les manettes du casque, choisis Grand écran.</string>
     <string name="ui_set_vr_mode_screen">Grand écran</string>
     <string name="ui_set_vr_mode_note">Grand écran : un grand écran avec de la profondeur devant toi. Scène : un petit monde qui reste en place pendant que ton personnage le traverse. Derrière le personnage et Première personne bougent avec ton personnage et peuvent donner la nausée. Table : une maquette du monde sur ta propre table, avec ta pièce autour. Fenêtre plate : une fenêtre normale à côté de tes autres applis.</string>
     <string name="ui_set_vr_view_stage">Scène</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">En pixels. Plus large, c\'est plus net, mais plus lourd pour le GPU.</string>
     <string name="ui_set_vr_rate">Fréquence d\'affichage</string>
     <string name="ui_set_vr_rate_note">Le rythme auquel le casque dessine, distinct de la cadence du jeu. Plus élevée, elle suit mieux ta tête et laisse moins de puissance au jeu.</string>
+    <string name="ui_set_vr_power">Puissance</string>
+    <string name="ui_set_vr_power_highest">Maximale</string>
+    <string name="ui_set_vr_power_low">Économie de batterie</string>
+    <string name="ui_set_vr_power_note">L\'économie de batterie dessine au plus 24 images par seconde : le casque consomme moins et chauffe moins. Les mouvements de tête restent fluides. Pour toutes les vues sauf la fenêtre plate.</string>
     <string name="ui_set_vr_depth">Profondeur</string>
     <string name="ui_set_vr_depth_note">L\'écart perçu entre ce qui est proche et ce qui est loin.</string>
     <string name="ui_set_vr_width">Largeur de l\'écran</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">Réglages</string>
     <string name="vr_more">Tous les réglages</string>
     <string name="vr_again">Revoir les premiers pas</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">Appuie sur n\'importe quel bouton des deux manettes</string>
     <string name="vr_no_pad_left">Appuie sur n\'importe quel bouton de la manette gauche</string>
     <string name="vr_no_pad_right">Appuie sur n\'importe quel bouton de la manette droite</string>

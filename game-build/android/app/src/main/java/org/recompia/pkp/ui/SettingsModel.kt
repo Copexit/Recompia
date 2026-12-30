@@ -198,6 +198,8 @@ object SettingsModel {
                 note = R.string.ui_set_vr_eye_note),
             Choice("vr_refresh_hz", File.PKP, "vr", "refresh_hz", R.string.ui_set_vr_rate, "72", listOf("72", "90", "120").map { Option(it, text = "$it Hz") },
                 note = R.string.ui_set_vr_rate_note),
+            Choice("vr_power", File.PKP, "vr", "power", R.string.ui_set_vr_power, "highest", listOf(
+                Option("highest", R.string.ui_set_vr_power_highest), Option("low", R.string.ui_set_vr_power_low)), note = R.string.ui_set_vr_power_note),
         )))
         return headset + listOf(display, game) + hdr + gameplay
     }

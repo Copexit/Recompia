@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">Si applica al prossimo avvio del gioco. Mentre giochi, vista, profondità e schermo si possono cambiare anche nelle impostazioni del gioco, nella scheda Display.</string>
     <string name="ui_set_vr_mode">Modalità di gioco</string>
     <string name="ui_set_vr_mode_flat">Finestra piatta</string>
-    <string name="ui_set_vr_flat_note">Nella finestra piatta i controller Touch sono solo puntatori: punta la finestra e spingi la levetta per camminare, e tocca i pulsanti sullo schermo per il resto. Un controller Bluetooth funziona come sempre. Per giocare con entrambi i controller Touch, scegli Schermo grande.</string>
+    <string name="ui_set_vr_flat_note">Per giocare con tutti i pulsanti, collega un controller Bluetooth. Senza, i controller del visore qui puntano soltanto: la levetta sinistra cammina, la destra gira la telecamera e, per il resto, punta i pulsanti sullo schermo e premi il grilletto. Per giocare del tutto con i controller del visore, scegli Schermo grande.</string>
     <string name="ui_set_vr_mode_screen">Schermo grande</string>
     <string name="ui_set_vr_mode_note">Schermo grande: un grande schermo con profondità davanti a te. Palcoscenico: un piccolo mondo che resta fermo mentre il tuo personaggio lo attraversa. Dietro il personaggio e Prima persona si muovono con il personaggio e possono causare nausea. Tavolo: un modellino del mondo sul tuo tavolo, con la tua stanza intorno. Finestra piatta: una normale finestra accanto alle altre app.</string>
     <string name="ui_set_vr_view_stage">Palcoscenico</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">In pixel. Più è larga, più è nitida e più impegna la GPU.</string>
     <string name="ui_set_vr_rate">Frequenza dello schermo</string>
     <string name="ui_set_vr_rate_note">Quante volte disegna il visore, a parte i fotogrammi del gioco. Una frequenza più alta segue la testa con più fluidità e lascia meno potenza al gioco.</string>
+    <string name="ui_set_vr_power">Potenza</string>
+    <string name="ui_set_vr_power_highest">Massima</string>
+    <string name="ui_set_vr_power_low">Risparmio batteria</string>
+    <string name="ui_set_vr_power_note">Il risparmio batteria disegna al massimo 24 fotogrammi al secondo: il visore consuma meno e si scalda meno. I movimenti della testa restano fluidi. Per tutte le viste tranne la finestra piatta.</string>
     <string name="ui_set_vr_depth">Profondità</string>
     <string name="ui_set_vr_depth_note">Quanto appaiono distanti tra loro le cose vicine e quelle lontane.</string>
     <string name="ui_set_vr_width">Larghezza dello schermo</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">Opzioni</string>
     <string name="vr_more">Tutte le opzioni</string>
     <string name="vr_again">Ripeti i primi passi</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">Premi un tasto qualsiasi su entrambi i controller</string>
     <string name="vr_no_pad_left">Premi un tasto qualsiasi sul controller sinistro</string>
     <string name="vr_no_pad_right">Premi un tasto qualsiasi sul controller destro</string>

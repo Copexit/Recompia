@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">Se aplica la próxima vez que inicies el juego. Mientras juegas, la vista, la profundidad y la pantalla también se pueden cambiar en los ajustes del juego, en la pestaña Display.</string>
     <string name="ui_set_vr_mode">Modo de juego</string>
     <string name="ui_set_vr_mode_flat">Ventana plana</string>
-    <string name="ui_set_vr_flat_note">En la ventana plana, los mandos Touch son solo punteros: apunta a la ventana y mueve el stick para caminar, y toca los botones en pantalla para lo demás. Con un mando Bluetooth se juega como siempre. Para jugar con los dos mandos Touch, elige Pantalla grande.</string>
+    <string name="ui_set_vr_flat_note">Para jugar con todos los botones, conecta un mando Bluetooth. Sin él, los mandos del visor aquí solo apuntan: el stick izquierdo camina, el derecho gira la cámara y, para lo demás, apunta a los botones en pantalla y aprieta el gatillo. Para jugar del todo con los mandos del visor, elige Pantalla grande.</string>
     <string name="ui_set_vr_mode_screen">Pantalla grande</string>
     <string name="ui_set_vr_mode_note">Pantalla grande: una pantalla grande con profundidad delante de ti. Escenario: un pequeño mundo que se queda quieto mientras tu personaje lo recorre. Detrás del personaje y Primera persona se mueven con tu personaje y pueden causar mareo. Mesa: una maqueta del mundo sobre tu propia mesa, con tu habitación alrededor. Ventana plana: una ventana normal junto a tus otras apps.</string>
     <string name="ui_set_vr_view_stage">Escenario</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">En píxeles. Cuanto más ancha, más nítida, y más trabajo para la GPU.</string>
     <string name="ui_set_vr_rate">Frecuencia de la pantalla</string>
     <string name="ui_set_vr_rate_note">Cada cuánto dibuja el visor, aparte de los fotogramas del juego. Una frecuencia más alta sigue tu cabeza con más suavidad y deja menos potencia para el juego.</string>
+    <string name="ui_set_vr_power">Potencia</string>
+    <string name="ui_set_vr_power_highest">Máxima</string>
+    <string name="ui_set_vr_power_low">Ahorro de batería</string>
+    <string name="ui_set_vr_power_note">El ahorro de batería dibuja como máximo 24 fotogramas por segundo: el visor gasta menos y se calienta menos. La cabeza se sigue moviendo con fluidez. Para todas las vistas menos la ventana plana.</string>
     <string name="ui_set_vr_depth">Profundidad</string>
     <string name="ui_set_vr_depth_note">Cuánta distancia se percibe entre lo cercano y lo lejano.</string>
     <string name="ui_set_vr_width">Ancho de la pantalla</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">Ajustes</string>
     <string name="vr_more">Todos los ajustes</string>
     <string name="vr_again">Repetir primeros pasos</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">Pulsa cualquier botón en los dos mandos</string>
     <string name="vr_no_pad_left">Pulsa cualquier botón en el mando izquierdo</string>
     <string name="vr_no_pad_right">Pulsa cualquier botón en el mando derecho</string>

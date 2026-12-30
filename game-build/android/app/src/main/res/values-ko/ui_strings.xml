@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">다음에 게임을 시작할 때 적용됩니다. 시점, 깊이, 화면은 플레이 중에도 게임 설정의 Display 탭에서 바꿀 수 있습니다.</string>
     <string name="ui_set_vr_mode">플레이 모드</string>
     <string name="ui_set_vr_mode_flat">평면 창</string>
-    <string name="ui_set_vr_flat_note">평면 창에서 Touch 컨트롤러는 포인터로만 쓰입니다. 창을 가리키고 스틱을 밀면 걷고, 나머지는 화면 버튼을 탭하세요. Bluetooth 컨트롤러는 평소처럼 쓸 수 있습니다. 두 Touch 컨트롤러로 플레이하려면 큰 화면을 선택하세요.</string>
+    <string name="ui_set_vr_flat_note">모든 버튼으로 플레이하려면 Bluetooth 컨트롤러를 연결하세요. 연결하지 않으면 헤드셋 컨트롤러는 여기서 포인터로만 쓰입니다. 왼쪽 스틱으로 걷고, 오른쪽 스틱으로 카메라를 돌리며, 나머지는 화면 버튼을 가리키고 트리거를 당기세요. 헤드셋 컨트롤러만으로 플레이하려면 큰 화면을 선택하세요.</string>
     <string name="ui_set_vr_mode_screen">큰 화면</string>
     <string name="ui_set_vr_mode_note">큰 화면: 눈앞에 놓인 깊이감 있는 큰 화면입니다. 무대: 캐릭터가 걸어 다녀도 제자리에 있는 작은 세계입니다. 캐릭터 뒤와 1인칭은 캐릭터와 함께 움직여 멀미가 날 수 있습니다. 테이블: 내 테이블 위에 놓인 세계 모형입니다. 주위에는 내 방이 보입니다. 평면 창: 다른 앱 옆에 놓이는 일반 창입니다.</string>
     <string name="ui_set_vr_view_stage">무대</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">픽셀 단위입니다. 넓을수록 선명하고 GPU를 더 많이 씁니다.</string>
     <string name="ui_set_vr_rate">디스플레이 주사율</string>
     <string name="ui_set_vr_rate_note">게임의 프레임 레이트와 별개로 헤드셋이 화면을 그리는 빈도입니다. 높을수록 머리 움직임을 더 부드럽게 따라가지만 게임에 쓸 성능이 줄어듭니다.</string>
+    <string name="ui_set_vr_power">성능</string>
+    <string name="ui_set_vr_power_highest">최고</string>
+    <string name="ui_set_vr_power_low">배터리 절약</string>
+    <string name="ui_set_vr_power_note">배터리 절약은 초당 최대 24프레임만 그려 전력을 덜 쓰고 덜 뜨거워집니다. 머리 움직임은 그대로 부드럽습니다. 평면 창을 제외한 모든 보기에 적용됩니다.</string>
     <string name="ui_set_vr_depth">깊이</string>
     <string name="ui_set_vr_depth_note">가까운 것과 먼 것이 얼마나 떨어져 보이는지 정합니다.</string>
     <string name="ui_set_vr_width">화면 너비</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">설정</string>
     <string name="vr_more">모든 설정</string>
     <string name="vr_again">첫 단계 다시 보기</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">양쪽 컨트롤러의 아무 버튼이나 누르세요</string>
     <string name="vr_no_pad_left">왼쪽 컨트롤러의 아무 버튼이나 누르세요</string>
     <string name="vr_no_pad_right">오른쪽 컨트롤러의 아무 버튼이나 누르세요</string>

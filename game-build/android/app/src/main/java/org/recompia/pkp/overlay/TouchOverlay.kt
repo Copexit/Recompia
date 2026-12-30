@@ -264,27 +264,36 @@ object TouchOverlay {
     }
 
     /**
-     * The headset's window: the stick of the controller that points at it scrolls. That is the left stick here, always pushed fully, as
-     * the strength of a scroll step says nothing sure about the stick. Nothing tells when the stick is let go: without another
-     * step for [SCROLL_HOLD_MS] it is centred. False: not a scroll, or the on-screen pad is off, so the window handles it as usual.
+     * The headset's window: it gets no buttons of the headset's controllers, only pointing, taps, Back (B and Y) and scrolling, which is a stick. The step
+     * itself does not say whose, but the hand that scrolls has just begun to point, and each hand points with an id of its own. So the left
+     * stick walks and the right one turns the camera, one at a time. Nothing tells when a stick is let go: without another step for
+     * [SCROLL_HOLD_MS] it is centred. False: not a scroll, or the on-screen pad is off, so the window handles it as usual.
      */
     // ponytail: a mouse wheel walks a short step too; tell it apart by its device once that proves a nuisance
     private fun scrollStick(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_HOVER_ENTER) {
+            val stick = if (e.deviceId == RIGHT_HAND) OverlayStick.RIGHT else OverlayStick.LEFT
+            if (stick != scrolled) { main.removeCallbacks(scrollEnd); scrollEnd.run(); scrolled = stick }
+        }
         if (e.actionMasked != MotionEvent.ACTION_SCROLL || !overlay.controlsVisible || editing) return false
         val x = e.getAxisValue(MotionEvent.AXIS_HSCROLL)
-        val y = -e.getAxisValue(MotionEvent.AXIS_VSCROLL)   // scrolling up is walking away
+        val y = -e.getAxisValue(MotionEvent.AXIS_VSCROLL)   // scrolling up is walking away, and looking up
         val length = kotlin.math.hypot(x, y)
         main.removeCallbacks(scrollEnd)
         if (length < SCROLL_MIN) scrollEnd.run() else {
-            SdlVirtualGamepad.stick(OverlayStick.LEFT, x / length, y / length)
+            val part = 1 / kotlin.math.max(length, SCROLL_FULL)
+            SdlVirtualGamepad.stick(scrolled, x * part, y * part)
             main.postDelayed(scrollEnd, SCROLL_HOLD_MS)
         }
         return true
     }
 
+    private const val RIGHT_HAND = 0x100002   // the left one is 0x100001: seen on a Quest 3, written down nowhere
     private const val SCROLL_HOLD_MS = 200L
     private const val SCROLL_MIN = 0.01f
-    private val scrollEnd = Runnable { SdlVirtualGamepad.stick(OverlayStick.LEFT, 0f, 0f) }
+    private const val SCROLL_FULL = 0.2f      // a step with the stick pushed fully
+    private var scrolled = OverlayStick.LEFT
+    private val scrollEnd = Runnable { SdlVirtualGamepad.stick(scrolled, 0f, 0f) }
 
     private fun showMenu() {
         val p = OverlayPrefs.of(activity)

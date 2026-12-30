@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">Vale a partir da próxima vez que o jogo for iniciado. Enquanto você joga, a visão, a profundidade e a tela também podem ser alteradas nas configurações do jogo, na aba Display.</string>
     <string name="ui_set_vr_mode">Modo de jogo</string>
     <string name="ui_set_vr_mode_flat">Janela plana</string>
-    <string name="ui_set_vr_flat_note">Na janela plana, os controles Touch são apenas ponteiros: aponte para a janela e empurre o analógico para andar, e toque nos botões da tela para o resto. Um controle Bluetooth funciona normalmente. Para jogar com os dois controles Touch, escolha Tela grande.</string>
+    <string name="ui_set_vr_flat_note">Para jogar com todos os botões, conecte um controle Bluetooth. Sem ele, os controles do headset aqui só apontam: o analógico esquerdo anda, o direito gira a câmera e, para o resto, aponte para os botões na tela e aperte o gatilho. Para jogar por completo com os controles do headset, escolha Tela grande.</string>
     <string name="ui_set_vr_mode_screen">Tela grande</string>
     <string name="ui_set_vr_mode_note">Tela grande: uma tela grande com profundidade à sua frente. Palco: um pequeno mundo que fica parado enquanto seu personagem anda por ele. Atrás do personagem e Primeira pessoa se movem com seu personagem e podem causar enjoo. Mesa: uma maquete do mundo na sua própria mesa, com o seu ambiente em volta. Janela plana: uma janela normal ao lado dos seus outros apps.</string>
     <string name="ui_set_vr_view_stage">Palco</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">Em pixels. Quanto mais larga, mais nítida, e mais exige da GPU.</string>
     <string name="ui_set_vr_rate">Taxa da tela</string>
     <string name="ui_set_vr_rate_note">Com que frequência o headset desenha, separada da taxa de quadros do jogo. Uma taxa maior acompanha sua cabeça com mais suavidade e deixa menos potência para o jogo.</string>
+    <string name="ui_set_vr_power">Potência</string>
+    <string name="ui_set_vr_power_highest">Máxima</string>
+    <string name="ui_set_vr_power_low">Economia de bateria</string>
+    <string name="ui_set_vr_power_note">A economia de bateria desenha no máximo 24 quadros por segundo: o headset gasta menos e esquenta menos. Os movimentos da cabeça continuam fluidos. Para todos os modos, menos a janela plana.</string>
     <string name="ui_set_vr_depth">Profundidade</string>
     <string name="ui_set_vr_depth_note">A distância que se percebe entre o que está perto e o que está longe.</string>
     <string name="ui_set_vr_width">Largura da tela</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">Ajustes</string>
     <string name="vr_more">Todos os ajustes</string>
     <string name="vr_again">Rever os primeiros passos</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">Aperte qualquer botão nos dois controles</string>
     <string name="vr_no_pad_left">Aperte qualquer botão no controle esquerdo</string>
     <string name="vr_no_pad_right">Aperte qualquer botão no controle direito</string>

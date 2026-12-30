@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">次にゲームを起動したときに反映されます。視点、奥行き、スクリーンは、プレイ中にゲーム内設定の Display タブでも変更できます。</string>
     <string name="ui_set_vr_mode">プレイモード</string>
     <string name="ui_set_vr_mode_flat">平面ウィンドウ</string>
-    <string name="ui_set_vr_flat_note">平面ウィンドウでは、Touchコントローラーはポインターとしてのみ使えます。ウィンドウに向けてスティックを倒すと歩き、その他の操作は画面上のボタンをタップします。Bluetoothコントローラーは通常どおり使えます。両方のTouchコントローラーで遊ぶには「大画面」を選んでください。</string>
+    <string name="ui_set_vr_flat_note">すべてのボタンで遊ぶには、Bluetoothコントローラーを接続してください。接続していないとき、ヘッドセットのコントローラーはここではポインターとしてのみ使えます。左スティックで歩き、右スティックでカメラを回し、その他の操作は画面上のボタンを指してトリガーを引きます。ヘッドセットのコントローラーだけで遊ぶには「大画面」を選んでください。</string>
     <string name="ui_set_vr_mode_screen">大画面</string>
     <string name="ui_set_vr_mode_note">大画面: 目の前にある奥行きのある大きな画面。ステージ: キャラクターが歩いても動かない小さな世界。キャラの後ろと一人称はキャラクターと一緒に動くため、酔うことがあります。テーブル: 自分のテーブルの上に世界の模型を置きます。まわりには自分の部屋が見えます。平面ウィンドウ: ほかのアプリと並ぶ普通のウィンドウ。</string>
     <string name="ui_set_vr_view_stage">ステージ</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">ピクセル単位です。広いほど鮮明になり、GPUの負荷が増えます。</string>
     <string name="ui_set_vr_rate">表示レート</string>
     <string name="ui_set_vr_rate_note">ヘッドセットが描画する頻度です。ゲームのフレームレートとは別です。高いほど頭の動きになめらかに追従しますが、ゲームに使える性能は減ります。</string>
+    <string name="ui_set_vr_power">パワー</string>
+    <string name="ui_set_vr_power_highest">最高</string>
+    <string name="ui_set_vr_power_low">バッテリー節約</string>
+    <string name="ui_set_vr_power_note">「バッテリー節約」では描画を毎秒24フレームまでに抑え、消費電力と発熱を減らします。頭の動きは滑らかなままです。平面ウィンドウ以外のすべての表示で有効です。</string>
     <string name="ui_set_vr_depth">奥行き</string>
     <string name="ui_set_vr_depth_note">近くのものと遠くのものの離れ具合です。</string>
     <string name="ui_set_vr_width">スクリーンの幅</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">設定</string>
     <string name="vr_more">すべての設定</string>
     <string name="vr_again">最初の手順をもう一度</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">両方のコントローラーのボタンを押してください</string>
     <string name="vr_no_pad_left">左のコントローラーのボタンを押してください</string>
     <string name="vr_no_pad_right">右のコントローラーのボタンを押してください</string>

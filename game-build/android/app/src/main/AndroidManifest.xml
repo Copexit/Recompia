@@ -57,6 +57,9 @@
         android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
+        <!-- For Quest headsets: a Quest 3 gives the GPU one level more and the CPU one less (599 instead of 545 MHz on battery), as the GPU sets the frame rate here -->
+        <meta-data android:name="com.oculus.trade_cpu_for_gpu_amount" android:value="1" />
+
         <!-- The UI. The alias keeps the stable name org.recompia.pkp.MainActivity. -->
         <activity
             android:name=".ui.MainActivity"

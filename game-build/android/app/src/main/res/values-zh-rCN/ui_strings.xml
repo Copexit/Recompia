@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">下次启动游戏时生效。游玩时也可以在游戏设置的 Display 标签页中更改视角、立体感和屏幕。</string>
     <string name="ui_set_vr_mode">游玩模式</string>
     <string name="ui_set_vr_mode_flat">平面窗口</string>
-    <string name="ui_set_vr_flat_note">在平面窗口中，Touch 手柄只能用来指向：指向窗口并推动摇杆即可行走，其他操作请点按屏幕上的按键。蓝牙手柄可照常使用。要用两个 Touch 手柄游玩，请选择“大屏幕”。</string>
+    <string name="ui_set_vr_flat_note">要使用所有按键游玩，请连接蓝牙手柄。未连接时，头显自带的手柄在这里只能用来指向：左摇杆行走，右摇杆转动镜头，其他操作请指向屏幕上的按键并扣动扳机。要完全用头显的手柄游玩，请选择“大屏幕”。</string>
     <string name="ui_set_vr_mode_screen">大屏幕</string>
     <string name="ui_set_vr_mode_note">大屏幕：眼前一块有立体感的大屏幕。舞台：角色走动时保持不动的小世界。角色身后和第一人称会随角色移动，可能引起晕动。桌面：把世界的模型放在你自己的桌子上，周围是你的房间。平面窗口：与其他应用并排的普通窗口。</string>
     <string name="ui_set_vr_view_stage">舞台</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">以像素为单位。越宽越清晰，GPU 负担也越大。</string>
     <string name="ui_set_vr_rate">显示刷新率</string>
     <string name="ui_set_vr_rate_note">头显绘制画面的频率，与游戏自身的帧率无关。越高，画面跟随头部越流畅，留给游戏的性能也越少。</string>
+    <string name="ui_set_vr_power">性能</string>
+    <string name="ui_set_vr_power_highest">最高</string>
+    <string name="ui_set_vr_power_low">省电</string>
+    <string name="ui_set_vr_power_note">“省电”每秒最多绘制24帧，头显耗电更少、更凉。头部转动依然流畅。适用于除平面窗口外的所有视图。</string>
     <string name="ui_set_vr_depth">立体感</string>
     <string name="ui_set_vr_depth_note">近处与远处物体之间的距离感。</string>
     <string name="ui_set_vr_width">屏幕宽度</string>
@@ -707,7 +711,7 @@
     <string name="vr_settings">设置</string>
     <string name="vr_more">全部设置</string>
     <string name="vr_again">重看入门步骤</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">请按下两个手柄上的任意按键</string>
     <string name="vr_no_pad_left">请按下左手柄上的任意按键</string>
     <string name="vr_no_pad_right">请按下右手柄上的任意按键</string>

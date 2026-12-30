@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">Berlaku saat game dimulai berikutnya. Saat bermain, tampilan, kedalaman, dan layar juga bisa diubah di pengaturan game, di tab Display.</string>
     <string name="ui_set_vr_mode">Mode bermain</string>
     <string name="ui_set_vr_mode_flat">Jendela datar</string>
-    <string name="ui_set_vr_flat_note">Di jendela datar, kontroler Touch hanya menjadi penunjuk: arahkan ke jendela dan dorong stik untuk berjalan, lalu ketuk tombol di layar untuk hal lainnya. Kontroler Bluetooth bekerja seperti biasa. Untuk bermain dengan kedua kontroler Touch, pilih Layar besar.</string>
+    <string name="ui_set_vr_flat_note">Untuk bermain dengan semua tombol, hubungkan kontroler Bluetooth. Tanpa itu, kontroler headset di sini hanya menunjuk: stik kiri untuk berjalan, stik kanan memutar kamera, dan untuk hal lainnya arahkan ke tombol di layar lalu tarik pelatuk. Untuk bermain sepenuhnya dengan kontroler headset, pilih Layar besar.</string>
     <string name="ui_set_vr_mode_screen">Layar besar</string>
     <string name="ui_set_vr_mode_note">Layar besar: layar besar dengan kedalaman di depanmu. Panggung: dunia kecil yang tetap di tempat saat karaktermu berjalan di dalamnya. Di belakang karakter dan Orang pertama bergerak bersama karaktermu dan dapat menyebabkan mual. Meja: model dunia di atas mejamu sendiri, dengan ruanganmu di sekelilingnya. Jendela datar: jendela biasa di samping aplikasi lain.</string>
     <string name="ui_set_vr_view_stage">Panggung</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">Dalam piksel. Makin lebar makin tajam, dan makin berat bagi GPU.</string>
     <string name="ui_set_vr_rate">Laju layar</string>
     <string name="ui_set_vr_rate_note">Seberapa sering headset menggambar, terpisah dari frame rate game. Laju lebih tinggi mengikuti gerakan kepala lebih mulus dan menyisakan lebih sedikit tenaga untuk game.</string>
+    <string name="ui_set_vr_power">Daya</string>
+    <string name="ui_set_vr_power_highest">Tertinggi</string>
+    <string name="ui_set_vr_power_low">Hemat baterai</string>
+    <string name="ui_set_vr_power_note">Hemat baterai menggambar paling banyak 24 bingkai per detik, sehingga headset lebih hemat daya dan tidak cepat panas. Gerakan kepala tetap mulus. Untuk semua tampilan kecuali jendela datar.</string>
     <string name="ui_set_vr_depth">Kedalaman</string>
     <string name="ui_set_vr_depth_note">Seberapa jauh jarak yang terasa antara benda dekat dan jauh.</string>
     <string name="ui_set_vr_width">Lebar layar</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">Setelan</string>
     <string name="vr_more">Semua setelan</string>
     <string name="vr_again">Ulangi langkah awal</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">Tekan tombol apa saja di kedua kontroler</string>
     <string name="vr_no_pad_left">Tekan tombol apa saja di kontroler kiri</string>
     <string name="vr_no_pad_right">Tekan tombol apa saja di kontroler kanan</string>

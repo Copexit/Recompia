@@ -238,7 +238,7 @@
     <string name="ui_set_headset_note">Gilt ab dem nächsten Start des Spiels. Ansicht, Tiefe und Bildschirm lassen sich auch während des Spielens in den Einstellungen des Spiels ändern, im Tab Display.</string>
     <string name="ui_set_vr_mode">Spielmodus</string>
     <string name="ui_set_vr_mode_flat">Flaches Fenster</string>
-    <string name="ui_set_vr_flat_note">Im flachen Fenster sind die Touch-Controller nur Zeiger: Zeig auf das Fenster und drück den Stick, um zu laufen, und tippe für alles andere auf die Tasten auf dem Bildschirm. Mit einem Bluetooth-Controller spielst du wie gewohnt. Um mit beiden Touch-Controllern zu spielen, wähle „Großer Bildschirm“.</string>
+    <string name="ui_set_vr_flat_note">Um mit allen Tasten zu spielen, verbinde einen Bluetooth-Controller. Ohne ihn zeigen die Controller des Headsets hier nur: Der linke Stick läuft, der rechte dreht die Kamera, und für alles andere zeigst du auf die Tasten auf dem Bildschirm und drückst den Trigger. Um ganz mit den Controllern des Headsets zu spielen, wähle „Großer Bildschirm“.</string>
     <string name="ui_set_vr_mode_screen">Großer Bildschirm</string>
     <string name="ui_set_vr_mode_note">Großer Bildschirm: ein großer Bildschirm mit Tiefe vor dir. Bühne: eine kleine Welt, die stehen bleibt, während deine Figur hindurchläuft. Hinter der Figur und Ich-Perspektive bewegen sich mit deiner Figur und können Übelkeit auslösen. Tisch: ein Modell der Welt auf deinem eigenen Tisch, mit deinem Zimmer darum. Flaches Fenster: ein normales Fenster neben deinen anderen Apps.</string>
     <string name="ui_set_vr_view_stage">Bühne</string>
@@ -250,6 +250,10 @@
     <string name="ui_set_vr_eye_note">In Pixeln. Breiter ist schärfer und braucht mehr GPU-Leistung.</string>
     <string name="ui_set_vr_rate">Bildwiederholrate</string>
     <string name="ui_set_vr_rate_note">Wie oft das Headset zeichnet, unabhängig von der Bildrate des Spiels. Eine höhere Rate folgt deinem Kopf flüssiger und lässt dem Spiel weniger Leistung.</string>
+    <string name="ui_set_vr_power">Leistung</string>
+    <string name="ui_set_vr_power_highest">Höchste</string>
+    <string name="ui_set_vr_power_low">Akku sparen</string>
+    <string name="ui_set_vr_power_note">„Akku sparen“ zeichnet höchstens 24 Bilder pro Sekunde: Das Headset braucht weniger Strom und bleibt kühler. Kopfbewegungen bleiben flüssig. Für alle Ansichten außer dem flachen Fenster.</string>
     <string name="ui_set_vr_depth">Tiefe</string>
     <string name="ui_set_vr_depth_note">Wie weit Nahes und Fernes auseinander wirken.</string>
     <string name="ui_set_vr_width">Bildschirmbreite</string>
@@ -706,7 +710,7 @@
     <string name="vr_settings">Optionen</string>
     <string name="vr_more">Alle Optionen</string>
     <string name="vr_again">Erste Schritte erneut</string>
-    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note -->
+    <!-- machine translated, not yet checked by a native speaker: vr_do_surf, vr_no_pad, vr_no_pad_left, vr_no_pad_right, vr_paused, vr_do_focus, vr_do_run, vr_line_walk, vr_both, vr_load_world, vr_tip_*, vr_start_stage, vr_start_note, ui_set_vr_mode_note, ui_set_vr_flat_note, ui_set_vr_power* -->
     <string name="vr_no_pad">Drück eine beliebige Taste auf beiden Controllern</string>
     <string name="vr_no_pad_left">Drück eine beliebige Taste auf dem linken Controller</string>
     <string name="vr_no_pad_right">Drück eine beliebige Taste auf dem rechten Controller</string>

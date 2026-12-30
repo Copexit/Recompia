@@ -15,7 +15,7 @@ Put on the headset and step into the game. It is the same Android app as on a ph
 - **Behind the character**: you stand in the world, a few steps behind your character.
 - **First person** (experimental): you see through your character's eyes.
 - **Table** (experimental): a piece of the world on the real table in your room.
-- **Flat window**: the game as a normal app window, without VR.
+- **Flat window**: the game as a normal app window, without VR. Connect a Bluetooth controller for it. The headset's own controllers only point there: the left stick walks, the right one turns the camera, and you tap the on-screen buttons. The app says so when you press **Play** without a controller.
 
 **With the controllers**
 
@@ -23,7 +23,7 @@ Put on the headset and step into the game. It is the same Android app as on a ph
 - **Point at menus**, the bag and dialogs, and pull the trigger to choose. All buttons of a gamepad are there too.
 - **The controllers in your hands have a face.** They look around, react to what you do and doze off when you put them down. The face is read from your own game files. **Controllers with a face** in Settings turns it off.
 
-**Comfort:** turning in steps, darker edges while you move, a left-handed layout, and a **Picture** setting from Smoother to Sharper.
+**Comfort:** turning in steps, darker edges while you move, a left-handed layout, a **Picture** setting from Smoother to Sharper, and **Power** to save battery.
 
 **Good to know**
 

@@ -330,7 +330,7 @@
     <string name="ui_set_headset_note">Applies at the next start of the game. While you play, the view, the depth and the screen can also be changed in the game\'s settings, on the Display tab.</string>
     <string name="ui_set_vr_mode">Play mode</string>
     <string name="ui_set_vr_mode_flat">Flat window</string>
-    <string name="ui_set_vr_flat_note">In the flat window the Touch controllers are only pointers: point at the window and push the stick to walk, and tap the on-screen buttons for the rest. A Bluetooth controller plays as usual. To play with both Touch controllers, choose Big screen.</string>
+    <string name="ui_set_vr_flat_note">To play with all buttons, connect a Bluetooth controller. Without one, the headset\'s own controllers only point here: the left stick walks, the right stick turns the camera, and you point at the on-screen buttons and pull the trigger for the rest. To play fully with the headset\'s controllers, choose Big screen.</string>
     <string name="ui_set_vr_mode_screen">Big screen</string>
     <string name="ui_set_vr_mode_note">Big screen: a large screen with depth in front of you. Stage: a small world that stays in place while your character walks through it. Behind the character and First person move with your character and can cause motion sickness. Table: a model of the world on your own table, with your room around it. Flat window: a normal window beside your other apps.</string>
     <string name="ui_set_vr_view_stage">Stage</string>
@@ -342,6 +342,10 @@
     <string name="ui_set_vr_eye_note">In pixels. Wider is sharper and needs more of the GPU.</string>
     <string name="ui_set_vr_rate">Display rate</string>
     <string name="ui_set_vr_rate_note">How often the headset draws, apart from the game\'s own frame rate. Higher follows your head more smoothly and leaves less power for the game.</string>
+    <string name="ui_set_vr_power">Power</string>
+    <string name="ui_set_vr_power_highest">Highest</string>
+    <string name="ui_set_vr_power_low">Battery saving</string>
+    <string name="ui_set_vr_power_note">Battery saving draws at most 24 frames per second, so the headset uses less power and stays cooler. Your head still moves smoothly. For all views but the flat window.</string>
     <string name="ui_set_vr_depth">Depth</string>
     <string name="ui_set_vr_depth_note">How far apart near and distant things look.</string>
     <string name="ui_set_vr_haptics">Vibration when building</string>
