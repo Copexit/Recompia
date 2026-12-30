@@ -2,22 +2,38 @@
 
 ## Unreleased
 
-### VR headsets (Android)
+### Play in VR on Meta Quest 3
 
-- Added VR on Meta Quest 3 to the Android app. Copy the APK to the headset and prepare the game as on a phone. The first Play asks how you want to play, and **Settings > Headset** changes it later.
-  - **Big screen**: the game on a large screen with depth in front of you.
-  - **Stage**: the world as a small model that stays in place while your character walks through it. Hold both grips to move, turn and scale it, or fly through it.
-  - **Behind the character**: the camera moves with your head.
-  - **First person** and **Table** are experimental. Table puts a piece of the world on the real table in your room.
-- Added the headset's controllers: they work like a gamepad and also point at the game's menus.
-- Added building by pointing: point at a block with a controller to take it or to place what you hold. This needs game version 3.0.0.
-- The controllers in your hands get their face from your own game files. They show moods and tick lightly when you pull the trigger. **Settings > Headset > Controllers with a face** turns it off.
-- Added a sheet with all buttons, the views and the settings for comfort, text size and picture. Hold the menu button to open it.
-- Changed the app's permissions: it now asks a headset for hand tracking. Your hands are not read; without the permission the headset can put its own message over the game when the controllers sleep.
-- Phones and PCs without a headset do not get the VR part.
-- **Still not:** a perfect picture beside near things. The two eyes are made from the game's one picture, so the edges of near things may look warped or smeared where one eye sees past them.
-- **Still not:** building by pointing with game versions other than 3.0.0. It is also off in scenes and in someone else's world.
-- **Still not:** other headsets. Only the Meta Quest 3 was tested.
+Put on the headset and step into the game. It is the same Android app as on a phone: no PC and no streaming.
+
+**To start:** copy the APK to the headset, prepare the game as on a phone and press **Play**. The app asks how you want to play; **Settings > Headset** changes it later. While you play, hold both sticks for half a second for the next view, or hold the **menu button** for all views, all buttons and the settings.
+
+**Ways to play**
+
+- **Big screen**: the game on a large screen with real depth.
+- **Stage**: the world as a miniature in front of you. Lean in, grab it with both grips to move, turn or resize it, or fly over it.
+- **Behind the character**: you stand in the world, a few steps behind your character.
+- **First person** (experimental): you see through your character's eyes.
+- **Table** (experimental): a piece of the world on the real table in your room.
+- **Flat window**: the game as a normal app window, without VR.
+
+**With the controllers**
+
+- **Build by hand:** lift your index finger off the trigger to point, squeeze the right grip to take a block, press **A** to place it. Keep **A** held and move the beam to place a row. This needs game version 3.0.0 and the move that breaks blocks.
+- **Point at menus**, the bag and dialogs, and pull the trigger to choose. All buttons of a gamepad are there too.
+- **The controllers in your hands have a face.** They look around, react to what you do and doze off when you put them down. The face is read from your own game files. **Controllers with a face** in Settings turns it off.
+
+**Comfort:** turning in steps, darker edges while you move, a left-handed layout, and a **Picture** setting from Smoother to Sharper.
+
+**Good to know**
+
+- The game runs at about 20 to 37 frames a second, depending on view and place, measured with the headset's GPU set to a fixed high speed. Looking around stays smooth, because the headset turns the picture with your head.
+- **Still not:** a perfect picture beside near things. Their edges can look warped where one eye sees past them.
+- **Still not:** building by hand during story scenes or in someone else's world.
+- **Still not:** pointing everywhere in a new game. Choose the language and your look with the left stick and **A**.
+- **Still not:** other headsets. Only Meta Quest 3 was tested.
+- The app asks a headset for hand tracking. Your hands are not read; without the permission the headset can put a message over the game when the controllers sleep.
+- Phones and PCs without a headset play as before.
 
 ## 0.28.10
 
